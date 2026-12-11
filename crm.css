@@ -23,3 +23,6 @@
 /* Phase 3B staff ownership */
 .owner-filter{display:flex;align-items:center;gap:10px;margin:0 0 12px;max-width:340px}
 .owner-filter select{min-width:160px}
+
+/* LA-CRM-ENH-001 */
+.inquiry-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.status-chip{display:inline-block;border:1px solid #65727a;background:#252e34;color:#e4edf2;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700}.status-contacted,.status-follow_up{background:#193547;border-color:#487c9b;color:#b9e3ff}.status-new{background:#343044;border-color:#75669a;color:#e1d7ff}.status-qualifying,.status-quoted,.status-negotiating{background:#40351e;border-color:#987b40;color:#ffe2a0}.status-won{background:#193c2c;border-color:#498564;color:#b6f0cd}.status-lost{background:#46282c;border-color:#a15b63;color:#ffc4c9}.inquiry-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:12px 0;overflow-wrap:anywhere}.inquiry-meta small{margin:0;font-size:11px}.inquiry-meta span{font-size:13px}@media(max-width:420px){.inquiry-meta{grid-template-columns:1fr}}
