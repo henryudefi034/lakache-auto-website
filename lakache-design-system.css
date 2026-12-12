@@ -25,3 +25,11 @@ html body.la-public-design .la-passport h3{font-size:clamp(16px,1.5vw,20px)!impo
 /* Restoration detail pages: align passport panel with hero content and tighten spacing. */
 html body.la-public-design main:has(> .hero.wrap > .hero-image) > .la-passport.wrap{width:100%!important;max-width:var(--site-max,1580px)!important;margin:clamp(12px,2vw,24px) auto clamp(24px,3vw,40px)!important;padding:clamp(20px,3vw,36px)!important}
 @media(max-width:800px){html body.la-public-design main:has(> .hero.wrap > .hero-image) > .la-passport.wrap{width:100%!important;max-width:var(--site-max,1580px)!important;margin:16px auto 28px!important;padding:20px!important}}
+
+/* Origin build and Elantra archive: match all content edges to their hero photograph. */
+html body.la-origin-build main>.hero.wrap,html body.la-origin-build main>.chapter>.wrap{width:min(90%,var(--site-max))!important;max-width:none!important;padding-left:0!important;padding-right:0!important;margin-left:auto!important;margin-right:auto!important}
+html body.la-origin-build main>.la-passport.wrap{width:min(90%,var(--site-max))!important}
+html body.la-elantra-archive>.hero,html body.la-elantra-archive>.section{padding-left:0!important;padding-right:0!important}
+html body.la-elantra-archive :is(.hero,.section)>.wrap{width:min(90%,var(--site-max))!important;max-width:none!important;padding-left:0!important;padding-right:0!important;margin-left:auto!important;margin-right:auto!important}
+html body.la-elantra-archive>.la-passport.wrap{width:min(90%,var(--site-max))!important;max-width:none!important;margin:clamp(12px,2vw,24px) auto clamp(24px,3vw,40px)!important;padding:clamp(20px,3vw,36px)!important}
+@media(max-width:800px){html body.la-elantra-archive>.la-passport.wrap{padding:20px!important}}
