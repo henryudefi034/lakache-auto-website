@@ -21,3 +21,7 @@ html body.la-public-design nav .brand img{height:auto!important;object-fit:conta
 html body.la-public-design .la-passport.wrap{box-sizing:border-box!important;margin-left:auto!important;margin-right:auto!important;padding-left:clamp(20px,4vw,48px)!important;padding-right:clamp(20px,4vw,48px)!important}
 html body.la-public-design .la-passport h3{font-size:clamp(16px,1.5vw,20px)!important}
 @media(max-width:800px){html body.la-public-design nav .links{background:#181818!important;top:65px!important}html body.la-public-design nav .brand{max-width:62vw!important}}
+
+/* Restoration detail pages: align passport panel with hero content and tighten spacing. */
+html body.la-public-design main:has(> .hero.wrap > .hero-image) > .la-passport.wrap{width:auto!important;max-width:calc(var(--max) - 10vw)!important;margin:clamp(12px,2vw,24px) auto clamp(24px,3vw,40px)!important;padding:clamp(20px,3vw,36px)!important}
+@media(max-width:800px){html body.la-public-design main:has(> .hero.wrap > .hero-image) > .la-passport.wrap{max-width:none!important;margin:16px 5vw 28px!important;padding:20px!important}}
