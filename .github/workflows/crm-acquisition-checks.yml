@@ -113,3 +113,16 @@ jobs:
             supabase stop --no-backup
           fi
           rm -f "$RUNNER_TEMP/crm-local-status.json" "$RUNNER_TEMP/crm-supabase-start.log"
+  isolated-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install isolated Chromium test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/crm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/crm-browser/node_modules/.bin/playwright" install chromium
+      - name: Verify actual customer page in desktop and mobile Chromium
+        run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-browser.test.cjs
