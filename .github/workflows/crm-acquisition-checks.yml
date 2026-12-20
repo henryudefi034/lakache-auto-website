@@ -114,7 +114,7 @@ jobs:
           fi
           rm -f "$RUNNER_TEMP/crm-local-status.json" "$RUNNER_TEMP/crm-supabase-start.log"
   isolated-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
