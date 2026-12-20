@@ -1,0 +1,72 @@
+-- TEST ONLY. Synthetic records, disposable DB, real SQL roles. No production credentials.
+\set ON_ERROR_STOP on
+begin;
+do $$ begin if current_database() <> 'crm_acquisition_test' then raise exception 'Wrong database'; end if; end $$;
+insert into auth.users(id) values ('10000000-0000-4000-8000-000000000001'),('10000000-0000-4000-8000-000000000002');
+insert into public.crm_admins(user_id) values ('10000000-0000-4000-8000-000000000001');
+insert into public.crm_buyers(id,full_name) values ('20000000-0000-4000-8000-000000000001','Synthetic A'),('20000000-0000-4000-8000-000000000002','Synthetic B');
+insert into public.crm_inquiries(id,buyer_id) values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002');
+-- Assert under real roles, with JWT claims simulated via production-shaped auth helpers.
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal1"}',true);
+do $$ begin
+  if public.crm_acquisition_staff() then raise exception 'AAL1 staff allowed'; end if;
+  begin insert into public.crm_acquisition_requests(inquiry_id) values ('30000000-0000-4000-8000-000000000001'); raise exception 'AAL1 write allowed'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","aal":"aal2"}',true);
+do $$ begin
+  if public.crm_acquisition_staff() then raise exception 'Non-member staff allowed'; end if;
+  begin perform public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('a',64)); raise exception 'Non-member release allowed'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+do $$ begin if not public.crm_acquisition_staff() then raise exception 'AAL2 member denied'; end if; end $$;
+insert into public.crm_acquisition_requests(inquiry_id,preferred_make,preferred_model,year_from,year_to,consultation) values
+ ('30000000-0000-4000-8000-000000000001','Toyota','Highlander',2024,2027,'PRIVATE CONSULTATION'),
+ ('30000000-0000-4000-8000-000000000002','Toyota','Highlander',2024,2027,'PRIVATE CONSULTATION');
+insert into public.crm_acquisition_candidates(id,inquiry_id,vehicle,source,listing_url,title_status,condition_summary,private_note,confidential_cost,referral_compensation,acquisition_estimate,service_fee,shipping_estimate) values
+ ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Synthetic SUV A','IAA','https://example.invalid/private','Unknown','Pending inspection','PRIVATE NOTE',999,99,20000,500,1500),
+ ('40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000001','Synthetic SUV B','Dealership','https://example.invalid/private','Unknown','Pending inspection','PRIVATE NOTE',999,99,21000,500,1500),
+ ('40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000002','Synthetic SUV C','Copart','https://example.invalid/private','Unknown','Pending inspection','PRIVATE NOTE',999,99,22000,500,1500);
+select public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid,'40000000-0000-4000-8000-000000000002'::uuid],repeat('a',64)) as first_share \gset
+update public.crm_acquisition_candidates set acquisition_estimate=30000 where id='40000000-0000-4000-8000-000000000001';
+do $$ begin
+  begin perform public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000003'::uuid],repeat('b',64)); raise exception 'Foreign candidate allowed'; exception when raise_exception then if sqlerrm <> 'Invalid candidates' then raise; end if; end;
+  begin perform token_hash from public.crm_acquisition_shares; raise exception 'Staff raw token digest exposed'; exception when insufficient_privilege then null; end;
+end $$;
+set local role anon;
+select set_config('request.jwt.claims','{}',true);
+do $$ declare p jsonb; i int; begin
+  begin perform 1 from public.crm_acquisition_candidates; raise exception 'Anonymous table access allowed'; exception when insufficient_privilege then null; end;
+  begin perform public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('b',64)); raise exception 'Anonymous release allowed'; exception when insufficient_privilege then null; end;
+  if public.crm_acquisition_review('invalid') is not null or public.crm_acquisition_review(repeat('z',64)) is not null or public.crm_acquisition_review(repeat('f',64)) is not null then raise exception 'Invalid token allowed'; end if;
+  p:=public.crm_acquisition_review(repeat('a',64));
+  if p is null or jsonb_array_length(p->'candidates')<>2 then raise exception 'Expected two candidates'; end if;
+  if p::text ~ 'PRIVATE|example.invalid|private_note|confidential_cost|referral_compensation|listing_url|buyer_id|consultation|Synthetic A|Synthetic B' then raise exception 'Private field leaked'; end if;
+  if not exists(select 1 from jsonb_array_elements(p->'candidates') c where c->>'id'='40000000-0000-4000-8000-000000000001' and (c->>'acquisition_estimate')::numeric=20000) then raise exception 'Snapshot mutated'; end if;
+  if public.crm_acquisition_respond(repeat('a',64),'40000000-0000-4000-8000-000000000003','interested','') then raise exception 'Foreign feedback allowed'; end if;
+  if public.crm_acquisition_respond(repeat('a',64),'40000000-0000-4000-8000-000000000001','accepted','') then raise exception 'Binding response allowed'; end if;
+  if public.crm_acquisition_respond(repeat('a',64),'40000000-0000-4000-8000-000000000001','interested',repeat('x',1001)) then raise exception 'Oversized message allowed'; end if;
+  for i in 1..40 loop
+    if not public.crm_acquisition_respond(repeat('a',64),'40000000-0000-4000-8000-000000000001','interested','Synthetic feedback') then raise exception 'Valid feedback blocked'; end if;
+  end loop;
+  if public.crm_acquisition_respond(repeat('a',64),'40000000-0000-4000-8000-000000000001','interested','') then raise exception 'Feedback cap bypassed'; end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+do $$ begin if (select count(*) from public.crm_acquisition_feedback)<>40 then raise exception 'Staff feedback count incorrect'; end if; end $$;
+select public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('b',64)) as second_share \gset
+set local role anon;
+do $$ begin if public.crm_acquisition_review(repeat('a',64)) is not null or public.crm_acquisition_review(repeat('b',64)) is null then raise exception 'Superseded link check failed'; end if; end $$;
+reset role;
+update public.crm_acquisition_shares set expires_at=now()-interval '1 second' where id=:'second_share';
+set local role anon;
+do $$ begin if public.crm_acquisition_review(repeat('b',64)) is not null then raise exception 'Expired link visible'; end if; end $$;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+select public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('c',64)) as third_share \gset
+select public.crm_acquisition_revoke(:'third_share');
+set local role anon;
+do $$ begin if public.crm_acquisition_review(repeat('c',64)) is not null then raise exception 'Revoked link visible'; end if; end $$;
+reset role;
+rollback;
+\echo 'CRM acquisition database checks passed (synthetic roles and data)'
