@@ -1,0 +1,48 @@
+name: CRM acquisition isolated checks
+on:
+  pull_request:
+    paths:
+      - 'crm*'
+      - 'vehicle-recommendations*'
+      - 'supabase/**'
+      - 'tests/crm-acquisition*'
+      - '.github/workflows/crm-acquisition-checks.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: crm_acquisition_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_acquisition_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: crm_acquisition_test
+      PGUSER: postgres
+      PGPASSWORD: disposable-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Static and mocked checks
+        run: node --test tests/crm-acquisition.test.cjs
+      - name: Initialize disposable SQL fixture
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-auth-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/crm-staging-bootstrap.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261220_crm_acquisition.sql
+      - name: Check database authorization and scope
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-db.test.sql
