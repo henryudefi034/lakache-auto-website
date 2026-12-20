@@ -1,7 +1,9 @@
 -- TEST ONLY: initialize a brand new, empty isolated CRM staging project. Never run on a live CRM or CMS.
 begin;
 do $$ begin if exists (select 1 from information_schema.tables where table_schema='public' and table_name in ('crm_admins','crm_buyers','crm_inquiries','crm_activities','vehicles','cms_vehicles')) then raise exception 'Expected empty staging project'; end if; end $$;
--- Lakache Auto private CRM starter schema. Run only in your own Supabase SQL editor.
+-- Test reconstruction of four CRM tables from owner-supplied 2026-12-20 metadata.
+-- Defaults are synthetic fixture conveniences, not verified production defaults.
+-- Does not recreate WhatsApp/digest tables, triggers, data or unrelated integrations.
 create extension if not exists pgcrypto;
 create table if not exists public.crm_admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -26,11 +28,16 @@ create table if not exists public.crm_inquiries (
   vehicle_interest text,
   message text,
   source text not null default 'manual',
-  status text not null default 'new' check (status in ('new','contacted','qualifying','quoted','follow_up','negotiating','won','lost','closed')),
+  status text not null default 'new' check (status in ('new','contacted','qualifying','follow_up','negotiating','won','lost','closed')),
   follow_up_at timestamptz,
-  assigned_to uuid references public.crm_admins(user_id) on delete set null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  sales_email_status text not null default 'not_attempted' constraint crm_sales_email_status_check check(sales_email_status in ('not_attempted','accepted','failed')),
+  buyer_email_status text not null default 'not_attempted' constraint crm_buyer_email_status_check check(buyer_email_status in ('not_attempted','accepted','failed')),
+  sales_email_sent_at timestamptz,
+  buyer_email_sent_at timestamptz,
+  submission_id uuid,
+  assigned_to uuid constraint crm_inquiries_assigned_to_admin_fkey references public.crm_admins(user_id) on delete set null
 );
 create table if not exists public.crm_activities (
   id uuid primary key default gen_random_uuid(),
