@@ -1,0 +1,16 @@
+/* Scoped to the acquisition dialog. Existing CRM styles and navigation stay unchanged. */
+.acquisition-dialog{width:min(1000px,96vw);max-height:90dvh;overflow:auto;border:1px solid #dedbd4;border-radius:12px;padding:22px;background:#f4f2ee}
+.acquisition-dialog::backdrop{background:#18181b80}
+.acquisition-dialog .acq-header,.acquisition-dialog .acq-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.acquisition-dialog .acq-header{position:sticky;top:-22px;background:#f4f2ee;padding:12px 0;z-index:2;border-bottom:1px solid #dedbd4}
+.acquisition-dialog .acq-form,.acquisition-dialog .record{background:white;border:1px solid #dedbd4;border-radius:9px;padding:16px;margin:0 0 12px}
+.acquisition-dialog h3{margin:0 0 12px;font-size:16px}.acquisition-dialog h4{margin:16px 0 8px}
+.acquisition-dialog .acq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.acquisition-dialog .acq-grid label{display:block;min-width:0;margin:0;font-weight:600}
+.acquisition-dialog .acq-grid label:has(textarea){grid-column:1/-1}
+.acquisition-dialog input:not([type=checkbox]),.acquisition-dialog select,.acquisition-dialog textarea{width:100%;box-sizing:border-box;display:block;margin:5px 0 0}
+.acquisition-dialog textarea{min-height:74px}.acquisition-dialog .acq-form button[type=submit]{margin-top:14px}
+.acquisition-dialog .record strong{font-size:15px}.acquisition-dialog .record>div{margin:4px 0}.acquisition-dialog .record label{margin:10px 0}
+.acquisition-dialog button{white-space:normal}.acquisition-dialog label:has(input[type=checkbox]){padding:8px 0}
+@media(max-width:600px){.acquisition-dialog{padding:12px}.acquisition-dialog .acq-header{top:-12px}.acquisition-dialog .acq-grid{grid-template-columns:1fr}.acquisition-dialog .acq-section-head{flex-wrap:wrap}}
+@media(min-width:851px){.inquiry-panel .record>button.acq-inquiry-action{grid-column:5;grid-row:3;max-width:100%;font-size:11px;padding:5px 7px}}

@@ -5,15 +5,33 @@ create table public.crm_acquisition_requests (
   destination_city text not null default '' check(length(destination_city)<=200),
   referral_source text not null default '' check(length(referral_source)<=200),
   consultation text not null default '' check(length(consultation)<=4000),
+  preferred_make text not null default '' check(length(preferred_make)<=100),
+  preferred_model text not null default '' check(length(preferred_model)<=150),
+  year_from integer check(year_from between 1900 and 2100),
+  year_to integer check(year_to between 1900 and 2100),
+  trim_preference text not null default '' check(length(trim_preference)<=100),
+  exterior_color text not null default '' check(length(exterior_color)<=100),
+  interior_color text not null default '' check(length(interior_color)<=100),
+  max_mileage integer check(max_mileage>=0),
+  mileage_unit text not null default 'mi' check(mileage_unit in ('mi','km')),
+  seating text not null default '' check(length(seating)<=100),
+  fuel_preference text not null default '' check(length(fuel_preference)<=100),
+  drivetrain_preference text not null default '' check(length(drivetrain_preference)<=100),
+  condition_preference text not null default 'Undecided' check(condition_preference in ('Undecided','New','Used','Either')),
+  purchase_preference text not null default 'Either' check(purchase_preference in ('Auction','Direct purchase','Either')),
   requirements text not null default '' check(length(requirements)<=4000),
   budget_note text not null default '' check(length(budget_note)<=500),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check(year_from is null or year_to is null or year_from<=year_to)
 );
 create table public.crm_acquisition_candidates (
   id uuid primary key default gen_random_uuid(),
   inquiry_id uuid not null references public.crm_acquisition_requests(inquiry_id) on delete restrict,
   vehicle text not null check(length(btrim(vehicle)) between 1 and 200),
   source text not null check(source in ('IAA','Copart','Dealership','Other approved source')),
+  purchase_method text not null default 'Not specified' check(purchase_method in ('Auction','Direct purchase','Buy Now','Not specified')),
+  fuel_type text not null default '' check(length(fuel_type)<=100),
+  assessment text not null default 'Pending assessment' check(length(assessment)<=200),
   listing_url text not null check(length(listing_url)<=2000 and listing_url ~ '^https://'),
   vin text not null default '' check(vin = '' or vin ~ '^[A-HJ-NPR-Z0-9]{17}$'),
   mileage integer check(mileage>=0),
@@ -87,7 +105,7 @@ begin
  -- serialize releases for this inquiry; prior links revoked on a new release
  perform 1 from public.crm_acquisition_requests r where r.inquiry_id=p_inquiry for update;
  select count(*),jsonb_agg(jsonb_build_object(
-  'id',c.id,'vehicle',c.vehicle,'source',c.source,'vin',c.vin,'mileage',c.mileage,'mileage_unit',c.mileage_unit,
+  'id',c.id,'vehicle',c.vehicle,'source',c.source,'purchase_method',c.purchase_method,'fuel_type',c.fuel_type,'assessment',c.assessment,'vin',c.vin,'mileage',c.mileage,'mileage_unit',c.mileage_unit,
   'title_status',c.title_status,'condition_summary',c.condition_summary,'acquisition_estimate',c.acquisition_estimate,
   'service_fee',c.service_fee,'shipping_estimate',c.shipping_estimate,'currency',c.currency,
   'customer_note',c.customer_note,'photos',c.photos

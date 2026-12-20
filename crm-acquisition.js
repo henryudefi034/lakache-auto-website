@@ -7,6 +7,8 @@ const check=r=>{if(r.error)throw Error('Request unavailable');return r.data};
 const fields=[
  ['vehicle','Year, make, model and trim','text',true,200],
  ['source','Source','select',true,['IAA','Copart','Dealership','Other approved source']],
+ ['purchase_method','Purchase method','select',true,['Not specified','Auction','Direct purchase','Buy Now']],
+ ['fuel_type','Engine / fuel type','text',false,100],['assessment','Assessment status (e.g. pending inspection)','text',true,200],
  ['listing_url','Original listing URL (internal)','url',true,2000],
  ['vin','VIN','text',false,17],['mileage','Mileage','number'],['mileage_unit','Mileage unit','select',true,['mi','km']],
  ['title_status','Title status (as reported, not verified)','text',true,200],['condition_summary','Customer-facing condition summary','textarea',true,2000],
@@ -14,12 +16,21 @@ const fields=[
  ['currency','Currency','text',true,3],['customer_note','Customer-facing notes','textarea',false,2000],
  ['private_note','Internal notes — never shared','textarea',false,4000],['confidential_cost','Confidential cost — never shared','money'],['referral_compensation','Referral compensation — never shared','money']
 ];
-const intake=[['destination_city','Destination city','text',false,200],['referral_source','Referral source (private)','text',false,200],['requirements','Vehicle requirements: year, make/model, trim, color, mileage, seats, drivetrain, essential features','textarea',false,4000],['budget_note','Budget, currency and flexibility','textarea',false,500],['consultation','Consultation and next steps (private)','textarea',false,4000]];
+const intake=[
+ ['destination_city','Destination city','text',false,200],['referral_source','Referral source (private)','text',false,200],
+ ['preferred_make','Preferred make','text',false,100],['preferred_model','Preferred model(s)','text',false,150],
+ ['year_from','Model year from','number'],['year_to','Model year to','number'],
+ ['trim_preference','Preferred trim','text',false,100],['exterior_color','Exterior color','text',false,100],['interior_color','Interior color','text',false,100],
+ ['max_mileage','Maximum mileage','number'],['mileage_unit','Mileage unit','select',true,['mi','km']],
+ ['seating','Seating requirements','text',false,100],['fuel_preference','Fuel preference','text',false,100],['drivetrain_preference','Drivetrain preference','text',false,100],
+ ['condition_preference','New or used','select',true,['Undecided','New','Used','Either']],['purchase_preference','Purchase method','select',true,['Either','Auction','Direct purchase']],
+ ['budget_note','Budget, currency and flexibility','textarea',false,500],['requirements','Essential features and additional requirements','textarea',false,4000],['consultation','Consultation and next steps (private)','textarea',false,4000]
+];
 function input(form,[name,label,type,required,settings],value=''){
  const l=node('label',label), n=node(type==='textarea'?'textarea':type==='select'?'select':'input');
  if(type==='select'){for(const v of settings){const o=node('option',v);o.value=v;n.append(o)}}else if(type!=='textarea'){n.type=type==='money'?'number':type;if(type==='number'||type==='money'){n.min='0';n.step=type==='money'?'0.01':'1';n.max=type==='money'?'9999999999.99':'2147483647'}}
  if(typeof settings==='number')n.maxLength=settings;
- n.name=name;n.required=!!required;n.value=value??'';l.append(n);form.append(l);return n;
+ n.name=name;n.required=!!required;n.value=value??'';if(type==='select'&&!n.value)n.value=settings[0];if(name==='year_from'||name==='year_to'){n.min='1900';n.max='2100'}l.append(n);form.append(l);return n;
 }
 const button=(label,fn,cls='outline')=>{const b=node('button',label,cls);b.type='button';b.onclick=fn;return b};
 function collect(form,defs){const out={};const data=new FormData(form);for(const [name,,type] of defs){const v=String(data.get(name)||'').trim();out[name]=type==='number'||type==='money'?(v===''?null:Number(v)):v}return out}
@@ -30,10 +41,10 @@ async function picture(file){
 function enabled(){return config.acquisitionEnabled===true&&typeof config.acquisitionOrigin==='string'&&location.origin===config.acquisitionOrigin&&location.protocol==='https:'&&typeof config.url==='string'&&config.url===config.acquisitionProjectUrl}
 async function open(client,inquiry,reference){
  if(!enabled()||!inquiry?.buyer_id)return;
- const dialog=node('dialog');dialog.className='acquisition-dialog';dialog.style.width='min(1000px,96vw)';dialog.style.maxHeight='90vh';dialog.style.overflow='auto';
+ const dialog=node('dialog');dialog.className='acquisition-dialog';dialog.setAttribute('aria-labelledby','acq-title');
  document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
  const msg=node('p',''),content=node('section');msg.setAttribute('role','status');
- dialog.append(node('h2','Vehicle request · '+reference),button('Close',()=>dialog.close()),msg,content);
+ const heading=node('header',undefined,'acq-header'),title=node('h2','Vehicle request · '+reference);title.id='acq-title';heading.append(title,button('Close',()=>dialog.close()));dialog.append(heading,msg,content);
  const fail=()=>{if(dialog.isConnected)msg.textContent='Unable to complete this action. Verify CRM migration, administrator access and MFA.'};
  const busy=async(b,fn)=>{b.disabled=true;try{await fn()}catch{fail()}finally{b.disabled=false}};
  const saveForm=(form,fn,label)=>{const b=node('button',label);b.type='submit';form.append(b);form.onsubmit=e=>{e.preventDefault();busy(b,fn)}};
@@ -50,11 +61,11 @@ async function open(client,inquiry,reference){
   if(dialog.isConnected)render();
  }
  function render(){
-  content.replaceChildren();const f=node('form');f.append(node('h3','Consultation and request'));for(const field of intake)input(f,field,request?.[field[0]]);
-  saveForm(f,async()=>{check(await client.from('crm_acquisition_requests').upsert({inquiry_id:inquiry.id,...collect(f,intake)},{onConflict:'inquiry_id'}));msg.textContent='Consultation saved.';await load()},'Save consultation');content.append(f);
+  content.replaceChildren();const f=node('form',undefined,'acq-form');f.append(node('h3','Consultation and request'));const grid=node('div',undefined,'acq-grid');for(const field of intake)input(grid,field,request?.[field[0]]);f.append(grid);
+  saveForm(f,async()=>{const data=collect(f,intake);if(data.year_from!==null&&data.year_to!==null&&data.year_from>data.year_to){msg.textContent='The starting model year must not exceed the ending year.';return}check(await client.from('crm_acquisition_requests').upsert({inquiry_id:inquiry.id,...data},{onConflict:'inquiry_id'}));msg.textContent='Consultation saved.';await load()},'Save consultation');content.append(f);
   if(!request){content.append(node('p','Save the consultation before adding vehicles.'));return}
-  content.append(node('h3','Candidate vehicles'),button('Add candidate',()=>candidateForm(null)));
-  const selected=new Set();for(const c of candidates){const row=node('article',undefined,'record'),lab=node('label','Include in customer recommendation');const box=node('input');box.type='checkbox';box.style.width='auto';box.onchange=()=>box.checked?selected.add(c.id):selected.delete(c.id);lab.style.display='flex';lab.style.alignItems='center';lab.style.gap='.5rem';lab.prepend(box);row.append(node('strong',c.vehicle),node('small',[c.source,c.vin,c.title_status].filter(Boolean).join(' · ')),node('div',c.condition_summary),node('div','Mileage: '+(c.mileage===null?'Unknown':c.mileage+' '+c.mileage_unit)),node('div','Customer notes: '+(c.customer_note||'None')),node('div',['Acquisition estimate','Service fee','Shipping estimate'].map((label,i)=>label+': '+([c.acquisition_estimate,c.service_fee,c.shipping_estimate][i]===null?'Not estimated':c.currency+' '+[c.acquisition_estimate,c.service_fee,c.shipping_estimate][i])).join(' · ')),lab,button('Edit candidate',()=>candidateForm(c)));const gallery=node('div');gallery.style.display='flex';gallery.style.flexWrap='wrap';gallery.style.gap='.5rem';for(const photo of c.photos||[]){if(typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)){const im=node('img');im.src=photo;im.alt='Approved candidate photograph';im.style.width='160px';im.style.maxWidth='100%';im.style.objectFit='contain';gallery.append(im)}}row.insertBefore(gallery,lab);content.append(row)}
+  const sectionHead=node('div',undefined,'acq-section-head');sectionHead.append(node('h3','Candidate vehicles'),button('Add candidate',()=>candidateForm(null)));content.append(sectionHead);
+  const selected=new Set();for(const c of candidates){const row=node('article',undefined,'record'),lab=node('label','Include in customer recommendation');const box=node('input');box.type='checkbox';box.style.width='auto';box.onchange=()=>box.checked?selected.add(c.id):selected.delete(c.id);lab.style.display='flex';lab.style.alignItems='center';lab.style.gap='.5rem';lab.prepend(box);row.append(node('strong',c.vehicle),node('small',[c.source,c.purchase_method,c.vin,c.title_status,c.fuel_type,c.assessment].filter(Boolean).join(' · ')),node('div',c.condition_summary),node('div','Mileage: '+(c.mileage===null?'Unknown':c.mileage+' '+c.mileage_unit)),node('div','Customer notes: '+(c.customer_note||'None')),node('div',['Acquisition estimate','Service fee','Shipping estimate'].map((label,i)=>label+': '+([c.acquisition_estimate,c.service_fee,c.shipping_estimate][i]===null?'Not estimated':c.currency+' '+[c.acquisition_estimate,c.service_fee,c.shipping_estimate][i])).join(' · ')),lab,button('Edit candidate',()=>candidateForm(c)));const gallery=node('div');gallery.style.display='flex';gallery.style.flexWrap='wrap';gallery.style.gap='.5rem';for(const photo of c.photos||[]){if(typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)){const im=node('img');im.src=photo;im.alt='Approved candidate photograph';im.style.width='160px';im.style.maxWidth='100%';im.style.objectFit='contain';gallery.append(im)}}row.insertBefore(gallery,lab);content.append(row)}
   if(!candidates.length)content.append(node('p','No candidate vehicles yet.'));
   const approve=node('label','I reviewed these exact customer-facing details, estimates and photo permissions. This is not a quotation.');const cb=node('input');cb.type='checkbox';cb.style.width='auto';approve.style.display='flex';approve.style.alignItems='center';approve.style.gap='.5rem';approve.prepend(cb);
   const linkOut=node('div');const share=button('Create seven-day recommendation link',()=>busy(share,async()=>{
@@ -70,7 +81,7 @@ async function open(client,inquiry,reference){
   content.append(button('Refresh feedback',()=>load().catch(fail)));
  }
  function candidateForm(c){
-  content.replaceChildren();const f=node('form');f.append(node('h3',c?'Edit candidate':'Add candidate'));for(const field of fields)input(f,field,c?.[field[0]]??(field[0]==='currency'?'USD':field[0]==='source'?'IAA':field[0]==='mileage_unit'?'mi':''));
+  content.replaceChildren();const f=node('form',undefined,'acq-form');f.append(node('h3',c?'Edit candidate':'Add candidate'));const publicFields=node('div',undefined,'acq-grid'),privateFields=node('div',undefined,'acq-grid');for(const field of fields){const privateField=['listing_url','private_note','confidential_cost','referral_compensation'].includes(field[0]);input(privateField?privateFields:publicFields,field,c?.[field[0]]??(field[0]==='currency'?'USD':field[0]==='assessment'?'Pending assessment':''));}f.append(node('h4','Customer-facing details'),publicFields,node('h4','Private staff details — never shared'),privateFields);
   const lab=node('label','Approved photos (up to 3; replaces existing photos if selected)'),file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.multiple=true;lab.append(file);f.append(lab);const remove=node('label','Clear saved photos'),clear=node('input');clear.type='checkbox';clear.style.width='auto';remove.prepend(clear);f.append(remove);
   saveForm(f,async()=>{
    const data=collect(f,fields);let u;try{u=new URL(data.listing_url)}catch{msg.textContent='Enter an HTTPS listing URL.';return}
