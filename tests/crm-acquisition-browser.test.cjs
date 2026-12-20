@@ -63,9 +63,11 @@ async function main(){
       await cards.nth(1).locator('select').selectOption('declined');
       await cards.nth(1).locator('button').click();
       await cards.nth(1).getByText('Feedback could not be recorded. Contact your Lakache Auto representative.').waitFor();
+      await page.goto('about:blank');
       await page.goto(site+'/vehicle-recommendations.html#'+token);
       await page.getByText('This recommendation link is unavailable or has expired. Request a fresh link from Lakache Auto.').waitFor();
       assert.equal(await page.locator('.vehicle').count(),0);
+      await page.goto('about:blank');
       await page.goto(site+'/vehicle-recommendations.html#invalid');
       await page.getByText('This recommendation link is unavailable. Request a fresh link from Lakache Auto.',{exact:true}).waitFor();
       assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
