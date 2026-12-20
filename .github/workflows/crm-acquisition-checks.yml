@@ -46,3 +46,53 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261220_crm_acquisition.sql
       - name: Check database authorization and scope
         run: psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-db.test.sql
+  isolated-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Start local-only Supabase stack
+        env:
+          SUPABASE_ACCESS_TOKEN: ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/crm-supabase"
+          cd "$RUNNER_TEMP/crm-supabase"
+          supabase init
+          supabase start > "$RUNNER_TEMP/crm-supabase-start.log" 2>&1
+          chmod 700 "$RUNNER_TEMP/crm-supabase"
+          supabase status -o json > "$RUNNER_TEMP/crm-local-status.json"
+          chmod 600 "$RUNNER_TEMP/crm-local-status.json"
+      - name: Apply test bootstrap and proposed migration locally
+        run: |
+          set -euo pipefail
+          export CRM_LOCAL_STATUS="$RUNNER_TEMP/crm-local-status.json"
+          node - <<'NODE'
+          const {readFileSync}=require('node:fs');
+          const {execFileSync}=require('node:child_process');
+          const cfg=JSON.parse(readFileSync(process.env.CRM_LOCAL_STATUS,'utf8'));
+          const u=new URL(cfg.DB_URL);
+          if (!['127.0.0.1','localhost'].includes(u.hostname)||u.port!=='54322') throw Error('Not local database');
+          for(const f of ['supabase/crm-staging-bootstrap.sql','supabase/migrations/20261220_crm_acquisition.sql']) {
+            execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-f',f],{stdio:'inherit'});
+          }
+          execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-c',"notify pgrst, 'reload schema'"],{stdio:'inherit'});
+          NODE
+      - name: Test real Auth MFA and REST permissions
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/crm-deps" --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.49.4
+          CRM_LOCAL_STATUS="$RUNNER_TEMP/crm-local-status.json" NODE_PATH="$RUNNER_TEMP/crm-deps/node_modules" node tests/crm-acquisition-supabase.test.cjs
+      - name: Stop local test stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/crm-supabase/supabase" ]; then
+            cd "$RUNNER_TEMP/crm-supabase"
+            supabase stop --no-backup
+          fi
+          rm -f "$RUNNER_TEMP/crm-local-status.json" "$RUNNER_TEMP/crm-supabase-start.log"
