@@ -64,6 +64,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/crm-supabase"
           cd "$RUNNER_TEMP/crm-supabase"
           supabase init
+          # Enable real TOTP only in the disposable runner stack; never change hosted Auth.
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          p = pathlib.Path("supabase/config.toml")
+          s = p.read_text()
+          pattern = r"(?m)^\[auth\.mfa\.totp\][ \t]*\n[^\[]*"
+          section = "[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n\n"
+          # Replace the generated TOTP section, preserving all other sections.
+          if re.search(pattern, s):
+              s = re.sub(pattern, section, s, count=1)
+          else:
+              s += "\n" + section
+          cfg = tomllib.loads(s)
+          assert cfg["auth"]["mfa"]["totp"]["enroll_enabled"] is True
+          assert cfg["auth"]["mfa"]["totp"]["verify_enabled"] is True
+          p.write_text(s)
+          PY
           supabase start > "$RUNNER_TEMP/crm-supabase-start.log" 2>&1
           chmod 700 "$RUNNER_TEMP/crm-supabase"
           supabase status -o json > "$RUNNER_TEMP/crm-local-status.json"
