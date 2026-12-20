@@ -6,6 +6,16 @@ insert into auth.users(id) values ('10000000-0000-4000-8000-000000000001'),('100
 insert into public.crm_admins(user_id) values ('10000000-0000-4000-8000-000000000001');
 insert into public.crm_buyers(id,full_name) values ('20000000-0000-4000-8000-000000000001','Synthetic A'),('20000000-0000-4000-8000-000000000002','Synthetic B');
 insert into public.crm_inquiries(id,buyer_id) values ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001'),('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002');
+-- Confirm live stage vocabulary and notification columns are preserved.
+do $$ begin
+  begin
+    update public.crm_inquiries set status='quoted' where id='30000000-0000-4000-8000-000000000001';
+    raise exception 'Unexpected quoted status accepted';
+  exception when check_violation then null; end;
+  if exists(select 1 from public.crm_inquiries where sales_email_status<>'not_attempted' or buyer_email_status<>'not_attempted') then
+    raise exception 'Unexpected notification status';
+  end if;
+end $$;
 -- Assert under real roles, with JWT claims simulated via production-shaped auth helpers.
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal1"}',true);
