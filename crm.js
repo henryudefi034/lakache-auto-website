@@ -13,7 +13,7 @@ client.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryM
 if(window.location.hash.includes('type=recovery'))recoveryMode();
 const fields={
  buyer:[['full_name','Full name','text',true],['email','Email','email'],['phone','Phone','tel'],['company','Company','text'],['buyer_type','Buyer type','select',false,['Licensed vehicle dealer','Licensed automotive exporter / trade business','Other business','Individual buyer','Exploring / not sure']],['destination_country','Destination country','text'],['verification_status','Verification status','select',false,['unverified','pending','verified','rejected']],['notes','Internal notes','textarea']],
- inquiry:[['buyer_id','Buyer','buyer'],['vehicle_interest','Vehicle interest','text'],['message','Inquiry details','textarea'],['status','Status','select',false,['new','contacted','qualifying','quoted','negotiating','follow_up','won','lost','closed']],['follow_up_at','Follow-up date','date'],['assigned_to','Assigned staff','staff']]
+ inquiry:[['buyer_id','Buyer','buyer'],['vehicle_interest','Vehicle interest','text'],['message','Inquiry details','textarea'],['status','Status','select',false,['new','contacted','qualifying','negotiating','follow_up','won','lost','closed']],['follow_up_at','Follow-up date','date'],['assigned_to','Assigned staff','staff']]
 };
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function addField(container,definition,value){const [name,title,type,required,opts]=definition,label=el('label',title);let input;
