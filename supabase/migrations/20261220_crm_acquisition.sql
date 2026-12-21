@@ -159,7 +159,7 @@ insert into public.crm_acquisition_gateway_quota(singleton) values(true);
 alter table public.crm_acquisition_gateway_quota enable row level security;
 revoke all on public.crm_acquisition_gateway_quota from public,anon,authenticated,service_role;
 create function public.crm_acquisition_gateway(p_action text,p_token text,p_candidate uuid default null,p_response text default null,p_message text default '')
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare w timestamptz; sid uuid; payload jsonb;
 begin
  -- The singleton serializes limits across instances without unbounded attacker-controlled keys.
@@ -183,7 +183,7 @@ begin
  end if;
  if not public.crm_acquisition_respond(p_token,p_candidate,p_response,p_message) then return jsonb_build_object('status',404); end if;
  return jsonb_build_object('status',200,'data',true);
-end; $;
+end; $$;
 revoke all on function public.crm_acquisition_gateway(text,text,uuid,text,text) from public,anon,authenticated,service_role;
 grant execute on function public.crm_acquisition_gateway(text,text,uuid,text,text) to service_role;
 commit;
