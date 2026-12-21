@@ -62,18 +62,29 @@ async function main(){
     assert.ok((await browser.rpc('crm_acquisition_respond',{p_token:token,p_candidate:candidate.id,p_response:'interested',p_message:''})).error,'direct response denied');
     assert.ok((await browser.rpc('crm_acquisition_gateway',{p_action:'review',p_token:token})).error,'gateway denied');
   }
-  const result=ok(await admin.rpc('crm_acquisition_gateway',{p_action:'review',p_token:token}),'server scoped review');
-  assert.equal(result.status,200);const data=result.data;
+  // Same handler and real PostgREST transport as the Edge Function entry point.
+  // This tests the HTTP request/response contract without a deployed Deno runtime.
+  const {createRecommendationHandler,createGatewayClient}=await import('../supabase/functions/crm-recommendations/handler.mjs');
+  const origin='https://crm-preview.example.test';
+  const handler=createRecommendationHandler({enabled:true,origin,runGateway:createGatewayClient(url.origin,serviceKey)});
+  const call=(body,requestOrigin=origin)=>handler(new Request(url.origin+'/functions/v1/crm-recommendations',{method:'POST',headers:{origin:requestOrigin,'content-type':'application/json'},body:JSON.stringify(body)}));
+  assert.equal((await call({p_action:'review',p_token:token},'https://unapproved.example.test')).status,404);
+  assert.equal((await call({p_action:'review',p_token:'bad'})).status,400);
+  const response=await call({p_action:'review',p_token:token});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  assert.equal(response.headers.get('access-control-allow-origin'),origin);
+  const data=await response.json();
   assert.equal(data.candidates.length,1);
   assert.equal(data.candidates[0].id,candidate.id);
   assert.ok(!JSON.stringify(data).includes('PRIVATE_SENTINEL'));
   assert.ok(!Object.hasOwn(data.candidates[0],'listing_url'));
-  assert.equal(ok(await admin.rpc('crm_acquisition_gateway',{p_action:'review',p_token:randomBytes(32).toString('hex')}),'invalid review').status,404);
-  assert.equal(ok(await admin.rpc('crm_acquisition_gateway',{p_action:'respond',p_token:token,p_candidate:candidate.id,p_response:'interested',p_message:'Synthetic feedback'}),'record feedback').data,true);
+  assert.equal((await call({p_action:'review',p_token:randomBytes(32).toString('hex')})).status,404);
+  const submitted=await call({p_action:'respond',p_token:token,p_candidate:candidate.id,p_response:'interested',p_message:'Synthetic feedback'});assert.equal(submitted.status,200);assert.equal(await submitted.json(),true);
   const feedback=ok(await staff.from('crm_acquisition_feedback').select('response').eq('share_id',share),'staff feedback');
   assert.equal(feedback[0].response,'interested');
   assert.equal(ok(await staff.rpc('crm_acquisition_revoke',{p_share:share}),'revoke'),true);
-  assert.equal(ok(await admin.rpc('crm_acquisition_gateway',{p_action:'review',p_token:token}),'revoked review').status,404);
-  console.log('PASS: disposable Supabase Auth password sign-in, true TOTP AAL2, PostgREST RLS, acquisition scope, feedback and revocation.');
+  assert.equal((await call({p_action:'review',p_token:token})).status,404);
+  console.log('PASS: disposable Supabase Auth password sign-in, true TOTP AAL2, PostgREST RLS, shared Edge handler/transport, acquisition scope, feedback and revocation.');
 }
 main().catch(e=>{ console.error(e.message); process.exitCode=1; });

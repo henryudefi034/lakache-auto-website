@@ -24,3 +24,15 @@ export function createRecommendationHandler({enabled,origin,runGateway}){
   try{const result=await runGateway(body);if(result?.status===200)return reply(200,result.data);if([400,404,429].includes(result?.status))return reply(result.status);return reply(503)}catch{return reply(503)}
  };
 }
+
+// Shared by the deployed entry point and disposable real-PostgREST tests.
+export function createGatewayClient(base,key){
+ return async function(body){
+  const r=await fetch(base+"/rest/v1/rpc/crm_acquisition_gateway",{
+   method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},
+   body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)
+  });
+  if(!r.ok)throw Error("Gateway unavailable");
+  return await r.json();
+ };
+}
