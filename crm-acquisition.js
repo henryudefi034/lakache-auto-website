@@ -51,7 +51,8 @@ function scaledDecimal(value,scale,max){
 const cents=v=>scaledDecimal(v,2,999999999999n);
 const fxUnits=v=>scaledDecimal(v,4,999999999999n);
 function suggestedFee(purchase){
- if(purchase===null||purchase===0n||purchase%1000000n===0n)return null;
+ // Owner-approved inclusive lower boundaries; zero/unknown purchase requires review.
+ if(purchase===null||purchase===0n)return null;
  return 100000n+50000n*(purchase/1000000n);
 }
 function quoteMath(values){
@@ -139,7 +140,7 @@ async function open(client,inquiry,reference){
   function refresh(){
    try{
     const m=quoteMath(values());feeButton.disabled=m.fee===null;
-    feeInfo.textContent=m.fee===null?'Service fee requires review (including exact tier boundaries).':'Suggested service fee: '+quoteMoney(m.fee)+' — confirm vehicle-only price and applicable schedule.';
+    feeInfo.textContent=m.fee===null?'Service fee requires review: enter a positive vehicle-only purchase price.':'Suggested service fee: '+quoteMoney(m.fee)+' — owner-approved schedule; confirm vehicle-only price.';
     summary.textContent='Known Lakache subtotal: '+quoteMoney(m.subtotal)+' · Estimated Lakache charges (excluding clearing): '+(m.total===null?'Incomplete — unknown included charges remain':quoteMoney(m.total))+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'));
     detail.textContent='Customer-arranged destination costs: '+quoteMoney(m.clearing)+' · Optional all-in planning estimate (NOT payable to Lakache): '+(m.planningTotal===null?'Incomplete — destination or other costs unknown':quoteMoney(m.planningTotal))+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))+(m.remaining===null?' · All-in budget comparison unavailable until complete costs and dated FX are supplied.':' · '+(m.remaining<0n?'Over budget: ':'Remaining budget: ')+quoteMoney(m.remaining<0n?-m.remaining:m.remaining,'NGN'));
    }catch(e){summary.textContent=e.message;detail.textContent='';feeInfo.textContent='';feeButton.disabled=true}
