@@ -168,8 +168,7 @@ begin
  update public.crm_acquisition_gateway_quota set request_count=case when window_start=w then request_count+1 else 1 end,window_start=w
  where singleton and (window_start<>w or request_count<60);
  if not found then return jsonb_build_object('status',429); end if;
- if p_action is null or p_action not in ('review','respond') or p_token is null or p_token !~ '^[0-9a-f]{64}
- then return jsonb_build_object('status',400); end if;
+ if p_action is null or p_action not in ('review','respond') or p_token is null or p_token !~ '^[0-9a-f]{64}$' then return jsonb_build_object('status',400); end if;
  select sh.id into sid from public.crm_acquisition_shares sh join public.crm_inquiries i on i.id=sh.inquiry_id and i.buyer_id=sh.buyer_id
  where sh.token_hash=sha256(convert_to(p_token,'UTF8')) and sh.revoked_at is null and sh.expires_at>now() and i.status not in ('won','lost','closed') for update of sh;
  if not found then return jsonb_build_object('status',404); end if;
