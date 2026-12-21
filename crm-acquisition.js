@@ -72,6 +72,20 @@ function quoteMoney(n,currency='USD'){
 }
 
 /* Staff-only quotation preparation. No offer number, issue/expiry date or acceptance. */
+
+// Planning only. The supplied credit is a hypothetical or reconciled amount, never proof of receipt.
+// Do not infer timing of "other" expenses or include independent destination costs.
+function planQuotePayments(row,sourcingCreditUsd){
+ const amounts=quoteLines.map(([k])=>cents(row[k]));
+ if(amounts.some(n=>n===null)||amounts[0]===0n)throw Error('Complete acquisition/export costs required.');
+ if(amounts[3]!==suggestedFee(amounts[0]))throw Error('Approved service fee required.');
+ const credit=cents(sourcingCreditUsd);
+ if(credit===null||credit>25000n||credit>amounts[3])throw Error('Sourcing credit must be between USD 0 and USD 250.');
+ const aq=amounts[0]+amounts[1]+amounts[3],stage1=aq-credit;
+ const total=amounts.reduce((a,b)=>a+b,0n);
+ return {total,sourcingCredit:credit,stage1,stage2:amounts[2],stage3:amounts[4],unallocatedOther:amounts[5],remaining:total-credit};
+}
+
 function prepareQuoteWorkingCopy(row,candidate,inquiry){
  if(!row||!candidate||!inquiry||!inquiry.buyer_id||['won','lost','closed'].includes(inquiry.status))throw Error('An active buyer-linked inquiry is required.');
  if(!row.id||row.inquiry_id!==inquiry.id||row.candidate_id!==candidate.id||row.vehicle!==candidate.vehicle||(row.vin||'')!==(candidate.vin||''))throw Error('Save a fresh estimate for the current candidate before preparing a working copy.');
@@ -207,7 +221,12 @@ async function open(client,inquiry,reference){
     const card=node('article',undefined,'record'),m=quoteMath(r);
     card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
     card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));
-    try{const copy=prepareQuoteWorkingCopy(r,c,inquiry);card.append(button('Prepare quotation working copy',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}}));}catch(e){card.append(node('small','Quotation preparation blocked: '+e.message));}hist.append(card);
+    try{const copy=prepareQuoteWorkingCopy(r,c,inquiry);card.append(button('Prepare quotation working copy',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}}));
+     const p=planQuotePayments(r,'0'),credited=planQuotePayments(r,'250');
+     card.append(node('div','Private payment plan — no funds verified: Stage 1 acquisition '+quoteMoney(p.stage1)+'; Stage 2 inland transport '+quoteMoney(p.stage2)+'; Stage 3 shipping '+quoteMoney(p.stage3)+'.'));
+     card.append(node('div','If USD 250.00 sourcing payment has actually cleared and been allocated, illustrative Stage 1 balance: '+quoteMoney(credited.stage1)+' (not an extra fee).'));
+     if(p.unallocatedOther>0n)card.append(node('small','Other expenses '+quoteMoney(p.unallocatedOther)+' require milestone allocation before a payment request.'));
+    }catch(e){card.append(node('small','Quotation preparation blocked: '+e.message));}hist.append(card);
    }
   }
   history().catch(fail);
@@ -271,5 +290,5 @@ function installMfaSetup(client){
  const header=document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments};
 })();
