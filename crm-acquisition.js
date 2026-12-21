@@ -70,6 +70,48 @@ function quoteMoney(n,currency='USD'){
  if(n===null)return 'Not estimated';
  const abs=n<0n?-n:n;return (n<0n?'-':'')+currency+' '+(abs/100n).toLocaleString('en-US')+'.'+String(abs%100n).padStart(2,'0');
 }
+
+/* Staff-only quotation preparation. No offer number, issue/expiry date or acceptance. */
+function prepareQuoteWorkingCopy(row,candidate,inquiry){
+ if(!row||!candidate||!inquiry||!inquiry.buyer_id||['won','lost','closed'].includes(inquiry.status))throw Error('An active buyer-linked inquiry is required.');
+ if(!row.id||row.inquiry_id!==inquiry.id||row.candidate_id!==candidate.id||row.vehicle!==candidate.vehicle||(row.vin||'')!==(candidate.vin||''))throw Error('Save a fresh estimate for the current candidate before preparing a working copy.');
+ const amounts=quoteLines.map(([k])=>cents(row[k]));
+ if(amounts.some(n=>n===null)||amounts[0]===0n)throw Error('All Lakache-managed costs and a positive vehicle purchase price are required.');
+ const fee=suggestedFee(amounts[0]);
+ if(amounts[3]!==fee)throw Error('Saved service fee differs from the approved schedule. Review and save a reconciled estimate.');
+ const total=amounts.reduce((a,b)=>a+b,0n);
+ const rate=fxUnits(row.ngn_per_usd);
+ let fx=null;
+ if(rate!==null){
+  if(rate===0n||!/^\d{4}-\d{2}-\d{2}$/.test(row.fx_date||'')||row.fx_date>new Date().toISOString().slice(0,10)||!String(row.fx_source||'').trim())throw Error('Review dated exchange-rate information.');
+  // Do not copy free-text source, customer budget, clearing estimate, assumptions, or other private fields into a printable document.
+  fx={date:row.fx_date};
+  fx.rate=(rate/10000n).toLocaleString('en-US')+'.'+String(rate%10000n).padStart(4,'0');
+  fx.amount=quoteMoney((total*rate+5000n)/10000n,'NGN');
+ }
+ return {reference:String(row.id),vehicle:String(row.vehicle),vin:String(row.vin||''),lines:quoteLines.map(([,label],i)=>({label,amount:quoteMoney(amounts[i])})),total:quoteMoney(total),fx};
+}
+function printQuoteWorkingCopy(copy){
+ // New isolated document, no network resources, no HTML interpolation of data.
+ const w=window.open('about:blank','_blank');
+ if(!w)throw Error('Allow the print window and try again.');
+ w.opener=null;
+ const d=w.document;
+ d.title='Lakache Auto — internal quotation working copy';
+ const el=(tag,value,cls)=>{const n=d.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n};
+ const style=el('style',`*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;margin:0;color:#15202d;background:#f1f4f7}main{max-width:820px;margin:24px auto;background:#fff;padding:40px;border:1px solid #dce3e9}header{border-bottom:3px solid #bf1e2e;padding-bottom:18px}h1{margin:0;font-size:30px;letter-spacing:1px}h1 span{color:#bf1e2e}h2{font-size:24px;margin:18px 0 10px}h3{font-size:17px;margin:22px 0 6px}p{margin:8px 0;overflow-wrap:anywhere}.notice{background:#fff2dc;border-left:4px solid #a45f00;padding:12px 15px;font-weight:750}.meta{font-size:13px;color:#48576a}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{padding:10px 6px;border-bottom:1px solid #ddd;text-align:left}td:last-child,th:last-child{text-align:right;white-space:nowrap}.total{font-size:17px;font-weight:750;background:#eef2f5}button{margin:18px 0 0;padding:12px 20px;background:#172332;color:#fff;border:0;border-radius:5px;font:inherit;cursor:pointer}@media(max-width:550px){main{margin:0;padding:20px}h1{font-size:23px}h2{font-size:20px}}@media print{@page{margin:15mm}body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}button{display:none}tr{break-inside:avoid}}`);
+ d.head.append(style);
+ const main=el('main'),header=el('header'),brand=el('h1','LAKACHE ');brand.append(el('span','AUTO'));
+ header.append(brand,el('p','Vehicle acquisition & export services'));main.append(header,el('h2','Quotation working copy'),el('p','INTERNAL DRAFT — NOT ISSUED · DO NOT SEND OR PAY','notice'),el('p','Saved estimate reference: '+copy.reference,'meta'),el('h3',copy.vehicle),el('p','VIN: '+(copy.vin||'Not recorded'),'meta'));
+ const table=el('table'),head=el('thead'),tr=el('tr');tr.append(el('th','Lakache Auto scope'),el('th','Estimated USD charges'));head.append(tr);table.append(head);
+ const body=el('tbody');
+ for(const line of copy.lines){const r=el('tr');r.append(el('td',line.label),el('td',line.amount));body.append(r)}
+ const total=el('tr',undefined,'total');total.append(el('td','Estimated Lakache Auto charges'),el('td',copy.total));body.append(total);table.append(body);main.append(table);
+ if(copy.fx)main.append(el('p','Indicative NGN conversion: '+copy.fx.amount+' · '+copy.fx.rate+' NGN/USD · '+copy.fx.date+'. For internal review; no exchange rate or payment currency commitment.'));
+ main.append(el('h3','Excluded from Lakache Auto charges'),el('p','Destination customs duties, taxes, port and clearing charges are arranged and paid directly by the customer through their independent clearing agent. Destination local delivery is excluded unless separately agreed.'),el('h3','Before issuance'),el('p','Verify vehicle availability and condition, included costs, customer identity, payment currency, quotation validity and approved service agreement. This document does not establish an offer, contract or payment authorization.'));
+ const print=el('button','Print working copy / Save as PDF');print.type='button';print.onclick=()=>w.print();main.append(print);d.body.replaceChildren(main);
+}
+
 function quoteDraftEnabled(){return enabled()&&config.quoteDraftEnabled===true}
 
 function enabled(){return config.acquisitionEnabled===true&&typeof config.acquisitionOrigin==='string'&&location.origin===config.acquisitionOrigin&&location.protocol==='https:'&&typeof config.url==='string'&&config.url===config.acquisitionProjectUrl}
@@ -164,7 +206,8 @@ async function open(client,inquiry,reference){
    for(const r of rows){
     const card=node('article',undefined,'record'),m=quoteMath(r);
     card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
-    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));hist.append(card);
+    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));
+    try{const copy=prepareQuoteWorkingCopy(r,c,inquiry);card.append(button('Prepare quotation working copy',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}}));}catch(e){card.append(node('small','Quotation preparation blocked: '+e.message));}hist.append(card);
    }
   }
   history().catch(fail);
@@ -228,5 +271,5 @@ function installMfaSetup(client){
  const header=document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy};
 })();
