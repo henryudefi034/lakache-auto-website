@@ -38,12 +38,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Static and mocked checks
-        run: node --test tests/crm-acquisition.test.cjs tests/crm-acquisition-gateway.test.mjs
+        run: node --test tests/crm-acquisition.test.cjs tests/crm-acquisition-gateway.test.mjs tests/crm-acquisition-quote.test.cjs
       - name: Initialize disposable SQL fixture
         run: |
           psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-auth-fixture.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/crm-staging-bootstrap.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261220_crm_acquisition.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261221145839_crm_acquisition_quote_drafts.sql
       - name: Validate read-only release preflight against disposable schema
         run: |
           set -euo pipefail
@@ -99,7 +100,7 @@ jobs:
           const cfg=JSON.parse(readFileSync(process.env.CRM_LOCAL_STATUS,'utf8'));
           const u=new URL(cfg.DB_URL);
           if (!['127.0.0.1','localhost'].includes(u.hostname)||u.port!=='54322') throw Error('Not local database');
-          for(const f of ['supabase/crm-staging-bootstrap.sql','supabase/migrations/20261220_crm_acquisition.sql']) {
+          for(const f of ['supabase/crm-staging-bootstrap.sql','supabase/migrations/20261220_crm_acquisition.sql','supabase/migrations/20261221145839_crm_acquisition_quote_drafts.sql']) {
             execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-f',f],{stdio:'inherit'});
           }
           execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-c',"notify pgrst, 'reload schema'"],{stdio:'inherit'});

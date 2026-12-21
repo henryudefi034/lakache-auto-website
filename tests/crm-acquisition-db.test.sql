@@ -105,5 +105,27 @@ do $$ declare r jsonb; i int; begin
  if public.crm_acquisition_gateway('review',repeat('f',64))->>'status'<>'429' then raise exception 'Global limit bypassed'; end if;
 end $$;
 reset role;
+do $$ begin if has_table_privilege('anon','public.crm_acquisition_quote_drafts','SELECT') or has_table_privilege('authenticated','public.crm_acquisition_quote_drafts','DELETE') then raise exception 'Unexpected quote privileges';end if;end $$;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+do $$ declare q public.crm_acquisition_quote_drafts%rowtype; begin
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,clearing_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,4500.25,500,250,1000,1200,null,0 from public.crm_acquisition_candidates limit 1 returning * into q;
+ if q.id is null or q.subtotal_usd<>7450.25 or q.total_usd is not null then raise exception 'incomplete estimate assertion failed'; end if;
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,clearing_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,4500.25,500,250,1000,1200,800,0 from public.crm_acquisition_candidates limit 1 returning * into q;
+ if q.total_usd<>8250.25 then raise exception 'complete estimate assertion failed';end if;
+ begin update public.crm_acquisition_quote_drafts set purchase_usd=1 where id=q.id; raise exception 'update unexpectedly succeeded'; exception when insufficient_privilege then null; end;
+ begin insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin) values(q.inquiry_id,q.candidate_id,'wrong vehicle',q.vin);raise exception 'forged snapshot unexpectedly succeeded';exception when insufficient_privilege then null;end;
+end $$;
+select count(*) as aal2_visible from public.crm_acquisition_quote_drafts;
+select length(set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{aal}','"aal1"')::text,true))>0 as aal1_set;
+do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'AAL1 access';end if;end $$;
+select count(*) as aal1_visible from public.crm_acquisition_quote_drafts;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}',true);
+do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'nonmember access';end if;end $$;
+select count(*) as nonmember_visible from public.crm_acquisition_quote_drafts;
+
+reset role;
 rollback;
 \echo 'CRM acquisition database checks passed (synthetic roles and data)'

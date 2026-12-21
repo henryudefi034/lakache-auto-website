@@ -38,6 +38,36 @@ async function picture(file){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8000000)throw Error('Choose a JPEG, PNG or WebP under 8 MB');
  const bmp=await createImageBitmap(file);try{if(!bmp.width||!bmp.height||bmp.width*bmp.height>30000000)throw Error('Image dimensions too large');const c=node('canvas'),s=Math.min(1,900/Math.max(bmp.width,bmp.height));c.width=Math.max(1,Math.round(bmp.width*s));c.height=Math.max(1,Math.round(bmp.height*s));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);for(const q of [.8,.65,.45,.3]){const url=c.toDataURL('image/jpeg',q);if(url.length<=250000)return url}throw Error('Photo too large')}finally{bmp.close()}
 }
+const quoteLines=[
+ ['purchase_usd','Vehicle purchase'],['auction_usd','Auction / seller fees'],['inland_usd','Inland transportation'],
+ ['service_usd','Lakache Auto service fee'],['shipping_usd','Ocean shipping'],['clearing_usd','Customs and clearing'],['other_usd','Other expenses']
+];
+function scaledDecimal(value,scale,max){
+ const s=String(value??'').trim();if(!s)return null;
+ if(!new RegExp('^\\d+(?:\\.\\d{1,'+scale+'})?$').test(s))throw Error('Enter nonnegative decimal amounts with the displayed precision.');
+ const [whole,frac='']=s.split('.');const n=BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0'));
+ if(n>max)throw Error('Amount exceeds permitted range.');return n;
+}
+const cents=v=>scaledDecimal(v,2,999999999999n);
+const fxUnits=v=>scaledDecimal(v,4,999999999999n);
+function suggestedFee(purchase){
+ if(purchase===null||purchase===0n||purchase%1000000n===0n)return null;
+ return 100000n+50000n*(purchase/1000000n);
+}
+function quoteMath(values){
+ const numbers=quoteLines.map(([k])=>cents(values[k])),subtotal=numbers.reduce((a,v)=>a+(v??0n),0n);
+ const rate=fxUnits(values.ngn_per_usd),budget=cents(values.budget_ngn);
+ if(rate===0n)throw Error('Exchange rate must be greater than zero.');
+ const total=numbers.some(n=>n===null)?null:subtotal;
+ const ngn=total===null||rate===null||!values.fx_date||!String(values.fx_source??'').trim()?null:(total*rate+5000n)/10000n;
+ return {subtotal,total,ngn,budget,remaining:ngn===null||budget===null?null:budget-ngn,fee:suggestedFee(numbers[0])};
+}
+function quoteMoney(n,currency='USD'){
+ if(n===null)return 'Not estimated';
+ const abs=n<0n?-n:n;return (n<0n?'-':'')+currency+' '+(abs/100n).toLocaleString('en-US')+'.'+String(abs%100n).padStart(2,'0');
+}
+function quoteDraftEnabled(){return enabled()&&config.quoteDraftEnabled===true}
+
 function enabled(){return config.acquisitionEnabled===true&&typeof config.acquisitionOrigin==='string'&&location.origin===config.acquisitionOrigin&&location.protocol==='https:'&&typeof config.url==='string'&&config.url===config.acquisitionProjectUrl}
 async function open(client,inquiry,reference){
  if(!enabled()||!inquiry?.buyer_id)return;
@@ -65,7 +95,7 @@ async function open(client,inquiry,reference){
   saveForm(f,async()=>{const data=collect(f,intake);if(data.year_from!==null&&data.year_to!==null&&data.year_from>data.year_to){msg.textContent='The starting model year must not exceed the ending year.';return}check(await client.from('crm_acquisition_requests').upsert({inquiry_id:inquiry.id,...data},{onConflict:'inquiry_id'}));msg.textContent='Consultation saved.';await load()},'Save consultation');content.append(f);
   if(!request){content.append(node('p','Save the consultation before adding vehicles.'));return}
   const sectionHead=node('div',undefined,'acq-section-head');sectionHead.append(node('h3','Candidate vehicles'),button('Add candidate',()=>candidateForm(null)));content.append(sectionHead);
-  const selected=new Set();for(const c of candidates){const row=node('article',undefined,'record'),lab=node('label','Include in customer recommendation');const box=node('input');box.type='checkbox';box.style.width='auto';box.onchange=()=>box.checked?selected.add(c.id):selected.delete(c.id);lab.style.display='flex';lab.style.alignItems='center';lab.style.gap='.5rem';lab.prepend(box);row.append(node('strong',c.vehicle),node('small',[c.source,c.purchase_method,c.vin,c.title_status,c.fuel_type,c.assessment].filter(Boolean).join(' · ')),node('div',c.condition_summary),node('div','Mileage: '+(c.mileage===null?'Unknown':c.mileage+' '+c.mileage_unit)),node('div','Customer notes: '+(c.customer_note||'None')),node('div',['Acquisition estimate','Service fee','Shipping estimate'].map((label,i)=>label+': '+([c.acquisition_estimate,c.service_fee,c.shipping_estimate][i]===null?'Not estimated':c.currency+' '+[c.acquisition_estimate,c.service_fee,c.shipping_estimate][i])).join(' · ')),lab,button('Edit candidate',()=>candidateForm(c)));const gallery=node('div');gallery.style.display='flex';gallery.style.flexWrap='wrap';gallery.style.gap='.5rem';for(const photo of c.photos||[]){if(typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)){const im=node('img');im.src=photo;im.alt='Approved candidate photograph';im.style.width='160px';im.style.maxWidth='100%';im.style.objectFit='contain';gallery.append(im)}}row.insertBefore(gallery,lab);content.append(row)}
+  const selected=new Set();for(const c of candidates){const row=node('article',undefined,'record'),lab=node('label','Include in customer recommendation');const box=node('input');box.type='checkbox';box.style.width='auto';box.onchange=()=>box.checked?selected.add(c.id):selected.delete(c.id);lab.style.display='flex';lab.style.alignItems='center';lab.style.gap='.5rem';lab.prepend(box);row.append(node('strong',c.vehicle),node('small',[c.source,c.purchase_method,c.vin,c.title_status,c.fuel_type,c.assessment].filter(Boolean).join(' · ')),node('div',c.condition_summary),node('div','Mileage: '+(c.mileage===null?'Unknown':c.mileage+' '+c.mileage_unit)),node('div','Customer notes: '+(c.customer_note||'None')),node('div',['Acquisition estimate','Service fee','Shipping estimate'].map((label,i)=>label+': '+([c.acquisition_estimate,c.service_fee,c.shipping_estimate][i]===null?'Not estimated':c.currency+' '+[c.acquisition_estimate,c.service_fee,c.shipping_estimate][i])).join(' · ')),lab,button('Edit candidate',()=>candidateForm(c)));const gallery=node('div');gallery.style.display='flex';gallery.style.flexWrap='wrap';gallery.style.gap='.5rem';for(const photo of c.photos||[]){if(typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)){const im=node('img');im.src=photo;im.alt='Approved candidate photograph';im.style.width='160px';im.style.maxWidth='100%';im.style.objectFit='contain';gallery.append(im)}}row.insertBefore(gallery,lab);if(quoteDraftEnabled())row.append(button('Quotation estimate',()=>quoteDraft(c)));content.append(row)}
   if(!candidates.length)content.append(node('p','No candidate vehicles yet.'));
   const approve=node('label','I reviewed these exact customer-facing details, estimates and photo permissions. This is not a quotation.');const cb=node('input');cb.type='checkbox';cb.style.width='auto';approve.style.display='flex';approve.style.alignItems='center';approve.style.gap='.5rem';approve.prepend(cb);
   const linkOut=node('div');const share=button('Create seven-day recommendation link',()=>busy(share,async()=>{
@@ -80,6 +110,57 @@ async function open(client,inquiry,reference){
   for(const s of shares){const row=node('article',undefined,'record');row.append(node('strong',new Date(s.created_at).toLocaleString()),node('small',s.revoked_at?'Revoked':Date.parse(s.expires_at)<=Date.now()?'Expired':'Active until '+new Date(s.expires_at).toLocaleString()));if(!s.revoked_at&&Date.parse(s.expires_at)>Date.now()){const rev=button('Revoke link',()=>busy(rev,async()=>{if(!confirm('Revoke this customer link?'))return;check(await client.rpc('crm_acquisition_revoke',{p_share:s.id}));await load()}));row.append(rev)}for(const item of feedback.filter(x=>x.share_id===s.id)){row.append(node('div',(candidates.find(c=>c.id===item.candidate_id)?.vehicle||'Candidate')+' · '+item.response.replaceAll('_',' ')+' · '+new Date(item.created_at).toLocaleString()),node('p',item.message))}content.append(row)}
   content.append(button('Refresh feedback',()=>load().catch(fail)));
  }
+ function quoteDraft(c){
+  if(!quoteDraftEnabled())return;
+  content.replaceChildren();const f=node('form',undefined,'acq-form');
+  f.append(node('h3','Private quotation estimate · '+c.vehicle),node('p','Internal draft only. Not a quotation, invoice, or payment authorization. Enter separate USD costs; leave unknown amounts blank, or enter 0 only when confirmed not applicable.'));
+  const grid=node('div',undefined,'acq-grid'), controls={};
+  for(const [k,label] of quoteLines){
+   // Existing acquisition estimate may bundle fees; do not assume it is a vehicle-only purchase price.
+   controls[k]=input(grid,[k,label+' (USD)','money'],c.currency==='USD'&&k==='shipping_usd'?c.shipping_estimate??'':'');
+  }
+  controls.ngn_per_usd=input(grid,['ngn_per_usd','NGN per USD (optional)','text',false,14]);controls.ngn_per_usd.inputMode='decimal';
+  controls.fx_date=input(grid,['fx_date','Exchange rate date','date']);controls.fx_source=input(grid,['fx_source','Exchange rate source','text',false,200]);
+  controls.budget_ngn=input(grid,['budget_ngn','Customer all-in budget (NGN, optional)','money']);
+  controls.assumptions=input(grid,['assumptions','Assumptions, exclusions and fee review (private)','textarea',false,2000]);
+  f.append(grid);
+  const feeInfo=node('p'),summary=node('p'),detail=node('p');summary.setAttribute('role','status');
+  const values=()=>Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value.trim()]));
+  const feeButton=button('Use suggested fee',()=>{try{const fee=quoteMath(values()).fee;if(fee!==null){controls.service_usd.value=String(fee/100n)+'.'+String(fee%100n).padStart(2,'0');refresh()}}catch{refresh()}});
+  function refresh(){
+   try{
+    const m=quoteMath(values());feeButton.disabled=m.fee===null;
+    feeInfo.textContent=m.fee===null?'Service fee requires review (including exact tier boundaries).':'Suggested service fee: '+quoteMoney(m.fee)+' — confirm vehicle-only price and applicable schedule.';
+    summary.textContent='Known subtotal: '+quoteMoney(m.subtotal)+' · Estimated landed total: '+(m.total===null?'Incomplete — unknown charges remain':quoteMoney(m.total));
+    detail.textContent=m.ngn===null?'NGN total requires all costs and a dated exchange rate.': 'Indicative NGN total: '+quoteMoney(m.ngn,'NGN')+(m.remaining===null?'': ' · '+(m.remaining<0n?'Over budget: ':'Remaining budget: ')+quoteMoney(m.remaining<0n?-m.remaining:m.remaining,'NGN'));
+   }catch(e){summary.textContent=e.message;detail.textContent='';feeInfo.textContent='';feeButton.disabled=true}
+  }
+  f.append(feeInfo,feeButton,summary,detail);f.addEventListener('input',refresh);refresh();
+  saveForm(f,async()=>{
+   const v=values();quoteMath(v);
+   const fx=!!v.ngn_per_usd;if(fx!==!!v.fx_date||fx!==!!v.fx_source){msg.textContent='Enter the rate, date and source together, or leave all three blank.';return}
+   if(fx&&v.fx_date>new Date().toISOString().slice(0,10)){msg.textContent='Exchange rate date must not be in the future.';return}
+   if(!quoteLines.some(([k])=>v[k]!=='')){msg.textContent='Enter at least one known estimate.';return}
+   const row={inquiry_id:inquiry.id,candidate_id:c.id,vehicle:c.vehicle,vin:c.vin||'',fx_source:v.fx_source,fx_date:v.fx_date||null,ngn_per_usd:v.ngn_per_usd||null,budget_ngn:v.budget_ngn||null,assumptions:v.assumptions};
+   for(const [k] of quoteLines)row[k]=v[k]||null;
+   check(await client.from('crm_acquisition_quote_drafts').insert(row));msg.textContent='Private estimate version saved. No customer link or quotation issued.';await history();
+  },'Save private estimate version');
+  const hist=node('section');content.append(f,button('Back to recommendations',render),hist);
+  async function history(){
+   const rows=check(await client.from('crm_acquisition_quote_drafts').select('*').eq('inquiry_id',inquiry.id).eq('candidate_id',c.id).order('created_at',{ascending:false}).limit(30));
+   if(!hist.isConnected)return;
+   hist.replaceChildren(node('h3','Saved estimate versions'));
+   if(!rows.length)hist.append(node('p','No estimates saved.'));
+   for(const r of rows){
+    const card=node('article',undefined,'record'),m=quoteMath(r);
+    card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known USD subtotal: '+quoteMoney(m.subtotal)),node('div',m.total===null?'Landed total incomplete':quoteMoney(m.total)),node('div',m.ngn===null?'No complete NGN estimate':quoteMoney(m.ngn,'NGN')));
+    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));hist.append(card);
+   }
+  }
+  history().catch(fail);
+ }
+
+
  function candidateForm(c){
   content.replaceChildren();const f=node('form',undefined,'acq-form');f.append(node('h3',c?'Edit candidate':'Add candidate'));const publicFields=node('div',undefined,'acq-grid'),privateFields=node('div',undefined,'acq-grid');for(const field of fields){const privateField=['listing_url','private_note','confidential_cost','referral_compensation'].includes(field[0]);input(privateField?privateFields:publicFields,field,c?.[field[0]]??(field[0]==='currency'?'USD':field[0]==='assessment'?'Pending assessment':''));}f.append(node('h4','Customer-facing details'),publicFields,node('h4','Private staff details — never shared'),privateFields);
   const lab=node('label','Approved photos (up to 3; replaces existing photos if selected)'),file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.multiple=true;lab.append(file);f.append(lab);const remove=node('label','Clear saved photos'),clear=node('input');clear.type='checkbox';clear.style.width='auto';remove.prepend(clear);f.append(remove);
@@ -137,5 +218,5 @@ function installMfaSetup(client){
  const header=document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney};
 })();
