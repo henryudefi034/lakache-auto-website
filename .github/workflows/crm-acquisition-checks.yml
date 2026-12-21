@@ -44,6 +44,10 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-auth-fixture.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/crm-staging-bootstrap.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261220_crm_acquisition.sql
+      - name: Validate read-only release preflight against disposable schema
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -At -f supabase/crm-acquisition-preflight.sql | node -e 'const assert=require("node:assert/strict");const x=JSON.parse(require("node:fs").readFileSync(0,"utf8"));assert.ok(x.rls.some(t=>t.table_name==="crm_acquisition_requests"&&t.rls_enabled));assert.ok(x.effective_table_grants.some(t=>t.table_name==="crm_acquisition_requests"&&t.role_name==="anon"&&!t.can_select&&!t.can_select_any_column));assert.ok(x.pilot_function_permissions.some(t=>t.function_name==="crm_acquisition_share"&&t.role_name==="anon"&&!t.can_execute));assert.ok(Array.isArray(x.trigger_inventory));assert.ok(x.column_default_presence.length>0);console.log("Read-only preflight metadata verified");'
       - name: Check database authorization and scope
         run: psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-db.test.sql
   isolated-supabase:
