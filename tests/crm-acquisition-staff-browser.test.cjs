@@ -1,0 +1,91 @@
+// Exercises the real staff page with a disposable in-browser Supabase fixture.
+const {chromium}=require('playwright');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const origin='https://crm-preview.example.test';
+const name='Synthetic International Customer With a Very Long Name';
+const rows={
+  crm_buyers:[{id:'buyer-one',full_name:name,email:'long-synthetic-international-test@example.test',destination_country:'Nigeria',buyer_type:'Individual buyer',verification_status:'unverified'}],
+  crm_inquiries:[
+    {id:'inquiry-one',buyer_id:'buyer-one',vehicle_interest:'2025 Toyota Highlander XLE International Acquisition',status:'contacted',follow_up_at:'2025-01-01T12:00:00Z',assigned_to:'staff-test',reference:'LA-TEST-001'},
+    {id:'inquiry-two',buyer_id:'buyer-one',vehicle_interest:'2024 Toyota Venza',status:'new',reference:'LA-TEST-002'}],
+  crm_admins:[{user_id:'staff-test'}],crm_activities:[]
+};
+const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),onAuthStateChange(){},signOut:async()=>({error:null})},from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
+const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://synthetic-only.supabase.co",publishableKey:"sb_publishable_synthetic_only"};';
+const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
+async function overlap(page){
+  const card=page.locator('#buyers .record').first();
+  const link=await card.locator('.buyer-link').boundingBox();
+  const edit=await card.getByRole('button',{name:'Edit',exact:true}).boundingBox();
+  assert(link&&edit,'both buyer actions must be visible');
+  assert(link.x+link.width<=edit.x+1||edit.x+edit.width<=link.x+1||link.y+link.height<=edit.y+1||edit.y+edit.height<=link.y+1,'buyer name overlaps Edit');
+}
+async function noOverflow(page,width){
+  const sizes=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);
+  assert(sizes[0]<=sizes[1]+1,'horizontal page overflow at '+width+': '+sizes);
+}
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  for(const width of [320,375,390,430,768,1440]){
+    const context=await browser.newContext({viewport:{width,height:900},isMobile:width<850,hasTouch:width<850});
+    try{
+      await context.route('**/*',async route=>{
+        const u=new URL(route.request().url()),file=u.pathname.slice(1);
+        if(u.origin===origin&&files.has(file))return route.fulfill({body:readFileSync(file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/javascript'});
+        if(u.origin===origin&&file==='crm-config.js')return route.fulfill({body:fixtureConfig,contentType:'application/javascript'});
+        if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.endsWith('/supabase.min.js'))return route.fulfill({body:sdk,contentType:'application/javascript'});
+        if(u.hostname==='fonts.googleapis.com')return route.fulfill({body:'',contentType:'text/css'});
+        return route.abort();
+      });
+      const page=await context.newPage(), errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(origin+'/crm.html');
+      await page.locator('#inquiries .record').first().waitFor();
+      await page.locator('#buyers .record').first().waitFor();
+      assert.equal(await page.locator('#inquiries .record').count(),2);
+      await noOverflow(page,width);
+      await overlap(page);
+      const mobile=width<=850;
+      if(mobile){
+        assert(await page.locator('#mobile-menu').isVisible());
+        assert(!(await page.locator('#crm-workspace-nav').isVisible()));
+        assert(!(await page.locator('#crm-filter-fields').locator('select').first().isVisible()));
+        assert(await page.locator('#filter').isVisible());
+        assert(await page.locator('#inquiries .inquiry-meta small').first().isVisible());
+        await page.locator('#mobile-filters').click();
+        await page.locator('#pipeline-status').selectOption('new');
+        assert.equal(await page.locator('#inquiries .record').count(),1);
+        await page.locator('#mobile-filters').click();
+        assert.match(await page.locator('#mobile-filters').innerText(),/1 active/);
+        assert.equal(await page.locator('#inquiries .record').count(),1);
+        await page.locator('#mobile-due').click();
+        assert.equal(await page.locator('#inquiries .record').count(),1);
+        assert.match(await page.locator('#inquiries .record').innerText(),/Highlander/);
+        await page.locator('#mobile-menu').click();
+      }else{
+        assert(!(await page.locator('#mobile-menu').isVisible()));
+        assert(await page.locator('#crm-workspace-nav').isVisible());
+        assert(await page.locator('#pipeline-status').isVisible());
+      }
+      await page.locator('#buyer-directory').click();
+      assert.equal(await page.locator('.buyer-table-wrap').isVisible(),!mobile);
+      assert.equal(await page.locator('#buyers').isVisible(),mobile);
+      const buyer=mobile?page.locator('#buyers .record').first():page.locator('#buyer-table-body tr').first();
+      if(mobile){await overlap(page);assert.equal(await page.locator('#mobile-menu').getAttribute('aria-expanded'),'false')}
+      await noOverflow(page,width);
+      await buyer.getByRole('button',{name:'Edit',exact:true}).click();
+      await page.locator('#editor').waitFor();
+      assert.equal(await page.locator('#record-fields [name=full_name]').inputValue(),name);
+      await page.locator('#cancel').click();
+      await buyer.getByRole('button',{name,exact:true}).click();
+      await page.locator('#buyer-profile').waitFor();
+      assert.match(await page.locator('#buyer-profile-name').innerText(),/Synthetic International/);
+      await noOverflow(page,width);
+      assert.deepEqual(errors,[],'page errors at '+width);
+      console.log('Staff CRM responsive checks passed at '+width+'px');
+    }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
