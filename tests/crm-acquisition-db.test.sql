@@ -118,6 +118,18 @@ do $$ declare q public.crm_acquisition_quote_drafts%rowtype; begin
  begin update public.crm_acquisition_quote_drafts set purchase_usd=1 where id=q.id; raise exception 'update unexpectedly succeeded'; exception when insufficient_privilege then null; end;
  begin insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin) values(q.inquiry_id,q.candidate_id,'wrong vehicle',q.vin);raise exception 'forged snapshot unexpectedly succeeded';exception when insufficient_privilege then null;end;
 end $$;
+do $$ declare q public.crm_acquisition_quote_drafts%rowtype; begin
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,clearing_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,4500.25,500,250,1000,1200,null,0 from public.crm_acquisition_candidates limit 1 returning * into q;
+ if q.id is null or q.lakache_known_subtotal_usd<>7450.25 or q.lakache_total_usd is distinct from 7450.25 or q.customer_planning_total_usd is not null then raise exception 'unknown clearing assertion failed';end if;
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,clearing_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,4500.25,500,250,1000,1200,800,0 from public.crm_acquisition_candidates limit 1 returning * into q;
+ if q.lakache_total_usd is distinct from 7450.25 or q.customer_planning_total_usd is distinct from 8250.25 then raise exception 'separate charges assertion failed';end if;
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,clearing_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,4500.25,500,250,1000,null,800,0 from public.crm_acquisition_candidates limit 1 returning * into q;
+ if q.lakache_total_usd is not null or q.customer_planning_total_usd is not null then raise exception 'missing included cost assertion failed';end if;
+end $$;
+
 select count(*) as aal2_visible from public.crm_acquisition_quote_drafts;
 select length(set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{aal}','"aal1"')::text,true))>0 as aal1_set;
 do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'AAL1 access';end if;end $$;

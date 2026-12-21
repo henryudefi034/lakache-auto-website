@@ -40,7 +40,7 @@ async function picture(file){
 }
 const quoteLines=[
  ['purchase_usd','Vehicle purchase'],['auction_usd','Auction / seller fees'],['inland_usd','Inland transportation'],
- ['service_usd','Lakache Auto service fee'],['shipping_usd','Ocean shipping'],['clearing_usd','Customs and clearing'],['other_usd','Other expenses']
+ ['service_usd','Lakache Auto service fee'],['shipping_usd','Ocean shipping'],['other_usd','Other Lakache-managed expenses']
 ];
 function scaledDecimal(value,scale,max){
  const s=String(value??'').trim();if(!s)return null;
@@ -59,8 +59,11 @@ function quoteMath(values){
  const rate=fxUnits(values.ngn_per_usd),budget=cents(values.budget_ngn);
  if(rate===0n)throw Error('Exchange rate must be greater than zero.');
  const total=numbers.some(n=>n===null)?null:subtotal;
- const ngn=total===null||rate===null||!values.fx_date||!String(values.fx_source??'').trim()?null:(total*rate+5000n)/10000n;
- return {subtotal,total,ngn,budget,remaining:ngn===null||budget===null?null:budget-ngn,fee:suggestedFee(numbers[0])};
+ const clearing=cents(values.clearing_usd);
+ const planningTotal=total===null||clearing===null?null:total+clearing;
+ const convert=v=>v===null||rate===null||!values.fx_date||!String(values.fx_source??'').trim()?null:(v*rate+5000n)/10000n;
+ const ngn=convert(total),planningNgn=convert(planningTotal);
+ return {subtotal,total,ngn,clearing,planningTotal,planningNgn,budget,remaining:planningNgn===null||budget===null?null:budget-planningNgn,fee:suggestedFee(numbers[0])};
 }
 function quoteMoney(n,currency='USD'){
  if(n===null)return 'Not estimated';
@@ -113,17 +116,23 @@ async function open(client,inquiry,reference){
  function quoteDraft(c){
   if(!quoteDraftEnabled())return;
   content.replaceChildren();const f=node('form',undefined,'acq-form');
-  f.append(node('h3','Private quotation estimate · '+c.vehicle),node('p','Internal draft only. Not a quotation, invoice, or payment authorization. Enter separate USD costs; leave unknown amounts blank, or enter 0 only when confirmed not applicable.'));
+  f.append(node('h3','Private quotation estimate · '+c.vehicle),node('p','Internal draft only. Not a quotation, invoice, or payment authorization. Lakache Auto manages acquisition, export and shipping within the agreed scope. Destination customs, duties and clearing are customer-arranged and excluded from Lakache Auto charges. Destination local delivery is not included unless separately agreed. Leave unknown costs blank; enter 0 only when confirmed not applicable.'));
   const grid=node('div',undefined,'acq-grid'), controls={};
   for(const [k,label] of quoteLines){
    // Existing acquisition estimate may bundle fees; do not assume it is a vehicle-only purchase price.
    controls[k]=input(grid,[k,label+' (USD)','money'],c.currency==='USD'&&k==='shipping_usd'?c.shipping_estimate??'':'');
   }
-  controls.ngn_per_usd=input(grid,['ngn_per_usd','NGN per USD (optional)','text',false,14]);controls.ngn_per_usd.inputMode='decimal';
-  controls.fx_date=input(grid,['fx_date','Exchange rate date','date']);controls.fx_source=input(grid,['fx_source','Exchange rate source','text',false,200]);
-  controls.budget_ngn=input(grid,['budget_ngn','Customer all-in budget (NGN, optional)','money']);
-  controls.assumptions=input(grid,['assumptions','Assumptions, exclusions and fee review (private)','textarea',false,2000]);
-  f.append(grid);
+  f.append(node('h4','Lakache Auto estimated charges — excluding destination clearing'),grid);
+  const destination=node('div',undefined,'acq-grid');
+  f.append(node('h4','Customer-arranged destination costs — optional budget planning'),node('p','Customs duties, taxes and port/clearing charges are the customer’s responsibility; local delivery is excluded unless separately agreed. An estimate from an independent agent is not payable to Lakache Auto, and is not guaranteed. After shipment, advise the customer to coordinate with their own qualified clearing agent. Lakache-managed clearing is a future service, not currently offered.'));
+  controls.clearing_usd=input(destination,['clearing_usd','Independent agent destination cost estimate (USD, optional)','money']);
+  f.append(destination,node('h4','Currency and budget planning'));
+  const budgetGrid=node('div',undefined,'acq-grid');
+  controls.ngn_per_usd=input(budgetGrid,['ngn_per_usd','NGN per USD (optional)','text',false,14]);controls.ngn_per_usd.inputMode='decimal';
+  controls.fx_date=input(budgetGrid,['fx_date','Exchange rate date','date']);controls.fx_source=input(budgetGrid,['fx_source','Exchange rate source','text',false,200]);
+  controls.budget_ngn=input(budgetGrid,['budget_ngn','Customer all-in budget (NGN, optional)','money']);
+  controls.assumptions=input(budgetGrid,['assumptions','Assumptions, exclusions and fee review (private)','textarea',false,2000]);
+  f.append(budgetGrid);
   const feeInfo=node('p'),summary=node('p'),detail=node('p');summary.setAttribute('role','status');
   const values=()=>Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,v.value.trim()]));
   const feeButton=button('Use suggested fee',()=>{try{const fee=quoteMath(values()).fee;if(fee!==null){controls.service_usd.value=String(fee/100n)+'.'+String(fee%100n).padStart(2,'0');refresh()}}catch{refresh()}});
@@ -131,8 +140,8 @@ async function open(client,inquiry,reference){
    try{
     const m=quoteMath(values());feeButton.disabled=m.fee===null;
     feeInfo.textContent=m.fee===null?'Service fee requires review (including exact tier boundaries).':'Suggested service fee: '+quoteMoney(m.fee)+' — confirm vehicle-only price and applicable schedule.';
-    summary.textContent='Known subtotal: '+quoteMoney(m.subtotal)+' · Estimated landed total: '+(m.total===null?'Incomplete — unknown charges remain':quoteMoney(m.total));
-    detail.textContent=m.ngn===null?'NGN total requires all costs and a dated exchange rate.': 'Indicative NGN total: '+quoteMoney(m.ngn,'NGN')+(m.remaining===null?'': ' · '+(m.remaining<0n?'Over budget: ':'Remaining budget: ')+quoteMoney(m.remaining<0n?-m.remaining:m.remaining,'NGN'));
+    summary.textContent='Known Lakache subtotal: '+quoteMoney(m.subtotal)+' · Estimated Lakache charges (excluding clearing): '+(m.total===null?'Incomplete — unknown included charges remain':quoteMoney(m.total))+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'));
+    detail.textContent='Customer-arranged destination costs: '+quoteMoney(m.clearing)+' · Optional all-in planning estimate (NOT payable to Lakache): '+(m.planningTotal===null?'Incomplete — destination or other costs unknown':quoteMoney(m.planningTotal))+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))+(m.remaining===null?' · All-in budget comparison unavailable until complete costs and dated FX are supplied.':' · '+(m.remaining<0n?'Over budget: ':'Remaining budget: ')+quoteMoney(m.remaining<0n?-m.remaining:m.remaining,'NGN'));
    }catch(e){summary.textContent=e.message;detail.textContent='';feeInfo.textContent='';feeButton.disabled=true}
   }
   f.append(feeInfo,feeButton,summary,detail);f.addEventListener('input',refresh);refresh();
@@ -141,7 +150,7 @@ async function open(client,inquiry,reference){
    const fx=!!v.ngn_per_usd;if(fx!==!!v.fx_date||fx!==!!v.fx_source){msg.textContent='Enter the rate, date and source together, or leave all three blank.';return}
    if(fx&&v.fx_date>new Date().toISOString().slice(0,10)){msg.textContent='Exchange rate date must not be in the future.';return}
    if(!quoteLines.some(([k])=>v[k]!=='')){msg.textContent='Enter at least one known estimate.';return}
-   const row={inquiry_id:inquiry.id,candidate_id:c.id,vehicle:c.vehicle,vin:c.vin||'',fx_source:v.fx_source,fx_date:v.fx_date||null,ngn_per_usd:v.ngn_per_usd||null,budget_ngn:v.budget_ngn||null,assumptions:v.assumptions};
+   const row={inquiry_id:inquiry.id,candidate_id:c.id,vehicle:c.vehicle,vin:c.vin||'',fx_source:v.fx_source,fx_date:v.fx_date||null,ngn_per_usd:v.ngn_per_usd||null,budget_ngn:v.budget_ngn||null,assumptions:v.assumptions,clearing_usd:v.clearing_usd||null};
    for(const [k] of quoteLines)row[k]=v[k]||null;
    check(await client.from('crm_acquisition_quote_drafts').insert(row));msg.textContent='Private estimate version saved. No customer link or quotation issued.';await history();
   },'Save private estimate version');
@@ -153,7 +162,7 @@ async function open(client,inquiry,reference){
    if(!rows.length)hist.append(node('p','No estimates saved.'));
    for(const r of rows){
     const card=node('article',undefined,'record'),m=quoteMath(r);
-    card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known USD subtotal: '+quoteMoney(m.subtotal)),node('div',m.total===null?'Landed total incomplete':quoteMoney(m.total)),node('div',m.ngn===null?'No complete NGN estimate':quoteMoney(m.ngn,'NGN')));
+    card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
     card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));hist.append(card);
    }
   }
