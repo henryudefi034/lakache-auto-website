@@ -12,7 +12,7 @@ const rows={
   crm_admins:[{user_id:'staff-test'}],crm_activities:[]
 };
 const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
-const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://synthetic-only.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://synthetic-only.supabase.co"};';
+const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
 const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
 async function overlap(page){
   const card=page.locator('#buyers .record').first();
