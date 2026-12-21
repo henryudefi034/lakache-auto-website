@@ -60,7 +60,9 @@ create table public.crm_acquisition_shares (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
-  revoked_at timestamptz
+  revoked_at timestamptz,
+  gateway_window timestamptz not null default '-infinity',
+  gateway_count integer not null default 0 check(gateway_count between 0 and 10)
 );
 create table public.crm_acquisition_feedback (
   id uuid primary key default gen_random_uuid(),
@@ -146,5 +148,42 @@ begin
 end; $$;
 revoke all on function public.crm_acquisition_share(uuid,uuid[],text),public.crm_acquisition_revoke(uuid),public.crm_acquisition_review(text),public.crm_acquisition_respond(text,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.crm_acquisition_share(uuid,uuid[],text),public.crm_acquisition_revoke(uuid) to authenticated;
-grant execute on function public.crm_acquisition_review(text),public.crm_acquisition_respond(text,uuid,text,text) to anon;
+-- Public browser requests must pass the server-only gateway; no direct RPC access.
+revoke all on function public.crm_acquisition_review(text),public.crm_acquisition_respond(text,uuid,text,text) from public,anon,authenticated,service_role;
+create table public.crm_acquisition_gateway_quota (
+ singleton boolean primary key default true check(singleton),
+ window_start timestamptz not null default '-infinity',
+ request_count integer not null default 0 check(request_count between 0 and 60)
+);
+insert into public.crm_acquisition_gateway_quota(singleton) values(true);
+alter table public.crm_acquisition_gateway_quota enable row level security;
+revoke all on public.crm_acquisition_gateway_quota from public,anon,authenticated,service_role;
+create function public.crm_acquisition_gateway(p_action text,p_token text,p_candidate uuid default null,p_response text default null,p_message text default '')
+returns jsonb language plpgsql security definer set search_path='' as $
+declare w timestamptz; sid uuid; payload jsonb;
+begin
+ -- The singleton serializes limits across instances without unbounded attacker-controlled keys.
+ perform 1 from public.crm_acquisition_gateway_quota where singleton for update;
+ w:=date_trunc('minute',clock_timestamp());
+ update public.crm_acquisition_gateway_quota set request_count=case when window_start=w then request_count+1 else 1 end,window_start=w
+ where singleton and (window_start<>w or request_count<60);
+ if not found then return jsonb_build_object('status',429); end if;
+ if p_action is null or p_action not in ('review','respond') or p_token is null or p_token !~ '^[0-9a-f]{64}
+ then return jsonb_build_object('status',400); end if;
+ select sh.id into sid from public.crm_acquisition_shares sh join public.crm_inquiries i on i.id=sh.inquiry_id and i.buyer_id=sh.buyer_id
+ where sh.token_hash=sha256(convert_to(p_token,'UTF8')) and sh.revoked_at is null and sh.expires_at>now() and i.status not in ('won','lost','closed') for update of sh;
+ if not found then return jsonb_build_object('status',404); end if;
+ update public.crm_acquisition_shares set gateway_count=case when gateway_window=w then gateway_count+1 else 1 end,gateway_window=w
+ where id=sid and (gateway_window<>w or gateway_count<10);
+ if not found then return jsonb_build_object('status',429); end if;
+ if p_action='review' then
+  payload:=public.crm_acquisition_review(p_token);
+  if payload is null then return jsonb_build_object('status',404); end if;
+  return jsonb_build_object('status',200,'data',payload);
+ end if;
+ if not public.crm_acquisition_respond(p_token,p_candidate,p_response,p_message) then return jsonb_build_object('status',404); end if;
+ return jsonb_build_object('status',200,'data',true);
+end; $;
+revoke all on function public.crm_acquisition_gateway(text,text,uuid,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.crm_acquisition_gateway(text,text,uuid,text,text) to service_role;
 commit;

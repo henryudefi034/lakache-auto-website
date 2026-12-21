@@ -102,5 +102,40 @@ async function open(client,inquiry,reference){
   saveForm(form,async()=>{try{check(await client.auth.mfa.challengeAndVerify({factorId:factor.id,code:code.value}));}finally{code.value=''}await load()},'Verify MFA');content.append(form);
  }catch{fail()}
 }
-window.LakacheAcquisition={enabled,open};
+function mfaSetupEnabled(){return config.staffMfaEnrollmentEnabled===true&&typeof config.acquisitionOrigin==='string'&&location.origin===config.acquisitionOrigin&&location.protocol==='https:'&&/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config.url||'')&&config.url===config.acquisitionProjectUrl}
+async function setupMfa(client){
+ if(!mfaSetupEnabled()||document.getElementById('crm-mfa-enrollment'))return;
+ const dialog=node('dialog');dialog.id='crm-mfa-enrollment';dialog.className='acquisition-dialog';dialog.setAttribute('aria-labelledby','crm-mfa-title');
+ const title=node('h2','Set up administrator authenticator');title.id='crm-mfa-title';
+ const status=node('p','Checking account…');status.setAttribute('role','status');const area=node('section');
+ let factorId=null,busy=false;const close=button('Close',()=>{if(!busy){area.replaceChildren();dialog.close()}});
+ dialog.append(title,status,area,close);document.body.append(dialog);dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{area.replaceChildren();dialog.remove()},{once:true});dialog.showModal();
+ async function member(){const {user}=check(await client.auth.getUser());if(!user)throw Error();const a=check(await client.from('crm_admins').select('user_id').eq('user_id',user.id).maybeSingle());if(!a||a.user_id!==user.id)throw Error();return user}
+ async function run(fn){if(busy)return;busy=true;close.disabled=true;try{await fn()}catch{if(dialog.isConnected)status.textContent='Unable to complete this step. Check your session and try again.'}finally{busy=false;close.disabled=false}}
+ await run(async()=>{
+  const user=await member();const factors=check(await client.auth.mfa.listFactors());
+  if(!dialog.isConnected)return;
+  if((factors.totp||[]).some(f=>f.status==='verified')){status.textContent='An authenticator is already verified. No changes were made.';return}
+  if((factors.all||[]).some(f=>f.status==='unverified')){status.textContent='An unfinished enrollment exists. Ask the CRM owner to review it before trying again.';return}
+  status.textContent='Signed in as '+(user.email||'administrator')+'. Set up your own authenticator only.';
+  const start=button('Begin authenticator setup',()=>run(async()=>{
+   await member();const enrolled=check(await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Lakache Auto CRM'}));factorId=enrolled.id;
+   start.disabled=true;area.replaceChildren();
+   if(!factorId||!enrolled.totp?.secret)throw Error();
+   status.textContent='Add this account in your authenticator app using the setup key. Keep it private.';
+   const secret=node('code',enrolled.totp.secret);secret.style.overflowWrap='anywhere';
+   const form=node('form');const code=input(form,['code','Six-digit authenticator code','text',true,6]);code.inputMode='numeric';code.pattern='[0-9]{6}';code.autocomplete='one-time-code';
+   const verify=node('button','Verify and finish');verify.type='submit';form.append(verify);
+   form.onsubmit=e=>{e.preventDefault();run(async()=>{verify.disabled=true;try{await member();check(await client.auth.mfa.challengeAndVerify({factorId,code:code.value}));const assurance=check(await client.auth.mfa.getAuthenticatorAssuranceLevel());if(assurance.currentLevel!=='aal2')throw Error();area.replaceChildren();factorId=null;status.textContent='Authenticator verified. Your current session has MFA enabled.'}finally{code.value='';verify.disabled=false}})};
+   const cancel=button('Discard this unfinished setup',()=>run(async()=>{if(!factorId)return;await member();const latest=check(await client.auth.mfa.listFactors());if((latest.totp||[]).some(f=>f.id===factorId&&f.status==='verified'))throw Error();check(await client.auth.mfa.unenroll({factorId}));factorId=null;area.replaceChildren();status.textContent='Unfinished authenticator removed. Close and reopen to start again.'}));
+   area.append(secret,form,cancel,node('p','Closing without verifying or discarding may leave an unfinished enrollment.'));
+  }));area.append(start);
+ });
+}
+function installMfaSetup(client){
+ if(!mfaSetupEnabled()||document.getElementById('crm-mfa-setup-action'))return;
+ const header=document.querySelector('.header-actions');if(!header)return;
+ const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
+}
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup};
 })();

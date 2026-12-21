@@ -48,6 +48,11 @@ select set_config('request.jwt.claims','{}',true);
 do $$ declare p jsonb; i int; begin
   begin perform 1 from public.crm_acquisition_candidates; raise exception 'Anonymous table access allowed'; exception when insufficient_privilege then null; end;
   begin perform public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('b',64)); raise exception 'Anonymous release allowed'; exception when insufficient_privilege then null; end;
+  if has_function_privilege('anon','public.crm_acquisition_review(text)','EXECUTE') or has_function_privilege('authenticated','public.crm_acquisition_review(text)','EXECUTE') or has_function_privilege('anon','public.crm_acquisition_respond(text,uuid,text,text)','EXECUTE') or has_function_privilege('authenticated','public.crm_acquisition_respond(text,uuid,text,text)','EXECUTE') or has_function_privilege('anon','public.crm_acquisition_gateway(text,text,uuid,text,text)','EXECUTE') or has_function_privilege('authenticated','public.crm_acquisition_gateway(text,text,uuid,text,text)','EXECUTE') then raise exception 'Direct gateway bypass'; end if;
+end $;
+reset role;
+-- Privileged helper semantics, not reachable from browser roles.
+do $ declare p jsonb; i int; begin
   if public.crm_acquisition_review('invalid') is not null or public.crm_acquisition_review(repeat('z',64)) is not null or public.crm_acquisition_review(repeat('f',64)) is not null then raise exception 'Invalid token allowed'; end if;
   p:=public.crm_acquisition_review(repeat('a',64));
   if p is null or jsonb_array_length(p->'candidates')<>2 then raise exception 'Expected two candidates'; end if;
@@ -65,18 +70,39 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
 do $$ begin if (select count(*) from public.crm_acquisition_feedback)<>40 then raise exception 'Staff feedback count incorrect'; end if; end $$;
 select public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('b',64)) as second_share \gset
-set local role anon;
-do $$ begin if public.crm_acquisition_review(repeat('a',64)) is not null or public.crm_acquisition_review(repeat('b',64)) is null then raise exception 'Superseded link check failed'; end if; end $$;
+reset role;
+do $ begin if public.crm_acquisition_review(repeat('a',64)) is not null or public.crm_acquisition_review(repeat('b',64)) is null then raise exception 'Superseded link check failed'; end if; end $$;
 reset role;
 update public.crm_acquisition_shares set expires_at=now()-interval '1 second' where id=:'second_share';
-set local role anon;
-do $$ begin if public.crm_acquisition_review(repeat('b',64)) is not null then raise exception 'Expired link visible'; end if; end $$;
+reset role;
+do $ begin if public.crm_acquisition_review(repeat('b',64)) is not null then raise exception 'Expired link visible'; end if; end $$;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
 select public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('c',64)) as third_share \gset
 select public.crm_acquisition_revoke(:'third_share');
-set local role anon;
-do $$ begin if public.crm_acquisition_review(repeat('c',64)) is not null then raise exception 'Revoked link visible'; end if; end $$;
+reset role;
+do $ begin if public.crm_acquisition_review(repeat('c',64)) is not null then raise exception 'Revoked link visible'; end if; end $$;
+reset role;
+-- Separate quota check; use a fresh link and test as service role.
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+select public.crm_acquisition_share('30000000-0000-4000-8000-000000000001',array['40000000-0000-4000-8000-000000000001'::uuid],repeat('d',64));
+set local role service_role;
+do $ declare r jsonb; i int; begin
+ if has_function_privilege('service_role','public.crm_acquisition_review(text)','EXECUTE') then raise exception 'Direct service-role review exposed'; end if;
+ r:=public.crm_acquisition_gateway('review',repeat('d',64));
+ if r->>'status'<>'200' or jsonb_array_length(r->'data'->'candidates')<>1 then raise exception 'Gateway read failed'; end if;
+ r:=public.crm_acquisition_gateway('respond',repeat('d',64),'40000000-0000-4000-8000-000000000001','interested','Synthetic gateway feedback');
+ if r->>'status'<>'200' then raise exception 'Gateway feedback failed'; end if;
+ for i in 1..8 loop
+  if public.crm_acquisition_gateway('review',repeat('d',64))->>'status'<>'200' then raise exception 'Premature link limit'; end if;
+ end loop;
+ if public.crm_acquisition_gateway('review',repeat('d',64))->>'status'<>'429' then raise exception 'Link limit bypassed'; end if;
+ for i in 1..49 loop
+  if public.crm_acquisition_gateway('review',repeat('f',64))->>'status'<>'404' then raise exception 'Premature global limit'; end if;
+ end loop;
+ if public.crm_acquisition_gateway('review',repeat('f',64))->>'status'<>'429' then raise exception 'Global limit bypassed'; end if;
+end $;
 reset role;
 rollback;
 \echo 'CRM acquisition database checks passed (synthetic roles and data)'

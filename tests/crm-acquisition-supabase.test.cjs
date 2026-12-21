@@ -57,17 +57,23 @@ async function main(){
   const candidate=ok(await staff.from('crm_acquisition_candidates').insert({inquiry_id:inquiry.id,vehicle:'Synthetic 2024 Highlander',source:'Dealership',listing_url:'https://example.test/private',title_status:'Unknown',condition_summary:'Synthetic',acquisition_estimate:10000,private_note:'PRIVATE_SENTINEL'}).select('id').single(),'create candidate');
   const token=randomBytes(32).toString('hex');
   const share=ok(await staff.rpc('crm_acquisition_share',{p_inquiry:inquiry.id,p_candidates:[candidate.id],p_token:token}),'release recommendation');
-  const data=ok(await anon.rpc('crm_acquisition_review',{p_token:token}),'anonymous scoped review');
+  for(const browser of [anon,staff]){
+    assert.ok((await browser.rpc('crm_acquisition_review',{p_token:token})).error,'direct read denied');
+    assert.ok((await browser.rpc('crm_acquisition_respond',{p_token:token,p_candidate:candidate.id,p_response:'interested',p_message:''})).error,'direct response denied');
+    assert.ok((await browser.rpc('crm_acquisition_gateway',{p_action:'review',p_token:token})).error,'gateway denied');
+  }
+  const result=ok(await admin.rpc('crm_acquisition_gateway',{p_action:'review',p_token:token}),'server scoped review');
+  assert.equal(result.status,200);const data=result.data;
   assert.equal(data.candidates.length,1);
   assert.equal(data.candidates[0].id,candidate.id);
   assert.ok(!JSON.stringify(data).includes('PRIVATE_SENTINEL'));
   assert.ok(!Object.hasOwn(data.candidates[0],'listing_url'));
-  assert.equal(ok(await anon.rpc('crm_acquisition_review',{p_token:randomBytes(32).toString('hex')}),'invalid review'),null);
-  assert.equal(ok(await anon.rpc('crm_acquisition_respond',{p_token:token,p_candidate:candidate.id,p_response:'interested',p_message:'Synthetic feedback'}),'record feedback'),true);
+  assert.equal(ok(await admin.rpc('crm_acquisition_gateway',{p_action:'review',p_token:randomBytes(32).toString('hex')}),'invalid review').status,404);
+  assert.equal(ok(await admin.rpc('crm_acquisition_gateway',{p_action:'respond',p_token:token,p_candidate:candidate.id,p_response:'interested',p_message:'Synthetic feedback'}),'record feedback').data,true);
   const feedback=ok(await staff.from('crm_acquisition_feedback').select('response').eq('share_id',share),'staff feedback');
   assert.equal(feedback[0].response,'interested');
   assert.equal(ok(await staff.rpc('crm_acquisition_revoke',{p_share:share}),'revoke'),true);
-  assert.equal(ok(await anon.rpc('crm_acquisition_review',{p_token:token}),'revoked review'),null);
+  assert.equal(ok(await admin.rpc('crm_acquisition_gateway',{p_action:'review',p_token:token}),'revoked review').status,404);
   console.log('PASS: disposable Supabase Auth password sign-in, true TOTP AAL2, PostgREST RLS, acquisition scope, feedback and revocation.');
 }
 main().catch(e=>{ console.error(e.message); process.exitCode=1; });

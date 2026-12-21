@@ -11,8 +11,8 @@ const rows={
     {id:'inquiry-two',buyer_id:'buyer-one',vehicle_interest:'2024 Toyota Venza',status:'new',reference:'LA-TEST-002'}],
   crm_admins:[{user_id:'staff-test'}],crm_activities:[]
 };
-const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),onAuthStateChange(){},signOut:async()=>({error:null})},from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
-const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://synthetic-only.supabase.co",publishableKey:"sb_publishable_synthetic_only"};';
+const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
+const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://synthetic-only.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://synthetic-only.supabase.co"};';
 const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
 async function overlap(page){
   const card=page.locator('#buyers .record').first();
@@ -45,6 +45,16 @@ async function noOverflow(page,width){
       await page.locator('#inquiries .record').first().waitFor();
       await page.locator('#buyers .record').first().waitFor();
       assert.equal(await page.locator('#inquiries .record').count(),2);
+      if(width===1440){
+        await page.getByRole('button',{name:'Set up MFA',exact:true}).click();
+        await page.getByRole('button',{name:'Begin authenticator setup'}).click();
+        await page.getByText('SYNTHETICSETUPKEY',{exact:true}).waitFor();
+        await page.locator('#crm-mfa-enrollment input[name=code]').fill('123456');
+        await page.getByRole('button',{name:'Verify and finish'}).click();
+        await page.getByText('Authenticator verified. Your current session has MFA enabled.').waitFor();
+        assert.equal(await page.getByText('SYNTHETICSETUPKEY',{exact:true}).count(),0);
+        await page.locator('#crm-mfa-enrollment').getByRole('button',{name:'Close'}).click();
+      }
       await noOverflow(page,width);
       await overlap(page);
       const mobile=width<=850;

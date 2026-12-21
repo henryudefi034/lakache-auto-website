@@ -5,7 +5,7 @@ select jsonb_build_object(
  'server_version',current_setting('server_version'),
  'columns',(select coalesce(jsonb_agg(to_jsonb(x) order by x.table_name,x.ordinal_position),'[]'::jsonb) from
    (select table_name,column_name,data_type,is_nullable,ordinal_position
-    from information_schema.columns where table_schema='public' and table_name in ('crm_admins','crm_buyers','crm_inquiries','crm_activities','crm_acquisition_requests','crm_acquisition_candidates','crm_acquisition_shares','crm_acquisition_feedback')) x),
+    from information_schema.columns where table_schema='public' and table_name in ('crm_admins','crm_buyers','crm_inquiries','crm_activities','crm_acquisition_requests','crm_acquisition_candidates','crm_acquisition_shares','crm_acquisition_feedback','crm_acquisition_gateway_quota')) x),
  'rls',(select coalesce(jsonb_agg(to_jsonb(x) order by x.table_name),'[]'::jsonb) from
    (select c.relname as table_name,c.relrowsecurity as rls_enabled,c.relforcerowsecurity as force_rls from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and left(c.relname,4)='crm_' and c.relkind in ('r','p')) x),
  'policies',(select coalesce(jsonb_agg(to_jsonb(x) order by x.tablename,x.policyname),'[]'::jsonb) from

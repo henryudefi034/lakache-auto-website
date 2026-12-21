@@ -32,8 +32,8 @@ async function main(){
           assert.equal(req.method(),'POST');assert.equal(req.headers().referer,undefined);assert.equal(u.search,'');assert.ok(!req.url().includes(token));
           const body=req.postDataJSON();
           assert.equal(body.p_token,token);
-          if(u.pathname.endsWith('/crm_acquisition_review'))return route.fulfill({headers,json:mode==='active'?{expires_at:'2027-01-01T00:00:00Z',candidates}:null});
-          if(u.pathname.endsWith('/crm_acquisition_respond')){
+          if(u.pathname==='/functions/v1/crm-recommendations'&&body.p_action==='review')return route.fulfill({headers,json:mode==='active'?{expires_at:'2027-01-01T00:00:00Z',candidates}:null});
+          if(u.pathname==='/functions/v1/crm-recommendations'&&body.p_action==='respond'){
             responses.push(body);return route.fulfill({headers,json:mode==='active'});
           }
         }

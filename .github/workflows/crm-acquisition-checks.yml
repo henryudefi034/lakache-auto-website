@@ -38,7 +38,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Static and mocked checks
-        run: node --test tests/crm-acquisition.test.cjs
+        run: node --test tests/crm-acquisition.test.cjs tests/crm-acquisition-gateway.test.mjs
       - name: Initialize disposable SQL fixture
         run: |
           psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-auth-fixture.sql
