@@ -9,6 +9,12 @@
 .mobile-only{display:none}
 .crm-filter-fields{display:contents}
 .buyer-panel .record>.buyer-link{position:static;display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:851px){
+  .buyer-panel .record{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start;padding:12px}
+  .buyer-panel .record>.buyer-link{grid-column:1;grid-row:1;min-width:0}
+  .buyer-panel .record>button:not(.buyer-link){position:static;grid-column:2;grid-row:1;justify-self:end}
+  .buyer-panel .record>small,.buyer-panel .record>.buyer-contact{grid-column:1/-1;min-width:0}
+}
 @media(max-width:850px){
   .mobile-only{display:inline-flex}
   .shell:has(#app:not([hidden])){padding:12px 12px 24px}
