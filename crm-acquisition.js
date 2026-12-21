@@ -128,6 +128,47 @@ function printQuoteWorkingCopy(copy){
 
 function quoteDraftEnabled(){return enabled()&&config.quoteDraftEnabled===true}
 
+
+function transactionDashboardEnabled(){return quoteDraftEnabled()&&config.transactionDashboardEnabled===true}
+function transactionRows(rows,scope,nowMs=Date.now()){
+ const belongs=x=>x.inquiry_id===scope.id&&x.buyer_id===scope.buyer_id;
+ const quotes=rows.quotes.filter(belongs),quoteIds=new Set(quotes.map(q=>q.id));
+ const issuance=new Map(rows.issuances.filter(x=>quoteIds.has(x.quote_id)).map(x=>[x.quote_id,x]));
+ const agreements=rows.agreements.filter(x=>issuance.has(x.quote_id)),agreementIds=new Set(agreements.map(x=>x.id));
+ const agreementByQuote=new Map(agreements.map(x=>[x.quote_id,x]));
+ const payments=rows.payments.filter(x=>belongs(x)&&(x.stage==='sourcing'?x.agreement_id===null:agreementIds.has(x.agreement_id)));
+ const paymentIds=new Set(payments.map(x=>x.id)),reviews=new Map(rows.reviews.filter(x=>paymentIds.has(x.payment_report_id)).map(x=>[x.payment_report_id,x]));
+ const cancellations=rows.cancellations.filter(x=>belongs(x)&&(x.quote_id===null||quoteIds.has(x.quote_id)));
+ const cancellationIds=new Set(cancellations.map(x=>x.id));
+ return {
+  quotes:quotes.map(q=>{const i=issuance.get(q.id),a=agreementByQuote.get(q.id),exp=i?Date.parse(i.expires_at):NaN;return {number:q.quote_number,vehicle:q.vehicle,total:q.lakache_total_usd,preparedAt:q.prepared_at,issueState:!i?'Prepared — not issued':!Number.isFinite(exp)?'Issue window unavailable':exp<=nowMs?'Issue window expired':'Issued — within validity window',expiresAt:i?.expires_at??null,agreementState:a?'Agreement evidence recorded — not a signature validation':'No agreement evidence',signedAt:a?.signed_at??null}}),
+  payments:payments.map(p=>{const r=reviews.get(p.id);return {reference:p.internal_reference,stage:p.stage,amount:p.amount_usd,reportedAt:p.reported_at,reviewState:!r?'Reported — unverified':r.decision==='verified'?'Verification recorded — reconcile before use':r.decision==='rejected'?'Review rejected':'Review unavailable',reviewedAmount:r?.decision==='verified'?r.verified_usd:null}}),
+  cancellations:cancellations.map(c=>({reference:c.request_reference,initiator:c.initiated_by,reason:c.reason,reportedAt:c.reported_at,assessments:rows.assessments.filter(a=>cancellationIds.has(a.cancellation_request_id)&&a.cancellation_request_id===c.id).map(a=>({refund:a.proposed_refund_usd,date:a.assessed_at}))}))
+ };
+}
+async function transactionData(client,inquiry){
+ const current=check(await client.from('crm_inquiries').select('id,buyer_id').eq('id',inquiry.id).maybeSingle());
+ if(!current||current.buyer_id!==inquiry.buyer_id)throw Error('Inquiry buyer changed. Reopen the inquiry.');
+ const scoped=(table,columns,order)=>client.from(table).select(columns).eq('inquiry_id',current.id).eq('buyer_id',current.buyer_id).order(order,{ascending:false}).limit(51).then(check);
+ const [quotes,payments,cancellations]=await Promise.all([
+  scoped('crm_acquisition_numbered_quotes','id,inquiry_id,buyer_id,quote_number,vehicle,lakache_total_usd,prepared_at','prepared_at'),
+  scoped('crm_acquisition_payment_reports','id,inquiry_id,buyer_id,agreement_id,stage,amount_usd,internal_reference,reported_at','reported_at'),
+  scoped('crm_acquisition_cancellation_requests','id,inquiry_id,buyer_id,quote_id,request_reference,initiated_by,reason,reported_at','reported_at')
+ ]);
+ if([quotes,payments,cancellations].some(x=>x.length>50))throw Error('History exceeds this preview limit; use approved staff review before proceeding.');
+ const children=(table,columns,key,ids)=>ids.length?client.from(table).select(columns).in(key,ids).limit(201).then(check):Promise.resolve([]);
+ const [issuances,agreements,reviews,assessments]=await Promise.all([
+  children('crm_acquisition_quote_issuances','quote_id,issued_at,expires_at','quote_id',quotes.map(x=>x.id)),
+  children('crm_acquisition_agreement_evidence','id,quote_id,signed_at','quote_id',quotes.map(x=>x.id)),
+  children('crm_acquisition_payment_reconciliations','payment_report_id,decision,verified_usd','payment_report_id',payments.map(x=>x.id)),
+  children('crm_acquisition_refund_assessments','cancellation_request_id,proposed_refund_usd,assessed_at','cancellation_request_id',cancellations.map(x=>x.id))
+ ]);
+ if([issuances,agreements,reviews,assessments].some(x=>x.length>200))throw Error('Related history exceeds this preview limit; use approved staff review before proceeding.');
+ const latest=check(await client.from('crm_inquiries').select('id,buyer_id').eq('id',inquiry.id).maybeSingle());
+ if(!latest||latest.buyer_id!==current.buyer_id)throw Error('Inquiry buyer changed. Reopen the inquiry.');
+ return transactionRows({quotes,payments,cancellations,issuances,agreements,reviews,assessments},current);
+}
+
 function enabled(){return config.acquisitionEnabled===true&&typeof config.acquisitionOrigin==='string'&&location.origin===config.acquisitionOrigin&&location.protocol==='https:'&&typeof config.url==='string'&&config.url===config.acquisitionProjectUrl}
 async function open(client,inquiry,reference){
  if(!enabled()||!inquiry?.buyer_id)return;
@@ -155,6 +196,7 @@ async function open(client,inquiry,reference){
   saveForm(f,async()=>{const data=collect(f,intake);if(data.year_from!==null&&data.year_to!==null&&data.year_from>data.year_to){msg.textContent='The starting model year must not exceed the ending year.';return}check(await client.from('crm_acquisition_requests').upsert({inquiry_id:inquiry.id,...data},{onConflict:'inquiry_id'}));msg.textContent='Consultation saved.';await load()},'Save consultation');content.append(f);
   if(!request){content.append(node('p','Save the consultation before adding vehicles.'));return}
   const sectionHead=node('div',undefined,'acq-section-head');sectionHead.append(node('h3','Candidate vehicles'),button('Add candidate',()=>candidateForm(null)));content.append(sectionHead);
+  if(transactionDashboardEnabled())sectionHead.append(button('Transaction history',()=>transactionDashboard()));
   const selected=new Set();for(const c of candidates){const row=node('article',undefined,'record'),lab=node('label','Include in customer recommendation');const box=node('input');box.type='checkbox';box.style.width='auto';box.onchange=()=>box.checked?selected.add(c.id):selected.delete(c.id);lab.style.display='flex';lab.style.alignItems='center';lab.style.gap='.5rem';lab.prepend(box);row.append(node('strong',c.vehicle),node('small',[c.source,c.purchase_method,c.vin,c.title_status,c.fuel_type,c.assessment].filter(Boolean).join(' · ')),node('div',c.condition_summary),node('div','Mileage: '+(c.mileage===null?'Unknown':c.mileage+' '+c.mileage_unit)),node('div','Customer notes: '+(c.customer_note||'None')),node('div',['Acquisition estimate','Service fee','Shipping estimate'].map((label,i)=>label+': '+([c.acquisition_estimate,c.service_fee,c.shipping_estimate][i]===null?'Not estimated':c.currency+' '+[c.acquisition_estimate,c.service_fee,c.shipping_estimate][i])).join(' · ')),lab,button('Edit candidate',()=>candidateForm(c)));const gallery=node('div');gallery.style.display='flex';gallery.style.flexWrap='wrap';gallery.style.gap='.5rem';for(const photo of c.photos||[]){if(typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)){const im=node('img');im.src=photo;im.alt='Approved candidate photograph';im.style.width='160px';im.style.maxWidth='100%';im.style.objectFit='contain';gallery.append(im)}}row.insertBefore(gallery,lab);if(quoteDraftEnabled())row.append(button('Quotation estimate',()=>quoteDraft(c)));content.append(row)}
   if(!candidates.length)content.append(node('p','No candidate vehicles yet.'));
   const approve=node('label','I reviewed these exact customer-facing details, estimates and photo permissions. This is not a quotation.');const cb=node('input');cb.type='checkbox';cb.style.width='auto';approve.style.display='flex';approve.style.alignItems='center';approve.style.gap='.5rem';approve.prepend(cb);
@@ -233,6 +275,28 @@ async function open(client,inquiry,reference){
  }
 
 
+
+ async function transactionDashboard(){
+  if(!transactionDashboardEnabled())return;
+  content.replaceChildren();
+  const panel=node('section'),status=node('p','Loading private transaction history…');status.setAttribute('role','status');
+  panel.append(node('h3','Customer transaction history'),node('p','Staff-only, read-only preview. Prepared quotes are not offers; payment reports and verification records do not authorize purchases or release funds. No automatic balance, signature confirmation, or refund approval.'),button('Back to recommendations',render),status);
+  content.append(panel);
+  const date=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleString():'Not recorded'};
+  const amount=v=>{try{return quoteMoney(cents(v))}catch{return 'Amount unavailable'}};
+  const section=(title,items,draw)=>{const s=node('section');s.append(node('h4',title));if(!items.length)s.append(node('p','No records in this inquiry.'));else for(const item of items){const card=node('article',undefined,'record');draw(card,item);s.append(card)}panel.append(s)};
+  try{
+   const data=await transactionData(client,inquiry);
+   if(!panel.isConnected)return;
+   status.textContent='Read-only records loaded for the current buyer and inquiry.';
+   section('Quotations and agreements',data.quotes,(card,q)=>{card.append(node('strong',q.number),node('div',q.vehicle),node('div','Lakache scope: '+amount(q.total)),node('small','Prepared: '+date(q.preparedAt)),node('div',q.issueState));if(q.expiresAt)card.append(node('small','Issue window ends: '+date(q.expiresAt)));card.append(node('div',q.agreementState));if(q.signedAt)card.append(node('small','Recorded signing date: '+date(q.signedAt)))});
+   const labels={sourcing:'Sourcing',acquisition:'Acquisition',inland_transport:'Inland transport',export_shipping:'Export & shipping'};
+   section('Payment reports',data.payments,(card,p)=>{card.append(node('strong',labels[p.stage]||'Other'),node('small',p.reference+' · '+date(p.reportedAt)),node('div','Reported: '+amount(p.amount)),node('div',p.reviewState));if(p.reviewedAmount!==null)card.append(node('small','Recorded verification amount: '+amount(p.reviewedAmount)))});
+   section('Cancellation requests and refund assessments',data.cancellations,(card,c)=>{card.append(node('strong',c.reference),node('small',c.initiator+' · '+date(c.reportedAt)),node('p',c.reason),node('div','Request recorded — not cancellation of a commitment.'));if(!c.assessments.length)card.append(node('small','No assessment recorded.'));for(const a of c.assessments)card.append(node('div','Historical proposed refund: '+amount(a.refund)+' · '+date(a.date)+' (not approved or paid)'));});
+   panel.append(node('p','Procurement and shipment tracking are not yet connected. Destination customs and clearing remain customer-managed.'));
+  }catch(e){if(panel.isConnected)status.textContent='Transaction history unavailable. Verify preview schema, access, or record limits. No payment or cancellation status is assumed.'}
+ }
+
  function candidateForm(c){
   content.replaceChildren();const f=node('form',undefined,'acq-form');f.append(node('h3',c?'Edit candidate':'Add candidate'));const publicFields=node('div',undefined,'acq-grid'),privateFields=node('div',undefined,'acq-grid');for(const field of fields){const privateField=['listing_url','private_note','confidential_cost','referral_compensation'].includes(field[0]);input(privateField?privateFields:publicFields,field,c?.[field[0]]??(field[0]==='currency'?'USD':field[0]==='assessment'?'Pending assessment':''));}f.append(node('h4','Customer-facing details'),publicFields,node('h4','Private staff details — never shared'),privateFields);
   const lab=node('label','Approved photos (up to 3; replaces existing photos if selected)'),file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.multiple=true;lab.append(file);f.append(lab);const remove=node('label','Clear saved photos'),clear=node('input');clear.type='checkbox';clear.style.width='auto';remove.prepend(clear);f.append(remove);
@@ -290,5 +354,5 @@ function installMfaSetup(client){
  const header=document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,transactionDashboardEnabled,transactionRows,transactionData};
 })();
