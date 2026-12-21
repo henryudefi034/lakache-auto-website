@@ -130,6 +130,49 @@ do $$ declare q public.crm_acquisition_quote_drafts%rowtype; begin
  if q.lakache_total_usd is not null or q.customer_planning_total_usd is not null then raise exception 'missing included cost assertion failed';end if;
 end $$;
 
+
+-- Staff-only numbered quote preparation from immutable saved estimate.
+do $ declare d public.crm_acquisition_quote_drafts%rowtype; q public.crm_acquisition_numbered_quotes%rowtype; bad_id uuid; begin
+ select * into d from public.crm_acquisition_quote_drafts where lakache_total_usd=7450.25 and clearing_usd=800 limit 1;
+ insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(d.id) returning * into q;
+ if q.id is null or q.source_estimate_id<>d.id or q.lakache_total_usd<>7450.25 or q.validity_hours<>48 or q.quote_number !~ '^LAQ-[0-9]{4}-[A-F0-9]{16}
+select length(set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{aal}','"aal1"')::text,true))>0 as aal1_set;
+do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'AAL1 access';end if;if exists(select 1 from public.crm_acquisition_numbered_quotes) then raise exception 'AAL1 numbered quote access';end if;begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(gen_random_uuid());raise exception 'AAL1 numbered preparation allowed';exception when insufficient_privilege then null;end;end $;
+select count(*) as aal1_visible from public.crm_acquisition_quote_drafts;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}',true);
+do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'nonmember access';end if;if exists(select 1 from public.crm_acquisition_numbered_quotes) then raise exception 'nonmember numbered quote access';end if;begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(gen_random_uuid());raise exception 'Nonmember numbered preparation allowed';exception when insufficient_privilege then null;end;end $;
+select count(*) as nonmember_visible from public.crm_acquisition_quote_drafts;
+
+reset role;
+-- Privileged fixture only: demonstrate expiry constraint, not an issuing API.
+do $ declare q public.crm_acquisition_numbered_quotes%rowtype; start_at timestamptz:=now(); begin
+ if has_table_privilege('anon','public.crm_acquisition_numbered_quotes','SELECT') or has_table_privilege('service_role','public.crm_acquisition_quote_issuances','INSERT') then raise exception 'Unexpected quote access';end if;
+ select * into q from public.crm_acquisition_numbered_quotes limit 1;
+ begin insert into public.crm_acquisition_quote_issuances values(q.id,start_at,start_at+interval '49 hours',q.prepared_by,'SYNTHETIC-ONLY');raise exception 'Incorrect expiry accepted';exception when check_violation then null;end;
+ insert into public.crm_acquisition_quote_issuances values(q.id,start_at,start_at+interval '48 hours',q.prepared_by,'SYNTHETIC-ONLY');
+ if not exists(select 1 from public.crm_acquisition_quote_issuances where quote_id=q.id and expires_at-issued_at=interval '48 hours') then raise exception 'Expiry fixture failed';end if;
+end $;
+rollback;
+\echo 'CRM acquisition database checks passed (synthetic roles and data)'
+ or q.buyer_id is null then raise exception 'Numbered snapshot incorrect';end if;
+ if exists(select 1 from public.crm_acquisition_quote_issuances where quote_id=q.id) then raise exception 'Preparation silently issued quote';end if;
+ if to_jsonb(q) ?| array['clearing_usd','assumptions','confidential_cost','referral_compensation','budget_ngn','fx_source'] then raise exception 'Unexpected private planning fields';end if;
+ begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(d.id);raise exception 'Duplicate preparation';exception when unique_violation then null;end;
+ begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id,quote_number) values(d.id,'FORGED');raise exception 'Forged quote number';exception when insufficient_privilege then null;end;
+ begin update public.crm_acquisition_numbered_quotes set service_usd=1 where id=q.id;raise exception 'Snapshot changed';exception when insufficient_privilege then null;end;
+ begin delete from public.crm_acquisition_numbered_quotes where id=q.id;raise exception 'Snapshot deleted';exception when insufficient_privilege then null;end;
+ begin insert into public.crm_acquisition_quote_issuances(quote_id,issued_at,expires_at,issued_by,terms_version) values(q.id,now(),now()+interval '48 hours',auth.uid(),'UNAPPROVED');raise exception 'Staff issuance allowed';exception when insufficient_privilege then null;end;
+ select id into bad_id from public.crm_acquisition_quote_drafts where lakache_total_usd is null limit 1;
+ begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(bad_id);raise exception 'Incomplete source accepted';exception when invalid_parameter_value then null;end;
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,10000,0,0,1000,1200,0 from public.crm_acquisition_candidates limit 1 returning id into bad_id;
+ begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(bad_id);raise exception 'Unapproved exact-boundary fee accepted';exception when invalid_parameter_value then null;end;
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,10000,0,0,1500,1200,0 from public.crm_acquisition_candidates limit 1 returning id into bad_id;
+ insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(bad_id) returning * into q;
+ if q.lakache_total_usd<>12700 or q.service_usd<>1500 then raise exception 'Approved exact-boundary fee rejected';end if;
+end $;
+
 select count(*) as aal2_visible from public.crm_acquisition_quote_drafts;
 select length(set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{aal}','"aal1"')::text,true))>0 as aal1_set;
 do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'AAL1 access';end if;end $$;
