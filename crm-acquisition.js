@@ -51,7 +51,8 @@ function scaledDecimal(value,scale,max){
 const cents=v=>scaledDecimal(v,2,999999999999n);
 const fxUnits=v=>scaledDecimal(v,4,999999999999n);
 function suggestedFee(purchase){
- if(purchase===null||purchase===0n||purchase%1000000n===0n)return null;
+ // Owner-approved inclusive lower boundaries; zero/unknown purchase requires review.
+ if(purchase===null||purchase===0n)return null;
  return 100000n+50000n*(purchase/1000000n);
 }
 function quoteMath(values){
@@ -69,7 +70,104 @@ function quoteMoney(n,currency='USD'){
  if(n===null)return 'Not estimated';
  const abs=n<0n?-n:n;return (n<0n?'-':'')+currency+' '+(abs/100n).toLocaleString('en-US')+'.'+String(abs%100n).padStart(2,'0');
 }
+
+/* Staff-only quotation preparation. No offer number, issue/expiry date or acceptance. */
+
+// Planning only. The supplied credit is a hypothetical or reconciled amount, never proof of receipt.
+// Do not infer timing of "other" expenses or include independent destination costs.
+function planQuotePayments(row,sourcingCreditUsd){
+ const amounts=quoteLines.map(([k])=>cents(row[k]));
+ if(amounts.some(n=>n===null)||amounts[0]===0n)throw Error('Complete acquisition/export costs required.');
+ if(amounts[3]!==suggestedFee(amounts[0]))throw Error('Approved service fee required.');
+ const credit=cents(sourcingCreditUsd);
+ if(credit===null||credit>25000n||credit>amounts[3])throw Error('Sourcing credit must be between USD 0 and USD 250.');
+ const aq=amounts[0]+amounts[1]+amounts[3],stage1=aq-credit;
+ const total=amounts.reduce((a,b)=>a+b,0n);
+ return {total,sourcingCredit:credit,stage1,stage2:amounts[2],stage3:amounts[4],unallocatedOther:amounts[5],remaining:total-credit};
+}
+
+function prepareQuoteWorkingCopy(row,candidate,inquiry){
+ if(!row||!candidate||!inquiry||!inquiry.buyer_id||['won','lost','closed'].includes(inquiry.status))throw Error('An active buyer-linked inquiry is required.');
+ if(!row.id||row.inquiry_id!==inquiry.id||row.candidate_id!==candidate.id||row.vehicle!==candidate.vehicle||(row.vin||'')!==(candidate.vin||''))throw Error('Save a fresh estimate for the current candidate before preparing a working copy.');
+ const amounts=quoteLines.map(([k])=>cents(row[k]));
+ if(amounts.some(n=>n===null)||amounts[0]===0n)throw Error('All Lakache-managed costs and a positive vehicle purchase price are required.');
+ const fee=suggestedFee(amounts[0]);
+ if(amounts[3]!==fee)throw Error('Saved service fee differs from the approved schedule. Review and save a reconciled estimate.');
+ const total=amounts.reduce((a,b)=>a+b,0n);
+ const rate=fxUnits(row.ngn_per_usd);
+ let fx=null;
+ if(rate!==null){
+  if(rate===0n||!/^\d{4}-\d{2}-\d{2}$/.test(row.fx_date||'')||row.fx_date>new Date().toISOString().slice(0,10)||!String(row.fx_source||'').trim())throw Error('Review dated exchange-rate information.');
+  // Do not copy free-text source, customer budget, clearing estimate, assumptions, or other private fields into a printable document.
+  fx={date:row.fx_date};
+  fx.rate=(rate/10000n).toLocaleString('en-US')+'.'+String(rate%10000n).padStart(4,'0');
+  fx.amount=quoteMoney((total*rate+5000n)/10000n,'NGN');
+ }
+ return {reference:String(row.id),vehicle:String(row.vehicle),vin:String(row.vin||''),lines:quoteLines.map(([,label],i)=>({label,amount:quoteMoney(amounts[i])})),total:quoteMoney(total),fx};
+}
+function printQuoteWorkingCopy(copy){
+ // New isolated document, no network resources, no HTML interpolation of data.
+ const w=window.open('about:blank','_blank');
+ if(!w)throw Error('Allow the print window and try again.');
+ w.opener=null;
+ const d=w.document;
+ d.title='Lakache Auto — internal quotation working copy';
+ const el=(tag,value,cls)=>{const n=d.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n};
+ const style=el('style',`*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;margin:0;color:#15202d;background:#f1f4f7}main{max-width:820px;margin:24px auto;background:#fff;padding:40px;border:1px solid #dce3e9}header{border-bottom:3px solid #bf1e2e;padding-bottom:18px}h1{margin:0;font-size:30px;letter-spacing:1px}h1 span{color:#bf1e2e}h2{font-size:24px;margin:18px 0 10px}h3{font-size:17px;margin:22px 0 6px}p{margin:8px 0;overflow-wrap:anywhere}.notice{background:#fff2dc;border-left:4px solid #a45f00;padding:12px 15px;font-weight:750}.meta{font-size:13px;color:#48576a}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{padding:10px 6px;border-bottom:1px solid #ddd;text-align:left}td:last-child,th:last-child{text-align:right;white-space:nowrap}.total{font-size:17px;font-weight:750;background:#eef2f5}button{margin:18px 0 0;padding:12px 20px;background:#172332;color:#fff;border:0;border-radius:5px;font:inherit;cursor:pointer}@media(max-width:550px){main{margin:0;padding:20px}h1{font-size:23px}h2{font-size:20px}}@media print{@page{margin:15mm}body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}button{display:none}tr{break-inside:avoid}}`);
+ d.head.append(style);
+ const main=el('main'),header=el('header'),brand=el('h1','LAKACHE ');brand.append(el('span','AUTO'));
+ header.append(brand,el('p','Vehicle acquisition & export services'));main.append(header,el('h2','Quotation working copy'),el('p','INTERNAL DRAFT — NOT ISSUED · DO NOT SEND OR PAY','notice'),el('p','Saved estimate reference: '+copy.reference,'meta'),el('h3',copy.vehicle),el('p','VIN: '+(copy.vin||'Not recorded'),'meta'));
+ const table=el('table'),head=el('thead'),tr=el('tr');tr.append(el('th','Lakache Auto scope'),el('th','Estimated USD charges'));head.append(tr);table.append(head);
+ const body=el('tbody');
+ for(const line of copy.lines){const r=el('tr');r.append(el('td',line.label),el('td',line.amount));body.append(r)}
+ const total=el('tr',undefined,'total');total.append(el('td','Estimated Lakache Auto charges'),el('td',copy.total));body.append(total);table.append(body);main.append(table);
+ if(copy.fx)main.append(el('p','Indicative NGN conversion: '+copy.fx.amount+' · '+copy.fx.rate+' NGN/USD · '+copy.fx.date+'. For internal review; no exchange rate or payment currency commitment.'));
+ main.append(el('h3','Excluded from Lakache Auto charges'),el('p','Destination customs duties, taxes, port and clearing charges are arranged and paid directly by the customer through their independent clearing agent. Destination local delivery is excluded unless separately agreed.'),el('h3','Before issuance'),el('p','Verify vehicle availability and condition, included costs, customer identity, payment currency, quotation validity and approved service agreement. This document does not establish an offer, contract or payment authorization.'));
+ const print=el('button','Print working copy / Save as PDF');print.type='button';print.onclick=()=>w.print();main.append(print);d.body.replaceChildren(main);
+}
+
 function quoteDraftEnabled(){return enabled()&&config.quoteDraftEnabled===true}
+
+
+function transactionDashboardEnabled(){return quoteDraftEnabled()&&config.transactionDashboardEnabled===true}
+function transactionRows(rows,scope,nowMs=Date.now()){
+ const belongs=x=>x.inquiry_id===scope.id&&x.buyer_id===scope.buyer_id;
+ const quotes=rows.quotes.filter(belongs),quoteIds=new Set(quotes.map(q=>q.id));
+ const issuance=new Map(rows.issuances.filter(x=>quoteIds.has(x.quote_id)).map(x=>[x.quote_id,x]));
+ const agreements=rows.agreements.filter(x=>issuance.has(x.quote_id)),agreementIds=new Set(agreements.map(x=>x.id));
+ const agreementByQuote=new Map(agreements.map(x=>[x.quote_id,x]));
+ const payments=rows.payments.filter(x=>belongs(x)&&(x.stage==='sourcing'?x.agreement_id===null:agreementIds.has(x.agreement_id)));
+ const paymentIds=new Set(payments.map(x=>x.id)),reviews=new Map(rows.reviews.filter(x=>paymentIds.has(x.payment_report_id)).map(x=>[x.payment_report_id,x]));
+ const cancellations=rows.cancellations.filter(x=>belongs(x)&&(x.quote_id===null||quoteIds.has(x.quote_id)));
+ const cancellationIds=new Set(cancellations.map(x=>x.id));
+ return {
+  quotes:quotes.map(q=>{const i=issuance.get(q.id),a=agreementByQuote.get(q.id),exp=i?Date.parse(i.expires_at):NaN;return {number:q.quote_number,vehicle:q.vehicle,total:q.lakache_total_usd,preparedAt:q.prepared_at,issueState:!i?'Prepared — not issued':!Number.isFinite(exp)?'Issue window unavailable':exp<=nowMs?'Issue window expired':'Issued — within validity window',expiresAt:i?.expires_at??null,agreementState:a?'Agreement evidence recorded — not a signature validation':'No agreement evidence',signedAt:a?.signed_at??null}}),
+  payments:payments.map(p=>{const r=reviews.get(p.id);return {reference:p.internal_reference,stage:p.stage,amount:p.amount_usd,reportedAt:p.reported_at,reviewState:!r?'Reported — unverified':r.decision==='verified'?'Verification recorded — reconcile before use':r.decision==='rejected'?'Review rejected':'Review unavailable',reviewedAmount:r?.decision==='verified'?r.verified_usd:null}}),
+  cancellations:cancellations.map(c=>({reference:c.request_reference,initiator:c.initiated_by,reason:c.reason,reportedAt:c.reported_at,assessments:rows.assessments.filter(a=>cancellationIds.has(a.cancellation_request_id)&&a.cancellation_request_id===c.id).map(a=>({refund:a.proposed_refund_usd,date:a.assessed_at}))}))
+ };
+}
+async function transactionData(client,inquiry){
+ const current=check(await client.from('crm_inquiries').select('id,buyer_id').eq('id',inquiry.id).maybeSingle());
+ if(!current||current.buyer_id!==inquiry.buyer_id)throw Error('Inquiry buyer changed. Reopen the inquiry.');
+ const scoped=(table,columns,order)=>client.from(table).select(columns).eq('inquiry_id',current.id).eq('buyer_id',current.buyer_id).order(order,{ascending:false}).limit(51).then(check);
+ const [quotes,payments,cancellations]=await Promise.all([
+  scoped('crm_acquisition_numbered_quotes','id,inquiry_id,buyer_id,quote_number,vehicle,lakache_total_usd,prepared_at','prepared_at'),
+  scoped('crm_acquisition_payment_reports','id,inquiry_id,buyer_id,agreement_id,stage,amount_usd,internal_reference,reported_at','reported_at'),
+  scoped('crm_acquisition_cancellation_requests','id,inquiry_id,buyer_id,quote_id,request_reference,initiated_by,reason,reported_at','reported_at')
+ ]);
+ if([quotes,payments,cancellations].some(x=>x.length>50))throw Error('History exceeds this preview limit; use approved staff review before proceeding.');
+ const children=(table,columns,key,ids)=>ids.length?client.from(table).select(columns).in(key,ids).limit(201).then(check):Promise.resolve([]);
+ const [issuances,agreements,reviews,assessments]=await Promise.all([
+  children('crm_acquisition_quote_issuances','quote_id,issued_at,expires_at','quote_id',quotes.map(x=>x.id)),
+  children('crm_acquisition_agreement_evidence','id,quote_id,signed_at','quote_id',quotes.map(x=>x.id)),
+  children('crm_acquisition_payment_reconciliations','payment_report_id,decision,verified_usd','payment_report_id',payments.map(x=>x.id)),
+  children('crm_acquisition_refund_assessments','cancellation_request_id,proposed_refund_usd,assessed_at','cancellation_request_id',cancellations.map(x=>x.id))
+ ]);
+ if([issuances,agreements,reviews,assessments].some(x=>x.length>200))throw Error('Related history exceeds this preview limit; use approved staff review before proceeding.');
+ const latest=check(await client.from('crm_inquiries').select('id,buyer_id').eq('id',inquiry.id).maybeSingle());
+ if(!latest||latest.buyer_id!==current.buyer_id)throw Error('Inquiry buyer changed. Reopen the inquiry.');
+ return transactionRows({quotes,payments,cancellations,issuances,agreements,reviews,assessments},current);
+}
 
 function enabled(){return config.acquisitionEnabled===true&&typeof config.acquisitionOrigin==='string'&&location.origin===config.acquisitionOrigin&&location.protocol==='https:'&&typeof config.url==='string'&&config.url===config.acquisitionProjectUrl}
 async function open(client,inquiry,reference){
@@ -98,6 +196,7 @@ async function open(client,inquiry,reference){
   saveForm(f,async()=>{const data=collect(f,intake);if(data.year_from!==null&&data.year_to!==null&&data.year_from>data.year_to){msg.textContent='The starting model year must not exceed the ending year.';return}check(await client.from('crm_acquisition_requests').upsert({inquiry_id:inquiry.id,...data},{onConflict:'inquiry_id'}));msg.textContent='Consultation saved.';await load()},'Save consultation');content.append(f);
   if(!request){content.append(node('p','Save the consultation before adding vehicles.'));return}
   const sectionHead=node('div',undefined,'acq-section-head');sectionHead.append(node('h3','Candidate vehicles'),button('Add candidate',()=>candidateForm(null)));content.append(sectionHead);
+  if(transactionDashboardEnabled())sectionHead.append(button('Transaction history',()=>transactionDashboard()));
   const selected=new Set();for(const c of candidates){const row=node('article',undefined,'record'),lab=node('label','Include in customer recommendation');const box=node('input');box.type='checkbox';box.style.width='auto';box.onchange=()=>box.checked?selected.add(c.id):selected.delete(c.id);lab.style.display='flex';lab.style.alignItems='center';lab.style.gap='.5rem';lab.prepend(box);row.append(node('strong',c.vehicle),node('small',[c.source,c.purchase_method,c.vin,c.title_status,c.fuel_type,c.assessment].filter(Boolean).join(' · ')),node('div',c.condition_summary),node('div','Mileage: '+(c.mileage===null?'Unknown':c.mileage+' '+c.mileage_unit)),node('div','Customer notes: '+(c.customer_note||'None')),node('div',['Acquisition estimate','Service fee','Shipping estimate'].map((label,i)=>label+': '+([c.acquisition_estimate,c.service_fee,c.shipping_estimate][i]===null?'Not estimated':c.currency+' '+[c.acquisition_estimate,c.service_fee,c.shipping_estimate][i])).join(' · ')),lab,button('Edit candidate',()=>candidateForm(c)));const gallery=node('div');gallery.style.display='flex';gallery.style.flexWrap='wrap';gallery.style.gap='.5rem';for(const photo of c.photos||[]){if(typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)){const im=node('img');im.src=photo;im.alt='Approved candidate photograph';im.style.width='160px';im.style.maxWidth='100%';im.style.objectFit='contain';gallery.append(im)}}row.insertBefore(gallery,lab);if(quoteDraftEnabled())row.append(button('Quotation estimate',()=>quoteDraft(c)));content.append(row)}
   if(!candidates.length)content.append(node('p','No candidate vehicles yet.'));
   const approve=node('label','I reviewed these exact customer-facing details, estimates and photo permissions. This is not a quotation.');const cb=node('input');cb.type='checkbox';cb.style.width='auto';approve.style.display='flex';approve.style.alignItems='center';approve.style.gap='.5rem';approve.prepend(cb);
@@ -139,7 +238,7 @@ async function open(client,inquiry,reference){
   function refresh(){
    try{
     const m=quoteMath(values());feeButton.disabled=m.fee===null;
-    feeInfo.textContent=m.fee===null?'Service fee requires review (including exact tier boundaries).':'Suggested service fee: '+quoteMoney(m.fee)+' — confirm vehicle-only price and applicable schedule.';
+    feeInfo.textContent=m.fee===null?'Service fee requires review: enter a positive vehicle-only purchase price.':'Suggested service fee: '+quoteMoney(m.fee)+' — owner-approved schedule; confirm vehicle-only price.';
     summary.textContent='Known Lakache subtotal: '+quoteMoney(m.subtotal)+' · Estimated Lakache charges (excluding clearing): '+(m.total===null?'Incomplete — unknown included charges remain':quoteMoney(m.total))+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'));
     detail.textContent='Customer-arranged destination costs: '+quoteMoney(m.clearing)+' · Optional all-in planning estimate (NOT payable to Lakache): '+(m.planningTotal===null?'Incomplete — destination or other costs unknown':quoteMoney(m.planningTotal))+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))+(m.remaining===null?' · All-in budget comparison unavailable until complete costs and dated FX are supplied.':' · '+(m.remaining<0n?'Over budget: ':'Remaining budget: ')+quoteMoney(m.remaining<0n?-m.remaining:m.remaining,'NGN'));
    }catch(e){summary.textContent=e.message;detail.textContent='';feeInfo.textContent='';feeButton.disabled=true}
@@ -163,12 +262,40 @@ async function open(client,inquiry,reference){
    for(const r of rows){
     const card=node('article',undefined,'record'),m=quoteMath(r);
     card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
-    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));hist.append(card);
+    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));
+    try{const copy=prepareQuoteWorkingCopy(r,c,inquiry);card.append(button('Prepare quotation working copy',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}}));
+     const p=planQuotePayments(r,'0'),credited=planQuotePayments(r,'250');
+     card.append(node('div','Private payment plan — no funds verified: Stage 1 acquisition '+quoteMoney(p.stage1)+'; Stage 2 inland transport '+quoteMoney(p.stage2)+'; Stage 3 shipping '+quoteMoney(p.stage3)+'.'));
+     card.append(node('div','If USD 250.00 sourcing payment has actually cleared and been allocated, illustrative Stage 1 balance: '+quoteMoney(credited.stage1)+' (not an extra fee).'));
+     if(p.unallocatedOther>0n)card.append(node('small','Other expenses '+quoteMoney(p.unallocatedOther)+' require milestone allocation before a payment request.'));
+    }catch(e){card.append(node('small','Quotation preparation blocked: '+e.message));}hist.append(card);
    }
   }
   history().catch(fail);
  }
 
+
+
+ async function transactionDashboard(){
+  if(!transactionDashboardEnabled())return;
+  content.replaceChildren();
+  const panel=node('section'),status=node('p','Loading private transaction history…');status.setAttribute('role','status');
+  panel.append(node('h3','Customer transaction history'),node('p','Staff-only, read-only preview. Prepared quotes are not offers; payment reports and verification records do not authorize purchases or release funds. No automatic balance, signature confirmation, or refund approval.'),button('Back to recommendations',render),status);
+  content.append(panel);
+  const date=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleString():'Not recorded'};
+  const amount=v=>{try{return quoteMoney(cents(v))}catch{return 'Amount unavailable'}};
+  const section=(title,items,draw)=>{const s=node('section');s.append(node('h4',title));if(!items.length)s.append(node('p','No records in this inquiry.'));else for(const item of items){const card=node('article',undefined,'record');draw(card,item);s.append(card)}panel.append(s)};
+  try{
+   const data=await transactionData(client,inquiry);
+   if(!panel.isConnected)return;
+   status.textContent='Read-only records loaded for the current buyer and inquiry.';
+   section('Quotations and agreements',data.quotes,(card,q)=>{card.append(node('strong',q.number),node('div',q.vehicle),node('div','Lakache scope: '+amount(q.total)),node('small','Prepared: '+date(q.preparedAt)),node('div',q.issueState));if(q.expiresAt)card.append(node('small','Issue window ends: '+date(q.expiresAt)));card.append(node('div',q.agreementState));if(q.signedAt)card.append(node('small','Recorded signing date: '+date(q.signedAt)))});
+   const labels={sourcing:'Sourcing',acquisition:'Acquisition',inland_transport:'Inland transport',export_shipping:'Export & shipping'};
+   section('Payment reports',data.payments,(card,p)=>{card.append(node('strong',labels[p.stage]||'Other'),node('small',p.reference+' · '+date(p.reportedAt)),node('div','Reported: '+amount(p.amount)),node('div',p.reviewState));if(p.reviewedAmount!==null)card.append(node('small','Recorded verification amount: '+amount(p.reviewedAmount)))});
+   section('Cancellation requests and refund assessments',data.cancellations,(card,c)=>{card.append(node('strong',c.reference),node('small',c.initiator+' · '+date(c.reportedAt)),node('p',c.reason),node('div','Request recorded — not cancellation of a commitment.'));if(!c.assessments.length)card.append(node('small','No assessment recorded.'));for(const a of c.assessments)card.append(node('div','Historical proposed refund: '+amount(a.refund)+' · '+date(a.date)+' (not approved or paid)'));});
+   panel.append(node('p','Procurement and shipment tracking are not yet connected. Destination customs and clearing remain customer-managed.'));
+  }catch(e){if(panel.isConnected)status.textContent='Transaction history unavailable. Verify preview schema, access, or record limits. No payment or cancellation status is assumed.'}
+ }
 
  function candidateForm(c){
   content.replaceChildren();const f=node('form',undefined,'acq-form');f.append(node('h3',c?'Edit candidate':'Add candidate'));const publicFields=node('div',undefined,'acq-grid'),privateFields=node('div',undefined,'acq-grid');for(const field of fields){const privateField=['listing_url','private_note','confidential_cost','referral_compensation'].includes(field[0]);input(privateField?privateFields:publicFields,field,c?.[field[0]]??(field[0]==='currency'?'USD':field[0]==='assessment'?'Pending assessment':''));}f.append(node('h4','Customer-facing details'),publicFields,node('h4','Private staff details — never shared'),privateFields);
@@ -227,5 +354,5 @@ function installMfaSetup(client){
  const header=document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,transactionDashboardEnabled,transactionRows,transactionData};
 })();

@@ -6,7 +6,7 @@ const url='https://wxaktlpviyzwxhfqsexq.supabase.co';
 const files=['crm.html','crm.css','crm.js','crm-acquisition.css','crm-acquisition.js','vehicle-recommendations.html','vehicle-recommendations.css','vehicle-recommendations.js'];
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
 for(const f of files){fs.copyFileSync(f,out+'/'+f)}
-const config={url,publishableKey:"sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w",acquisitionEnabled:true,quoteDraftEnabled:true,staffMfaEnrollmentEnabled:true,acquisitionOrigin:origin,acquisitionProjectUrl:url};
+const config={url,publishableKey:"sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w",acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,staffMfaEnrollmentEnabled:true,acquisitionOrigin:origin,acquisitionProjectUrl:url};
 fs.writeFileSync(out+'/crm-config.js','// Preview only; no production fallback.\nwindow.LAKACHE_CRM_CONFIG=location.origin==='+JSON.stringify(origin)+'?'+JSON.stringify(config)+':{};\n');
 for(const f of ['crm.html','vehicle-recommendations.html']){
  const p=out+'/'+f;
