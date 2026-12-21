@@ -171,5 +171,50 @@ do $$ declare q public.crm_acquisition_numbered_quotes%rowtype; start_at timesta
  insert into public.crm_acquisition_quote_issuances values(q.id,start_at,start_at+interval '48 hours',q.prepared_by,'SYNTHETIC-ONLY');
  if not exists(select 1 from public.crm_acquisition_quote_issuances where quote_id=q.id and expires_at-issued_at=interval '48 hours') then raise exception 'Expiry fixture failed';end if;
 end $$;
+
+-- Payment and cancellation intake tests: disposable fixture only, no real transaction.
+-- Reserve synthetic agreement evidence with privileged fixture solely to exercise report binding.
+do $$ declare j public.crm_acquisition_quote_issuances%rowtype; begin
+ select * into j from public.crm_acquisition_quote_issuances limit 1;
+ insert into public.crm_acquisition_agreement_evidence(quote_id,accepted_at,signed_at,agreement_version,document_sha256,private_document_ref,recorded_by)
+ values(j.quote_id,j.issued_at,j.issued_at,'SYNTHETIC-ONLY',repeat('a',64),'QA-only',j.issued_by);
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+do $$ declare q public.crm_acquisition_numbered_quotes%rowtype; a public.crm_acquisition_agreement_evidence%rowtype; p public.crm_acquisition_payment_reports%rowtype; c public.crm_acquisition_cancellation_requests%rowtype; begin
+ select * into a from public.crm_acquisition_agreement_evidence limit 1;
+ select * into q from public.crm_acquisition_numbered_quotes where id=a.quote_id;
+ insert into public.crm_acquisition_payment_reports(inquiry_id,stage,amount_usd,internal_reference) values(q.inquiry_id,'sourcing',250,'QA-SOURCING-1') returning * into p;
+ if p.buyer_id<>q.buyer_id or p.reported_by<>auth.uid() or p.agreement_id is not null then raise exception 'Payment report binding incorrect';end if;
+ if exists(select 1 from public.crm_acquisition_payment_reconciliations where payment_report_id=p.id) then raise exception 'Report automatically verified';end if;
+ begin insert into public.crm_acquisition_payment_reports(inquiry_id,stage,amount_usd,internal_reference) values(q.inquiry_id,'sourcing',250,'QA-SOURCING-1');raise exception 'Duplicate payment reference accepted';exception when unique_violation then null;end;
+ begin insert into public.crm_acquisition_payment_reports(inquiry_id,stage,amount_usd,internal_reference,buyer_id) values(q.inquiry_id,'sourcing',250,'QA-FORGE-1',gen_random_uuid());raise exception 'Forged buyer accepted';exception when insufficient_privilege then null;end;
+ begin insert into public.crm_acquisition_payment_reports(inquiry_id,stage,amount_usd,internal_reference) values(q.inquiry_id,'acquisition',10000,'QA-NO-AGREEMENT');raise exception 'Acquisition without evidence accepted';exception when invalid_parameter_value then null;end;
+ begin insert into public.crm_acquisition_payment_reports(inquiry_id,stage,amount_usd,internal_reference) values(q.inquiry_id,'clearing',500,'QA-EXCLUDED-1');raise exception 'Clearing payment accepted';exception when invalid_parameter_value or check_violation then null;end;
+ insert into public.crm_acquisition_payment_reports(inquiry_id,agreement_id,stage,amount_usd,internal_reference) values(q.inquiry_id,a.id,'acquisition',10000,'QA-ACQUISITION-1') returning * into p;
+ if p.agreement_id<>a.id or p.buyer_id<>q.buyer_id then raise exception 'Acquisition report binding incorrect';end if;
+ begin update public.crm_acquisition_payment_reports set amount_usd=1 where id=p.id;raise exception 'Payment report edited';exception when insufficient_privilege then null;end;
+ begin delete from public.crm_acquisition_payment_reports where id=p.id;raise exception 'Payment report deleted';exception when insufficient_privilege then null;end;
+ begin insert into public.crm_acquisition_payment_reconciliations(payment_report_id,decision,verified_usd,evidence_reference,reviewed_by) values(p.id,'verified',10000,'QA-ONLY',auth.uid());raise exception 'Staff verified own report';exception when insufficient_privilege then null;end;
+ begin insert into public.crm_acquisition_agreement_evidence(quote_id,accepted_at,signed_at,agreement_version,document_sha256,private_document_ref,recorded_by) values(q.id,now(),now(),'FAKE',repeat('b',64),'FAKE',auth.uid());raise exception 'Staff fabricated agreement';exception when insufficient_privilege then null;end;
+ insert into public.crm_acquisition_cancellation_requests(inquiry_id,quote_id,request_reference,initiated_by,reason) values(q.inquiry_id,q.id,'QA-CANCEL-1','customer','Synthetic request') returning * into c;
+ if c.buyer_id<>q.buyer_id or c.reported_by<>auth.uid() then raise exception 'Cancellation binding incorrect';end if;
+ begin insert into public.crm_acquisition_cancellation_requests(inquiry_id,quote_id,request_reference,initiated_by,reason) values(q.inquiry_id,gen_random_uuid(),'QA-CANCEL-FOREIGN','customer','Synthetic');raise exception 'Foreign quote accepted';exception when invalid_parameter_value then null;end;
+ begin insert into public.crm_acquisition_refund_assessments(cancellation_request_id,verified_unrefunded_usd,earned_service_usd,allowable_third_party_usd,evidence_reference,assessed_by) values(c.id,10000,250,100,'QA-only',auth.uid());raise exception 'Staff bypassed refund review';exception when insufficient_privilege then null;end;
+ begin update public.crm_acquisition_cancellation_requests set reason='edited' where id=c.id;raise exception 'Cancellation request edited';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal1"}',true);
+do $$ begin if exists(select 1 from public.crm_acquisition_payment_reports) or exists(select 1 from public.crm_acquisition_cancellation_requests) or exists(select 1 from public.crm_acquisition_agreement_evidence) then raise exception 'AAL1 financial record access';end if;end $$;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","aal":"aal2"}',true);
+do $$ begin if exists(select 1 from public.crm_acquisition_payment_reports) or exists(select 1 from public.crm_acquisition_cancellation_requests) then raise exception 'Nonmember financial record access';end if;end $$;
+reset role;
+do $$ declare c public.crm_acquisition_cancellation_requests%rowtype; a public.crm_acquisition_refund_assessments%rowtype; begin
+ if has_table_privilege('anon','public.crm_acquisition_payment_reports','SELECT') or has_table_privilege('service_role','public.crm_acquisition_refund_assessments','INSERT') or has_table_privilege('service_role','public.crm_acquisition_payment_reconciliations','INSERT') then raise exception 'Unexpected external write/read grant';end if;
+ select * into c from public.crm_acquisition_cancellation_requests limit 1;
+ begin insert into public.crm_acquisition_refund_assessments(cancellation_request_id,verified_unrefunded_usd,earned_service_usd,allowable_third_party_usd,evidence_reference,assessed_by) values(c.id,100,100,50,'QA-only',c.reported_by);raise exception 'Excessive deductions accepted';exception when check_violation then null;end;
+ insert into public.crm_acquisition_refund_assessments(cancellation_request_id,verified_unrefunded_usd,earned_service_usd,allowable_third_party_usd,evidence_reference,assessed_by) values(c.id,12350,250,100,'QA-only',c.reported_by) returning * into a;
+ if a.proposed_refund_usd<>12000 then raise exception 'Refund calculation incorrect';end if;
+end $$;
+
 rollback;
 \echo 'CRM acquisition database checks passed (synthetic roles and data)'
