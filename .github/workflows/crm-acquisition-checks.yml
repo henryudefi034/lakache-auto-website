@@ -126,3 +126,5 @@ jobs:
           "$RUNNER_TEMP/crm-browser/node_modules/.bin/playwright" install chromium
       - name: Verify actual customer page in desktop and mobile Chromium
         run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-browser.test.cjs
+      - name: Verify staff CRM responsive navigation and record interactions
+        run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-staff-browser.test.cjs
