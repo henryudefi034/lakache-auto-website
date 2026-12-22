@@ -124,6 +124,7 @@ async function main(){
   const sql=(...args)=>execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_access.sql');
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_reviews.sql');
+  sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_features.sql');
   const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
     (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
      purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
@@ -133,8 +134,9 @@ async function main(){
     from public.crm_acquisition_numbered_quotes q join public.crm_acquisition_customer_quote_snapshots s on s.quote_id=q.id
     where q.id='${quoteId}' returning access_reference`).split(/\r?\n/)[0].trim();
   assert.match(ref,/^[0-9a-f-]{36}$/i);
+  sql('-c',`update public.crm_qa_recipient_quotes set purchase_method='auction_bid',vehicle_features='[{"label":"Synthetic feature","detail":"Not actual equipment"}]' where access_reference='${ref}'`);
   // The preview projection must reject non-synthetic data, duplicate grants and excessive lifetimes.
-  for (const assignment of ["vehicle='Real customer vehicle'","purchase_usd=-1","access_expires_at=now()+interval '25 hours'"]){
+  for (const assignment of ["vehicle='Real customer vehicle'","purchase_usd=-1","purchase_method='invalid'","vehicle_features='{}'","vehicle_features='[1]'","access_expires_at=now()+interval '25 hours'"]){
     assert.throws(()=>sql('-c',`update public.crm_qa_recipient_quotes set ${assignment} where access_reference='${ref}'`));
   }
   assert.throws(()=>sql('-c',`insert into public.crm_qa_recipient_quotes
@@ -142,7 +144,7 @@ async function main(){
    select recipient_id,quote_id,quote_number,vehicle,vin,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at
    from public.crm_qa_recipient_quotes where access_reference='${ref}'`),'duplicate recipient grant rejected');
   sql('-c',"notify pgrst, 'reload schema'");
-  const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
+  const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_method,vehicle_features,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
   const get=c=>c.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',ref);
   // Wait for PostgREST schema cache reload (local runner only).
   let assigned;
@@ -150,6 +152,9 @@ async function main(){
   const projection=ok(assigned,'read assigned quotation');
   assert.equal(projection.length,1);
   assert.equal(projection[0].quote_number,number);
+  assert.equal(projection[0].purchase_method,'auction_bid');
+  assert.deepEqual(projection[0].vehicle_features,[{label:'Synthetic feature',detail:'Not actual equipment'}]);
+  assert.ok((await recipient.from('crm_qa_recipient_quotes').update({vehicle_features:[]}).eq('access_reference',ref)).error,'customer cannot alter equipment');
   assert.equal(Number(projection[0].total_usd),13500);
   assert.equal(Number(projection[0].purchase_usd)+Number(projection[0].auction_usd)+Number(projection[0].service_usd),12000);
   assert.ok(!JSON.stringify(projection).includes('PRIVATE_SENTINEL'));
@@ -232,3 +237,4 @@ async function main(){
   console.log('PASS: disposable Supabase Auth password sign-in, true TOTP AAL2, PostgREST RLS, shared Edge handler/transport, acquisition scope, feedback and revocation.');
 }
 main().catch(e=>{ console.error(e.message); process.exitCode=1; });
+

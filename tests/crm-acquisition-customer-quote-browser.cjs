@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const site='https://crm-customer.example.test',ref='aabbccdd-1234-4567-890a-0123456789ab';
 const files={'crm-customer-quote.html':'text/html','crm-customer-quote.css':'text/css','crm-customer-quote.js':'application/javascript'};
 const photo=readFileSync('tests/crm-acquisition-staff-browser.test.cjs','utf8').match(/data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}/)[0];
-const fixture={access_reference:ref,quote_number:'LAQ-SYNTHETIC',vehicle:'Synthetic 2025 Toyota Highlander XLE',vin:'TESTVIN',mileage:4810,mileage_unit:'mi',title_status:'Synthetic — not verified',condition_summary:'Synthetic example only',photos:[photo,photo],purchase_usd:28000,auction_usd:500,service_usd:2000,inland_usd:700,shipping_usd:3000,other_usd:0,total_usd:34200,access_expires_at:new Date(Date.now()+3600000).toISOString()};
+const fixture={access_reference:ref,quote_number:'LAQ-SYNTHETIC',vehicle:'Synthetic 2025 Toyota Highlander XLE',vin:'TESTVIN',mileage:4810,mileage_unit:'mi',title_status:'Synthetic — not verified',condition_summary:'Synthetic example only',photos:[photo,photo],purchase_method:'auction_bid',vehicle_features:[{label:'Synthetic feature: parking assistance',detail:'Sample description — not verified equipment.'}],purchase_usd:28000,auction_usd:500,service_usd:2000,inland_usd:700,shipping_usd:3000,other_usd:0,total_usd:34200,access_expires_at:new Date(Date.now()+3600000).toISOString()};
 const script='const quote='+JSON.stringify(fixture)+';window.calls=[];window.revoked=false;window.receipts={};window.supabase={createClient(url,key,config){window.calls.push(["client",url,config.auth]);let user=null;const allowed=v=>!window.revoked&&user?.email==="buyer@example.test"&&v===quote.access_reference;return {auth:{async signInWithOtp(x){window.calls.push(["send",x]);return {data:{},error:null}},async verifyOtp(x){window.calls.push(["verify",x]);if(x.token!=="123456")return {error:{}};user={id:"synthetic",email:x.email};return {data:{user},error:null}},async getUser(){return {data:{user},error:null}},async signOut(){user=null;return {error:null}}},from(table){return {select(fields){window.calls.push(["select",table,fields]);return {eq(k,v){window.calls.push(["eq",k,v]);return {async maybeSingle(){return {data:allowed(v)?(table==="crm_qa_recipient_quotes"?quote:window.receipts[table]||null):null,error:null}}}}}},async insert(data){window.calls.push(["insert",table,data]);if(!allowed(data.access_reference)||window.receipts[table])return {error:{}};if(table==="crm_qa_agreement_reviews"&&!window.receipts.crm_qa_quote_reviews)return {error:{}};window.receipts[table]={access_reference:data.access_reference,recorded_at:new Date().toISOString()};if(table==="crm_qa_agreement_reviews"){window.receipts[table].document_version="qa-agreement-rehearsal-v1";window.receipts[table].document_text=document.getElementById("sample-terms").textContent;}return {error:null}}}}}}};';
 module.exports=async function(browser){
  for(const width of [320,390,1440]){
@@ -36,6 +36,20 @@ module.exports=async function(browser){
   assert.equal(await p.locator('#photo-stage img').getAttribute('src'),photo);
   await p.getByRole('button',{name:'View vehicle photo 2'}).click();
   assert.equal(await p.getByRole('button',{name:'View vehicle photo 2'}).getAttribute('aria-pressed'),'true');
+  assert(await p.locator('#photo-viewer').isVisible());
+  assert.equal(await p.locator('#photo-counter').innerText(),'2 of 2');
+  await p.getByRole('button',{name:'Zoom in'}).click();
+  assert.equal(await p.locator('#viewer-image-wrap').evaluate(e=>e.classList.contains('zoomed')),true);
+  await p.getByRole('button',{name:'Next →'}).click();
+  assert.equal(await p.locator('#photo-counter').innerText(),'1 of 2');
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(await p.locator('#photo-counter').innerText(),'2 of 2');
+  await p.keyboard.press('Escape');
+  assert(!(await p.locator('#photo-viewer').isVisible()));
+  await p.getByText('Synthetic feature: parking assistance',{exact:true}).click();
+  assert(await p.getByText('Sample description — not verified equipment.',{exact:true}).isVisible());
+  assert.match(await p.locator('#stages').innerText(),/Before we place a bid/);
+  assert.match(await p.locator('#funding-note').innerText(),/cleared before we buy or place any bid/);
   const calls=await p.evaluate(()=>window.calls);
   assert.equal(calls.find(c=>c[0]==='send')[1].options.shouldCreateUser,false);
   assert.equal(calls.find(c=>c[0]==='client')[2].persistSession,false);
@@ -58,11 +72,11 @@ module.exports=async function(browser){
   const writes=(await p.evaluate(()=>window.calls)).filter(c=>c[0]==='insert');
   assert.deepEqual(writes,[['insert','crm_qa_quote_reviews',{access_reference:ref}],['insert','crm_qa_agreement_reviews',{access_reference:ref}]]);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'review horizontal overflow '+width);
-  await p.evaluate(()=>window.revoked=true);
-  await p.getByRole('button',{name:'Check access again'}).click();
+  await p.getByRole('button',{name:'Open enlarged vehicle photos'}).click();
+  await p.evaluate(()=>{window.revoked=true;window.dispatchEvent(new Event('focus'))});
   await p.getByText('This quotation is not available to this email address, or viewing access has ended.').waitFor();
   assert.equal(await p.locator('#quote').isVisible(),false);assert.equal(await p.locator('#photo-stage img').count(),0);
-  assert.equal(await p.locator('#total').innerText(),'');
+  assert.equal(await p.locator('#total').innerText(),'');assert(!(await p.locator('#photo-viewer').isVisible()));assert.equal(await p.locator('#viewer-image').getAttribute('src'),null);
   await p.getByRole('button',{name:'Sign out'}).click();
   await p.evaluate(()=>window.revoked=false);
   await p.locator('#email').fill('other@example.test');await p.getByRole('button',{name:'Send my code'}).click();
@@ -95,3 +109,4 @@ module.exports=async function(browser){
  await ctx.close();
  console.log('PASS: isolated quotation access UI at 320/390/1440 px, light/dark, mocked email-code flow, reviewed photo gallery, staged totals, denied access and content clearing.');
 };
+
