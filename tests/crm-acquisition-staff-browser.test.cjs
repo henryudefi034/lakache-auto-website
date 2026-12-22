@@ -4,11 +4,12 @@ const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const origin='https://crm-preview.example.test';
 const name='Synthetic International Customer With a Very Long Name';
+const recent=new Date().toISOString();
 const rows={
-  crm_buyers:[{id:'buyer-one',full_name:name,email:'long-synthetic-international-test@example.test',destination_country:'Nigeria',buyer_type:'Individual buyer',verification_status:'unverified'}],
+  crm_buyers:[{id:'buyer-one',full_name:name,email:'long-synthetic-international-test@example.test',destination_country:'Nigeria',buyer_type:'Individual buyer',verification_status:'unverified',created_at:recent}],
   crm_inquiries:[
-    {id:'inquiry-one',buyer_id:'buyer-one',vehicle_interest:'2025 Toyota Highlander XLE International Acquisition',status:'contacted',follow_up_at:'2025-01-01T12:00:00Z',assigned_to:'staff-test',reference:'LA-TEST-001'},
-    {id:'inquiry-two',buyer_id:'buyer-one',vehicle_interest:'2024 Toyota Venza',status:'new',reference:'LA-TEST-002'}],
+    {id:'inquiry-one',buyer_id:'buyer-one',vehicle_interest:'2025 Toyota Highlander XLE International Acquisition',status:'contacted',follow_up_at:'2025-01-01T12:00:00Z',assigned_to:'staff-test',reference:'LA-TEST-001',created_at:recent},
+    {id:'inquiry-two',buyer_id:'buyer-one',vehicle_interest:'2024 Toyota Venza',status:'new',reference:'LA-TEST-002',created_at:recent}],
   crm_acquisition_requests:[{inquiry_id:'inquiry-one'}],
   crm_acquisition_candidates:[{id:'candidate-one',inquiry_id:'inquiry-one',vehicle:'Synthetic Highlander',vin:'',currency:'USD',shipping_estimate:1200,mileage:4810,mileage_unit:'mi',condition_summary:'Synthetic condition',title_status:'QA title',private_note:'PRIVATE_SENTINEL',photos:["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDQooor0jgP/9k=", "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDoaKKK5DY//9k="],acquisition_estimate:10000,service_fee:1500}],
   crm_acquisition_quote_drafts:[{id:'draft-one',inquiry_id:'inquiry-one',candidate_id:'candidate-one',vehicle:'Synthetic Highlander',vin:'',purchase_usd:'10000',auction_usd:'500',inland_usd:'250',service_usd:'1500',shipping_usd:'1200',other_usd:'0',created_at:'2026-12-21T00:00:00Z'}],
@@ -49,6 +50,25 @@ async function noOverflow(page,width){
       await page.locator('#inquiries .record').first().waitFor();
       await page.locator('#buyers .record').first().waitFor();
       assert.equal(await page.locator('#inquiries .record').count(),2);
+      assert.equal(await page.locator('#total').innerText(),'2');
+      assert.equal(await page.locator('#stage-total').innerText(),'2 loaded');
+      assert.equal(await page.locator('#stage-bar span').count(),2);
+      assert.match(await page.locator('#inquiry-activity').innerText(),/2 created in last 7 days/);
+      assert.match(await page.locator('#buyer-activity').innerText(),/1 registered in last 7 days/);
+      assert.match(await page.locator('#verification-legend').innerText(),/Unverified\s*1/);
+      assert.equal(await page.locator('#followup-donut strong').innerText(),'1');
+      await page.getByRole('button',{name:'Filter by stage: New (1)',exact:true}).click();
+      assert.equal(await page.locator('#inquiries .record').count(),1);
+      assert.match(await page.locator('#inquiries .record').innerText(),/Venza/);
+      await page.locator('#pipeline-status').evaluate(el=>{el.value='all';el.dispatchEvent(new Event('change'))});
+      assert.equal(await page.locator('#inquiries .record').count(),2);
+      if(width===1440){
+        await page.locator('#workspace-search-input').fill('Highlander');
+        await page.locator('#workspace-search button').click();
+        assert.equal(await page.locator('#inquiries .record').count(),1);
+        await page.locator('#filter').fill('');
+        assert.equal(await page.locator('#inquiries .record').count(),2);
+      }
       if(width===1440){
         await page.getByRole('button',{name:'Set up MFA',exact:true}).click();
         await page.getByRole('button',{name:'Begin authenticator setup'}).click();
@@ -176,6 +196,7 @@ async function noOverflow(page,width){
       await buyer.getByRole('button',{name,exact:true}).click();
       await page.locator('#buyer-profile').waitFor();
       assert.match(await page.locator('#buyer-profile-name').innerText(),/Synthetic International/);
+      assert.equal(await page.locator('#profile-stage-bar span').count(),2);
       await noOverflow(page,width);
       assert.deepEqual(errors,[],'page errors at '+width);
       console.log('Staff CRM responsive checks passed at '+width+'px');
@@ -183,3 +204,4 @@ async function noOverflow(page,width){
   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
