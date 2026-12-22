@@ -61,3 +61,16 @@
 .acquisition-dialog .acq-header h2{min-width:0;overflow-wrap:anywhere}
 .acquisition-dialog .acq-header button{flex:none}
 .acquisition-dialog .transaction-history .record{overflow-wrap:anywhere}
+
+/* Immutable numbered quotation review and completed reservation status. */
+.acquisition-dialog{scroll-padding-top:96px}
+.acquisition-dialog .acq-form{scroll-margin-top:12px}
+.acquisition-dialog .crm-reservation-complete:disabled{opacity:1;cursor:default;color:#166534;background:#dcfce7;border:1px solid #86b998;font-weight:700;min-height:38px}
+.acquisition-dialog .numbered-review>h3{margin-top:16px}
+.acquisition-dialog .numbered-review-costs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;margin:16px 0}
+.acquisition-dialog .numbered-review-costs dt,.acquisition-dialog .numbered-review-costs dd{margin:0;padding:9px 4px;border-bottom:1px solid #dedbd4;overflow-wrap:anywhere}
+.acquisition-dialog .numbered-review-costs dd{text-align:right;font-weight:600}
+.acquisition-dialog .numbered-review-costs dt:last-of-type,.acquisition-dialog .numbered-review-costs dd:last-of-type{background:#eef2f5;font-weight:750}
+.acquisition-dialog .review-check-ok{color:#166534;font-weight:600}
+.acquisition-dialog .review-check-pending{color:#92400e;font-weight:650}
+@media(max-width:600px){.acquisition-dialog{scroll-padding-top:112px}.acquisition-dialog .numbered-review-costs{grid-template-columns:minmax(0,1fr) minmax(0,44%)}}
