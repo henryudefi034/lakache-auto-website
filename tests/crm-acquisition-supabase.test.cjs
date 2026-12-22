@@ -65,6 +65,53 @@ async function main(){
   const snapshots=ok(await staff.from('crm_acquisition_numbered_quotes').select('id,quote_number,lakache_total_usd').eq('source_estimate_id',draft.id),'read reservations');
   assert.equal(snapshots.length,1);assert.equal(Number(snapshots[0].lakache_total_usd),13500);
   assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',snapshots[0].id),'read issuance').length,0);
+  // Recipient-bound quotation access proof. Local fixture only; NOT a public release.
+  const recipient=client(key);
+  const recipientId=await authenticate(recipient,'recipient@crm.example.test',password);
+  assert.match(recipientId,/^[0-9a-f-]{36}$/i);
+  const quoteId=snapshots[0].id;
+  assert.match(quoteId,/^[0-9a-f-]{36}$/i);
+  const current=ok(await staff.from('crm_acquisition_candidates').select('photos,mileage,mileage_unit,title_status,condition_summary').eq('id',candidate.id).single(),'read reviewed candidate');
+  ok(await staff.from('crm_acquisition_customer_quote_snapshots').insert({quote_id:quoteId,vehicle_details:current}),'save reviewed snapshot');
+  const sql=(...args)=>execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  sql('-c',"set crm.qa_recipient_fixture='local-disposable-only'",'-f','tests/crm-acquisition-customer-access-fixture.sql');
+  const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
+    (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
+     purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
+    select '${recipientId}',q.id,q.quote_number,q.vehicle,q.vin,(s.vehicle_details->>'mileage')::numeric,
+     s.vehicle_details->>'mileage_unit',s.vehicle_details->>'title_status',s.vehicle_details->>'condition_summary',
+     s.vehicle_details->'photos',q.purchase_usd,q.auction_usd,q.service_usd,q.inland_usd,q.shipping_usd,q.other_usd,now()+interval '10 minutes'
+    from public.crm_acquisition_numbered_quotes q join public.crm_acquisition_customer_quote_snapshots s on s.quote_id=q.id
+    where q.id='${quoteId}' returning access_reference`).split(/\r?\n/)[0].trim();
+  assert.match(ref,/^[0-9a-f-]{36}$/i);
+  sql('-c',"notify pgrst, 'reload schema'");
+  const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
+  const get=c=>c.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',ref);
+  // Wait for PostgREST schema cache reload (local runner only).
+  let assigned;
+  for(let i=0;i<10;i++){assigned=await get(recipient);if(!assigned.error)break;await new Promise(r=>setTimeout(r,500))}
+  const projection=ok(assigned,'read assigned quotation');
+  assert.equal(projection.length,1);
+  assert.equal(projection[0].quote_number,number);
+  assert.equal(Number(projection[0].total_usd),13500);
+  assert.equal(Number(projection[0].purchase_usd)+Number(projection[0].auction_usd)+Number(projection[0].service_usd),12000);
+  assert.ok(!JSON.stringify(projection).includes('PRIVATE_SENTINEL'));
+  assert.ok(!Object.hasOwn(projection[0],'recipient_id')&&!Object.hasOwn(projection[0],'quote_id'));
+  assert.ok((await get(anon)).error,'anonymous quotation access denied');
+  for(const unassigned of [other,staff])assert.deepEqual(ok(await get(unassigned),'unassigned access'),[]);
+  assert.deepEqual(ok(await recipient.from('crm_qa_recipient_quotes').select(fields).eq('access_reference','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'unknown link'),[]);
+  assert.ok((await recipient.from('crm_qa_recipient_quotes').select('recipient_id')).error,'recipient identifier forbidden');
+  assert.ok((await recipient.from('crm_qa_recipient_quotes').update({access_expires_at:new Date(Date.now()+86400000).toISOString()}).eq('access_reference',ref)).error,'customer cannot extend access');
+  assert.ok((await recipient.from('crm_qa_recipient_quotes').insert({access_reference:ref})).error,'customer cannot create a quotation');
+  assert.ok((await recipient.from('crm_qa_recipient_quotes').delete().eq('access_reference',ref)).error,'customer cannot delete a quotation');
+  assert.deepEqual(ok(await recipient.from('crm_acquisition_numbered_quotes').select('id'),'recipient cannot read internal quote'),[]);
+  assert.deepEqual(ok(await recipient.from('crm_acquisition_customer_quote_snapshots').select('quote_id'),'recipient cannot read internal snapshot'),[]);
+  sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()-interval '1 second' where access_reference='${ref}'`);
+  assert.deepEqual(ok(await get(recipient),'expired link'),[]);
+  sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()+interval '10 minutes',revoked_at=now() where access_reference='${ref}'`);
+  assert.deepEqual(ok(await get(recipient),'revoked link'),[]);
+  assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',quoteId),'no issuance').length,0);
+  console.log('PASS: assigned synthetic quotation access, no anonymous or wrong-recipient reads, restricted fields, no writes, expiry and revocation, no issuance.');
   const token=randomBytes(32).toString('hex');
   const share=ok(await staff.rpc('crm_acquisition_share',{p_inquiry:inquiry.id,p_candidates:[candidate.id],p_token:token}),'release recommendation');
   for(const browser of [anon,staff]){
