@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Your quotation | Lakache Auto</title><link rel="stylesheet" href="crm-customer-quote.css"></head>
 <body>
 <div class="qa">TEST ENVIRONMENT — No actual offer, agreement or payment.</div>
-<header><strong>LAKACHE AUTO<span>.</span></strong><button id="signout" class="secondary" hidden>Sign out</button></header>
+<header><div class="brand"><span class="brand-mark" aria-hidden="true">LA</span><div><strong>LAKACHE AUTO</strong><small>CUSTOMER PORTAL</small></div></div><button id="signout" class="secondary" hidden>Sign out</button></header>
 <main>
   <section id="access" class="panel" aria-labelledby="access-title">
     <span class="eyebrow">Private quotation</span><h1 id="access-title">Welcome to Lakache Auto</h1>
@@ -20,26 +20,39 @@
     <aside class="help"><h2>Need a hand?</h2><p>Contact your Lakache Auto representative for help accessing your quotation. Never share your verification code.</p></aside>
   </section>
   <section id="quote" hidden aria-labelledby="quote-title">
+    <ol id="review-progress" class="review-progress"><li id="progress-quote">1. Review quotation</li><li id="progress-agreement">2. Review sample agreement</li><li id="progress-done">3. Finished</li></ol>
     <div class="quote-heading"><span class="eyebrow">Your vehicle quotation</span><h1 id="quote-title"></h1><p id="quote-number"></p></div>
-    <div class="hero">
-      <section class="panel gallery" aria-label="Vehicle photos"><div id="photo-stage" class="photo-stage"></div><div id="photos" class="photos"></div></section>
-      <section class="panel summary" aria-label="Vehicle information and quotation price"><h2>Vehicle details</h2><dl id="details"></dl><div class="total"><span>Total to Lakache Auto</span><strong id="total"></strong><p>Destination customs and clearing are not included.</p></div><p class="note">This is a synthetic access demonstration. No payment is due.</p></section>
-    </div>
-    <section class="panel"><h2>What is included</h2><dl id="charges" class="amounts"></dl></section>
-    <section class="panel"><h2>How you pay</h2><p>Payment is split into stages. No sourcing credit is assumed.</p><div id="stages"></div><p class="note">Full vehicle purchase price, applicable seller fees and service fee must clear before any purchase. Any other expenses must be allocated before a real quotation can be issued.</p></section>
-    <section class="panel"><h2>What you arrange separately</h2><p>Destination customs, duties, taxes, port and clearing charges are your responsibility. Local delivery is excluded unless separately agreed.</p></section>
+    <div class="quote-grid">
+      <div class="quote-left">
+        <section class="panel gallery" aria-label="Vehicle photos"><h2>Vehicle gallery</h2><button type="button" id="photo-stage" class="photo-stage" aria-label="Open enlarged vehicle photos" disabled></button><div id="photos" class="photos"></div><dl id="details" class="vehicle-details"></dl></section>
+        <section class="panel features"><h2>Vehicle features &amp; options</h2><p id="features-note"></p><div id="vehicle-features"></div></section>
+        <section class="panel costs"><h2>What is included</h2><dl id="charges" class="amounts"></dl></section>
+      </div>
+      <div class="quote-right">
+        <section class="panel summary" aria-label="Quotation price"><h2 id="price-label">Total to Lakache Auto</h2><div class="total"><strong id="total"></strong><p id="price-note"></p><p>Destination customs and clearing are not included.</p></div><p class="note">Synthetic quotation preview — no payment is due.</p></section>
+        <section class="panel payment"><h2>How you pay</h2><p>Pay in stages. No sourcing credit is assumed.</p><div id="stages"></div><p id="funding-note" class="funding-note"></p><p class="note">Any other expenses must be allocated before a real quotation can be issued.</p></section>
+        <section class="panel destination"><h2>What you arrange separately</h2><p>Destination customs, duties, taxes, port and clearing charges are your responsibility. Local delivery is excluded unless separately agreed.</p></section>
     <section id="review-flow" class="panel" aria-labelledby="review-title">
       <h2 id="review-title">Your next step</h2><p class="note">Practice only — nothing you confirm here is a binding acceptance, signature or payment authorization.</p>
-      <ol id="review-progress" class="review-progress"><li id="progress-quote">1. Review quotation</li><li id="progress-agreement">2. Review sample agreement</li><li id="progress-done">3. Finished</li></ol>
+      
       <p id="review-status" role="status" aria-live="polite">Checking your progress…</p>
       <div id="review-quote" hidden><h3>Have you reviewed the quotation?</h3><p>Check the vehicle, total price and payment stages above.</p><button id="confirm-quote" type="button">I have reviewed my quotation</button></div>
       <div id="review-agreement" hidden><h3>Review the sample agreement</h3><p>In the real process, your representative will provide the final agreement, including cancellation and refund terms, before you make a commitment.</p><div class="sample-terms" id="sample-terms"></div><label class="review-check"><input id="agreement-check" type="checkbox"> I have read and understood this sample agreement.</label><button id="confirm-agreement" type="button" disabled>Confirm sample agreement review</button></div>
       <div id="review-done" hidden><h3>✓ Review complete</h3><p>Thank you! You have completed the practice review. No real agreement has been signed and no payment is due.</p><p id="review-receipt"></p></div>
     </section>
-    <section class="panel help"><h2>Need a hand?</h2><p>Your Lakache Auto representative can help you review the quotation or explain the next steps.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
+    <section class="panel help assistance"><h2>Need a hand?</h2><p>Your Lakache Auto representative can help you review the quotation or explain the next steps.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
+      </div>
+    </div>
     <p id="quote-status" role="status" aria-live="polite"></p>
   </section>
+<dialog id="photo-viewer" aria-labelledby="viewer-title">
+  <div class="viewer-head"><h2 id="viewer-title">Vehicle photos</h2><button id="close-viewer" type="button" class="secondary">Close ✕</button></div>
+  <div id="viewer-image-wrap"><img id="viewer-image" alt=""></div>
+  <div class="viewer-controls"><button id="prev-photo" type="button" class="secondary">← Previous</button><span id="photo-counter" aria-live="polite"></span><button id="next-photo" type="button" class="secondary">Next →</button><button id="zoom-photo" type="button" class="secondary" aria-pressed="false">Zoom in</button></div>
+  <p class="viewer-hint">Swipe or use the arrows to browse. Zoom in to examine details.</p>
+</dialog>
 </main>
 <footer>Lakache Auto · Vehicle acquisition &amp; export services</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script><script src="crm-customer-quote-config.js" defer></script><script src="crm-customer-quote.js" defer></script>
 </body></html>
+

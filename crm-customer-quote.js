@@ -8,19 +8,33 @@
  const preview=cfg?.mode==='preview' && location.origin==='https://crm-preview.lakacheautos.com' && cfg?.url==='https://wxaktlpviyzwxhfqsexq.supabase.co' && /^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg?.publishableKey||'');
  const link=new URLSearchParams(location.hash.slice(1)).get('quote')||'';
  const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(link);
- const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
+ const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_method,vehicle_features,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
  const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
  const status=t=>by('status').textContent=t;
+ let galleryPhotos=[],photoIndex=0,touchX=null;
  let client,email='',serial=0,timer=null,shown=false,saving=false,reviewStep=0;
  const terms="This is a practice agreement, not a contract.\nThe quotation is synthetic and not issued. No vehicle is reserved or purchased.\nNo money is due. A real purchase requires an issued quotation, an approved agreement and cleared required funds.\nFinal cancellation and refund terms must be provided in the real agreement before commitment.",version="qa-agreement-rehearsal-v1";
  const reviewFields={quote:'access_reference,recorded_at',agreement:'access_reference,recorded_at,document_version,document_text'};
  by('sample-terms').textContent=terms;
- function block(message,showForm=false){serial++;shown=false;resetReview();clearTimeout(timer);by('quote').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','total','access-expiry','quote-status'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos'])by(id).replaceChildren();status(message);}
+ function block(message,showForm=false){serial++;shown=false;clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','total','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
  if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
  client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  function item(parent,label,val){const row=el('div');row.append(el('dt',label),el('dd',String(val)));parent.append(row)}
  const cents=value=>{if(value===null||value===''||!/^\d+(\.\d{1,2})?$/.test(String(value)))throw Error('invalid amount');const [whole,dec='']=String(value).split('.');const n=Number(whole)*100+Number(dec.padEnd(2,'0'));if(!Number.isSafeInteger(n)||n<0)throw Error('invalid amount');return n};
+ function clearGallery(){const viewer=by('photo-viewer');if(viewer.open)viewer.close();by('viewer-image').removeAttribute('src');galleryPhotos=[];photoIndex=0;by('photo-stage').disabled=true;by('photos').replaceChildren();by('photo-stage').replaceChildren();}
+ function zoom(on){by('viewer-image-wrap').classList.toggle('zoomed',on);by('zoom-photo').setAttribute('aria-pressed',String(on));by('zoom-photo').textContent=on?'Zoom out':'Zoom in';by('viewer-image-wrap').scrollTo(0,0);}
+ function selectPhoto(i){if(!galleryPhotos.length)return;photoIndex=(i+galleryPhotos.length)%galleryPhotos.length;const img=el('img');img.src=galleryPhotos[photoIndex];img.alt='Vehicle photo '+(photoIndex+1);const overlay=el('span','⤢ Enlarge · '+(photoIndex+1)+' / '+galleryPhotos.length);overlay.className='photo-overlay';by('photo-stage').replaceChildren(img,overlay);for(const [j,b] of Array.from(by('photos').children).entries())b.setAttribute('aria-pressed',String(photoIndex===j));if(by('photo-viewer').open){zoom(false);by('viewer-image').src=galleryPhotos[photoIndex];by('viewer-image').alt=img.alt;by('photo-counter').textContent=(photoIndex+1)+' of '+galleryPhotos.length;by('prev-photo').disabled=by('next-photo').disabled=galleryPhotos.length<2;}}
+ function openPhoto(i){if(!shown||!galleryPhotos.length)return;by('photo-viewer').showModal();selectPhoto(i);by('close-viewer').focus();}
+ by('photo-stage').addEventListener('click',()=>openPhoto(photoIndex));
+ by('close-viewer').addEventListener('click',()=>by('photo-viewer').close());
+ by('photo-viewer').addEventListener('close',()=>{by('viewer-image').removeAttribute('src');zoom(false);});
+ by('prev-photo').addEventListener('click',()=>selectPhoto(photoIndex-1));by('next-photo').addEventListener('click',()=>selectPhoto(photoIndex+1));
+ by('zoom-photo').addEventListener('click',()=>zoom(by('zoom-photo').getAttribute('aria-pressed')!=='true'));
+ by('photo-viewer').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();selectPhoto(photoIndex+(e.key==='ArrowLeft'?-1:1));}});
+ by('viewer-image-wrap').addEventListener('touchstart',e=>{touchX=e.touches.length===1&&!by('viewer-image-wrap').classList.contains('zoomed')?e.touches[0].clientX:null;},{passive:true});
+ by('viewer-image-wrap').addEventListener('touchend',e=>{if(touchX!==null&&e.changedTouches.length===1){const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>55)selectPhoto(photoIndex+(dx<0?1:-1));}touchX=null;},{passive:true});
+ function renderFeatures(q){const target=by('vehicle-features');const items=Array.isArray(q.vehicle_features)?q.vehicle_features.slice(0,24).filter(f=>f&&typeof f.label==='string'&&f.label.trim()&&f.label.length<=100&&typeof f.detail==='string'&&f.detail.length<=400):[];const signature=JSON.stringify(items);if(target.dataset.signature!==signature||!target.childElementCount){target.replaceChildren();target.dataset.signature=signature;for(const f of items){if(f.detail.trim()){const d=el('details');d.append(el('summary',f.label),el('p',f.detail));target.append(d);}else{const row=el('div',f.label);row.className='feature-label';target.append(row);}}}by('features-note').textContent=items.length?'Reviewed equipment for this vehicle. Select a feature to learn more.':'No vehicle-specific features have been reviewed yet. Ask your representative for a confirmed equipment list.';}
  function render(q){
    if(q.access_reference!==link||!Array.isArray(q.photos)||q.photos.length>12)throw Error('invalid quote');
    const amounts=['purchase_usd','auction_usd','service_usd','inland_usd','shipping_usd','other_usd'].map(k=>cents(q[k]));
@@ -29,14 +43,21 @@
    by('quote-title').textContent=q.vehicle;by('quote-number').textContent=q.quote_number;
    by('total').textContent=money(cents(q.total_usd));
    by('details').replaceChildren();for(const [label,val] of [['VIN',q.vin],['Mileage',q.mileage==null?null:q.mileage+' '+(q.mileage_unit||'')],['Title status',q.title_status],['Condition',q.condition_summary]])item(by('details'),label,val||'Not recorded');
-   by('charges').replaceChildren();['Vehicle purchase','Auction / seller fees','Lakache Auto service fee','Inland transportation','Ocean shipping','Other expenses'].forEach((label,i)=>item(by('charges'),label,money(amounts[i])));
+   const method=q.purchase_method==='auction_bid'?'auction_bid':q.purchase_method==='buy_now'?'buy_now':'unknown';
+   const auction=method==='auction_bid',direct=method==='buy_now';
+   by('price-label').textContent=direct?'Total to Lakache Auto':'Estimated total to Lakache Auto';
+   by('price-note').textContent=auction?'Based on the approved maximum bid and estimated fees; the final winning price may differ.':direct?'Subject to confirmed availability and approved quotation.':'Purchase method and final price will be confirmed before commitment.';
+   by('funding-note').textContent='The full vehicle purchase price (or approved maximum bid), applicable seller or auction fees and Lakache service fee must be received and cleared before we buy or place any bid. This lets us pay promptly if we win. We will not exceed your approved bid limit without updated approval and sufficient cleared funds. Any unused funds or cancellation will be handled under the approved agreement.';
+   renderFeatures(q);
+   by('charges').replaceChildren();[auction?'Maximum vehicle bid':'Vehicle purchase','Auction / seller fees','Lakache Auto service fee','Inland transportation','Ocean shipping','Other expenses'].forEach((label,i)=>item(by('charges'),label,money(amounts[i])));
    by('stages').replaceChildren();
-   [['Before we buy the vehicle','Full vehicle price, seller fees and service fee',amounts[0]+amounts[1]+amounts[2]],['Before inland transportation','Transport within the United States',amounts[3]],['Before international shipping','Ocean shipping',amounts[4]],...(amounts[5]?[['Other expenses','Allocation to be confirmed',amounts[5]]]:[])].forEach(([title,description,amount],i)=>{const row=el('div');row.className='stage';const num=el('span',i+1);num.className='stage-no';const desc=el('div');desc.append(el('h3',title),el('p',description));row.append(num,desc,el('strong',money(amount)));by('stages').append(row)});
+   [[direct?'Before we buy the vehicle':auction?'Before we place a bid':'Before we buy or place a bid',auction?'Approved maximum bid, estimated auction fees and service fee':'Full vehicle price or approved bid limit, fees and service fee',amounts[0]+amounts[1]+amounts[2]],['Before inland transportation','Transport within the United States',amounts[3]],['Before international shipping','Ocean shipping',amounts[4]],...(amounts[5]?[['Other expenses','Allocation to be confirmed',amounts[5]]]:[])].forEach(([title,description,amount],i)=>{const row=el('div');row.className='stage';const num=el('span',i+1);num.className='stage-no';const desc=el('div');desc.append(el('h3',title),el('p',description));row.append(num,desc,el('strong',money(amount)));by('stages').append(row)});
    const photos=q.photos.filter(s=>typeof s==='string'&&s.length<=250000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s));
-   by('photos').replaceChildren();by('photo-stage').replaceChildren();
-   function selectPhoto(i){const img=el('img');img.src=photos[i];img.alt='Vehicle photo '+(i+1);by('photo-stage').replaceChildren(img);for(const [j,b] of Array.from(by('photos').children).entries())b.setAttribute('aria-pressed',String(i===j));}
-   photos.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','View vehicle photo '+(i+1));const img=el('img');img.src=src;img.alt='';b.append(img,el('span','Photo '+(i+1)));b.addEventListener('click',()=>selectPhoto(i));by('photos').append(b)});
-   if(photos.length)selectPhoto(0);else by('photo-stage').append(el('p','No reviewed vehicle photographs available.'));
+   if(JSON.stringify(photos)!==JSON.stringify(galleryPhotos)||!by('photo-stage').childElementCount){
+     if(by('photo-viewer').open)by('photo-viewer').close();galleryPhotos=photos;photoIndex=0;by('photos').replaceChildren();by('photo-stage').replaceChildren();by('photo-stage').disabled=!photos.length;
+     photos.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','View vehicle photo '+(i+1));const img=el('img');img.src=src;img.alt='';b.append(img,el('span','Photo '+(i+1)));b.addEventListener('click',()=>openPhoto(i));by('photos').append(b)});
+     if(photos.length)selectPhoto(0);else by('photo-stage').append(el('span','No reviewed vehicle photographs available.'));
+   }
    by('access-expiry').textContent='Test viewing access ends '+new Date(expiry).toLocaleString()+'. This is not a quotation validity date.';
    by('access').hidden=true;by('quote').hidden=false;shown=true;by('signout').hidden=false;
    clearTimeout(timer);timer=setTimeout(()=>block('Your viewing access has ended. Contact your representative.'),Math.min(expiry-Date.now(),2147483647));
@@ -80,3 +101,4 @@
  window.addEventListener('focus',()=>{if(shown)load()});
  setInterval(()=>{if(shown)load()},30000);
 })();
+
