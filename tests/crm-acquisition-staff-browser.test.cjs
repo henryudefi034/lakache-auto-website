@@ -15,7 +15,7 @@ const rows={
   crm_acquisition_numbered_quotes:[{id:'quote-test',inquiry_id:'inquiry-one',buyer_id:'buyer-one',quote_number:'LAQ-2026-0123456789ABCDEF',source_estimate_id:'draft-one',candidate_id:'candidate-one',vehicle:'Synthetic Highlander',vin:'',purchase_usd:'10000',auction_usd:'500',inland_usd:'250',service_usd:'1500',shipping_usd:'1200',other_usd:'0',lakache_total_usd:'13450.00',validity_hours:48,ngn_per_usd:null,fx_date:null,indicative_total_ngn:null,prepared_at:'2026-12-21T00:00:00Z'}],
   crm_admins:[{user_id:'staff-test'}],crm_activities:[]
 };
-const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},rpc:async(name,args)=>name==="crm_acquisition_prepare_quote"&&args.p_source==="draft-one"&&args.p_inquiry==="inquiry-one"&&args.p_buyer==="buyer-one"&&args.p_candidate==="candidate-one"?({data:"LAQ-2026-0123456789ABCDEF"}):({error:{}}),from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
+const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},rpc:async(name,args)=>name==="crm_acquisition_prepare_quote"&&args.p_source==="draft-one"&&args.p_inquiry==="inquiry-one"&&args.p_buyer==="buyer-one"&&args.p_candidate==="candidate-one"?({data:"LAQ-2026-0123456789ABCDEF"}):({error:{}}),from(table){const q={insert(value){if(table!=="crm_acquisition_customer_quote_snapshots")return Promise.resolve({error:{}});rows[table]=[{...value,reviewed_at:"2026-12-21T00:00:00Z"}];rows.crm_acquisition_candidates[0].mileage=9999;return Promise.resolve({data:null})},select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
 const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,customerQuotePreviewEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
 const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
 async function overlap(page){
@@ -105,6 +105,16 @@ async function noOverflow(page,width){
       assert.equal(await customer.getByRole('button',{name:'Show vehicle photo 2'}).getAttribute('aria-pressed'),'true');
       assert(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'customer quote preview overflows at '+width);
       assert.equal(await customer.getByRole('button',{name:/accept quotation|make payment|issue quotation/i}).count(),0);
+      const savePresentation=customer.getByRole('button',{name:'Save reviewed presentation',exact:true});
+      assert.equal(await savePresentation.isDisabled(),true);
+      await customer.getByRole('checkbox',{name:/reviewed these details/}).check();
+      await savePresentation.click();
+      await modal.getByText(/Reviewed vehicle presentation saved ·/).waitFor();
+      await modal.getByRole('button',{name:'Preview customer quotation',exact:true}).click();
+      await customer.getByText(/Reviewed presentation saved. To change/).waitFor();
+      assert.match(await customer.innerText(),/4,810 mi/);
+      assert.ok(!(await customer.innerText()).includes('9,999 mi'));
+      assert.equal(await customer.getByRole('button',{name:'Save reviewed presentation'}).count(),0);
       await customer.getByRole('button',{name:'Back to numbered quotation'}).click();
       await modal.getByText('Issuance disabled. The 48-hour validity period has not started.',{exact:true}).waitFor();
       await modal.getByRole('button',{name:'Back to transaction history'}).click();

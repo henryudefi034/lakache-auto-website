@@ -168,14 +168,31 @@ do $$ declare d public.crm_acquisition_quote_drafts%rowtype; q public.crm_acquis
  if public.crm_acquisition_prepare_quote(d.id,d.inquiry_id,b,d.candidate_id)<>n then raise exception 'Retry changed the number';end if;
  if exists(select 1 from public.crm_acquisition_quote_issuances where quote_id=q.id) then raise exception 'RPC issued quote';end if;
 end $$;
+-- A reviewed vehicle presentation is staff-only, exact, and append-only.
+do $$ declare q public.crm_acquisition_numbered_quotes%rowtype; original jsonb; saved public.crm_acquisition_customer_quote_snapshots%rowtype; begin
+ select * into q from public.crm_acquisition_numbered_quotes limit 1;
+ select jsonb_build_object('photos',photos,'mileage',mileage,'mileage_unit',mileage_unit,'title_status',title_status,'condition_summary',condition_summary)
+ into original from public.crm_acquisition_candidates where id=q.candidate_id;
+ begin insert into public.crm_acquisition_customer_quote_snapshots(quote_id,vehicle_details) values(q.id,original||'{"private_note":"not allowed"}');raise exception 'Unreviewed data accepted';exception when invalid_parameter_value then null;end;
+ insert into public.crm_acquisition_customer_quote_snapshots(quote_id,vehicle_details) values(q.id,original) returning * into saved;
+ if saved.vehicle_details<>original or saved.reviewed_by<>auth.uid() then raise exception 'Snapshot mismatch';end if;
+ begin insert into public.crm_acquisition_customer_quote_snapshots(quote_id,vehicle_details) values(q.id,original);raise exception 'Duplicate snapshot accepted';exception when unique_violation then null;end;
+ update public.crm_acquisition_candidates set condition_summary='Edited after review' where id=q.candidate_id;
+ if (select vehicle_details from public.crm_acquisition_customer_quote_snapshots where quote_id=q.id)<>original then raise exception 'Saved presentation changed';end if;
+ begin update public.crm_acquisition_customer_quote_snapshots set vehicle_details='{}' where quote_id=q.id;raise exception 'Snapshot edited';exception when insufficient_privilege then null;end;
+ begin delete from public.crm_acquisition_customer_quote_snapshots where quote_id=q.id;raise exception 'Snapshot deleted';exception when insufficient_privilege then null;end;
+ if exists(select 1 from public.crm_acquisition_quote_issuances where quote_id=q.id) then raise exception 'Snapshot issued quote';end if;
+end $$;
 select count(*) as aal2_visible from public.crm_acquisition_quote_drafts;
 select length(set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{aal}','"aal1"')::text,true))>0 as aal1_set;
 do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'AAL1 access';end if;if exists(select 1 from public.crm_acquisition_numbered_quotes) then raise exception 'AAL1 numbered quote access';end if;begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(gen_random_uuid());raise exception 'AAL1 numbered preparation allowed';exception when insufficient_privilege then null;end;end $$;
 do $$ begin begin perform public.crm_acquisition_prepare_quote(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());raise exception 'AAL1 reservation allowed';exception when insufficient_privilege then null;end;end $$;
+do $$ begin if exists(select 1 from public.crm_acquisition_customer_quote_snapshots) then raise exception 'AAL1 presentation access';end if;begin insert into public.crm_acquisition_customer_quote_snapshots(quote_id,vehicle_details) values(gen_random_uuid(),'{}');raise exception 'AAL1 presentation write';exception when insufficient_privilege then null;end;end $$;
 select count(*) as aal1_visible from public.crm_acquisition_quote_drafts;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}',true);
 do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'nonmember access';end if;if exists(select 1 from public.crm_acquisition_numbered_quotes) then raise exception 'nonmember numbered quote access';end if;begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(gen_random_uuid());raise exception 'Nonmember numbered preparation allowed';exception when insufficient_privilege then null;end;end $$;
 do $$ begin begin perform public.crm_acquisition_prepare_quote(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());raise exception 'Nonmember reservation allowed';exception when insufficient_privilege then null;end;end $$;
+do $$ begin if exists(select 1 from public.crm_acquisition_customer_quote_snapshots) then raise exception 'Nonmember presentation access';end if;end $$;
 select count(*) as nonmember_visible from public.crm_acquisition_quote_drafts;
 
 reset role;

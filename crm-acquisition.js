@@ -149,9 +149,9 @@ function numberedQuoteReviewEnabled(){return numberedQuotePreparationEnabled()&&
 function customerQuotePreviewEnabled(){return numberedQuoteReviewEnabled()&&config.customerQuotePreviewEnabled===true}
 function customerQuoteVehicle(candidate,row){
  if(!candidate||candidate.id!==row.candidate_id||candidate.inquiry_id!==row.inquiry_id||candidate.vehicle!==row.vehicle||(candidate.vin||'')!==(row.vin||''))return null;
- const photos=Array.isArray(candidate.photos)?candidate.photos.filter(p=>typeof p==='string'&&p.length<=4000000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p)).slice(0,3):[];
+ const photos=Array.isArray(candidate.photos)?candidate.photos.filter(p=>typeof p==='string'&&p.length<=250000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p)).slice(0,3):[];
  const mileage=Number.isInteger(candidate.mileage)&&candidate.mileage>=0&&['mi','km'].includes(candidate.mileage_unit)?candidate.mileage.toLocaleString('en-US')+' '+candidate.mileage_unit:null;
- return {photos,mileage,titleStatus:typeof candidate.title_status==='string'?candidate.title_status.slice(0,120):'',condition:typeof candidate.condition_summary==='string'?candidate.condition_summary.slice(0,2000):''};
+ return {photos,mileage,titleStatus:typeof candidate.title_status==='string'?candidate.title_status.slice(0,200):'',condition:typeof candidate.condition_summary==='string'?candidate.condition_summary.slice(0,2000):''};
 }
 // The immutable numbered snapshot, not the editable candidate or estimate, is the source of prices.
 function numberedQuoteReview(row,scope){
@@ -180,11 +180,12 @@ async function numberedQuoteReviewData(client,inquiry,quoteId){
  const row=check(await client.from('crm_acquisition_numbered_quotes').select('id,inquiry_id,buyer_id,candidate_id,source_estimate_id,quote_number,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,other_usd,lakache_total_usd,ngn_per_usd,fx_date,indicative_total_ngn,validity_hours,prepared_at').eq('id',quoteId).eq('inquiry_id',inquiry.id).eq('buyer_id',inquiry.buyer_id).maybeSingle());
  if(!row||row.id!==quoteId)throw Error('Numbered quotation unavailable.');
  const copy=numberedQuoteReview(row,before);
- const [issued,candidate,latest,cancellations]=await Promise.all([
+ const [issued,candidate,latest,cancellations,snapshot]=await Promise.all([
   client.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',quoteId).maybeSingle().then(check),
   client.from('crm_acquisition_candidates').select(customerQuotePreviewEnabled()?'id,inquiry_id,vehicle,vin,photos,mileage,mileage_unit,title_status,condition_summary':'id,inquiry_id,vehicle,vin').eq('id',row.candidate_id).eq('inquiry_id',inquiry.id).maybeSingle().then(check),
   client.from('crm_acquisition_quote_drafts').select('id').eq('inquiry_id',inquiry.id).eq('candidate_id',row.candidate_id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).then(check),
-  client.from('crm_acquisition_cancellation_requests').select('id').eq('inquiry_id',inquiry.id).eq('buyer_id',inquiry.buyer_id).limit(1).then(check)
+  client.from('crm_acquisition_cancellation_requests').select('id').eq('inquiry_id',inquiry.id).eq('buyer_id',inquiry.buyer_id).limit(1).then(check),
+  customerQuotePreviewEnabled()?client.from('crm_acquisition_customer_quote_snapshots').select('quote_id,vehicle_details,reviewed_at').eq('quote_id',quoteId).maybeSingle().then(check):null
  ]);
  const after=await current();
  if(!after||after.id!==inquiry.id||after.buyer_id!==inquiry.buyer_id)throw Error('Inquiry buyer changed.');
@@ -196,7 +197,10 @@ async function numberedQuoteReviewData(client,inquiry,quoteId){
   {label:'No recorded cancellation request in this inquiry',ok:cancellations.length===0},
   {label:'All expenses allocated to milestones',ok:copy.other===null}
  ];
- return {copy,checks,vehicle:customerQuotePreviewEnabled()?customerQuoteVehicle(candidate,row):null};
+ const raw=candidate&&customerQuoteVehicle(candidate,row)?{photos:candidate.photos,mileage:candidate.mileage??null,mileage_unit:candidate.mileage_unit,title_status:candidate.title_status,condition_summary:candidate.condition_summary}:null;
+ if(snapshot&&(snapshot.quote_id!==quoteId||!snapshot.vehicle_details||!Number.isFinite(Date.parse(snapshot.reviewed_at))))throw Error('Saved vehicle presentation unavailable.');
+ const vehicle=!customerQuotePreviewEnabled()?null:snapshot?customerQuoteVehicle({...snapshot.vehicle_details,id:row.candidate_id,inquiry_id:row.inquiry_id,vehicle:row.vehicle,vin:row.vin},row):customerQuoteVehicle(candidate,row);
+ return {copy,checks,vehicle,snapshot,raw};
 }
 
 function transactionRows(rows,scope,nowMs=Date.now()){
@@ -385,7 +389,7 @@ async function open(client,inquiry,reference){
   const panel=node('section',undefined,'numbered-review'),status=node('p','Loading numbered quotation…');status.setAttribute('role','status');
   panel.append(button('Back to transaction history',transactionDashboard,'crm-view-action'),node('h3','Numbered quotation review'),status);content.append(panel);
   try{
-   const {copy,checks,vehicle}=await numberedQuoteReviewData(client,inquiry,quoteId);if(!panel.isConnected)return;
+   const {copy,checks,vehicle,snapshot,raw}=await numberedQuoteReviewData(client,inquiry,quoteId);if(!panel.isConnected)return;
    status.textContent='Prepared — not issued. Internal review only; no customer offer or payment request.';
    const card=node('article',undefined,'record');card.append(node('strong',copy.number),node('div',copy.vehicle),node('small','Prepared: '+new Date(copy.preparedAt).toLocaleString()),node('small','VIN: '+(copy.vin||'Not recorded')));
    const costs=node('dl',undefined,'numbered-review-costs');for(const line of copy.lines)costs.append(node('dt',line.label),node('dd',line.amount));costs.append(node('dt','Total Lakache charges'),node('dd',copy.total));card.append(costs);
@@ -394,17 +398,18 @@ async function open(client,inquiry,reference){
    const stages=node('section',undefined,'record');stages.append(node('h4','Proposed staged payments — no credit assumed'));for(const stage of copy.stages)stages.append(node('div',stage.label+': '+stage.amount));if(copy.other)stages.append(node('p','Other expenses awaiting milestone allocation: '+copy.other));stages.append(node('p','No funds verified. Full purchase price, applicable seller fees and service fee must clear before vehicle acquisition.'));
    const readiness=node('section',undefined,'record');readiness.append(node('h4','Pre-issuance review checks'));for(const check of checks)readiness.append(node('p',(check.ok?'✓ ':'Review required — ')+check.label,check.ok?'review-check-ok':'review-check-pending'));
    readiness.append(node('p','Still required: confirm customer identity, vehicle availability and condition, current pricing, applicable terms and approved agreement version. These checks are read-only; no approval is recorded.'),node('p','Issuance disabled. The 48-hour validity period has not started.','review-check-pending'));
-   if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle),'crm-primary-action'));
+   if(snapshot)panel.append(node('p','Reviewed vehicle presentation saved · '+new Date(snapshot.reviewed_at).toLocaleString(),'review-check-ok'));
+   if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw),'crm-primary-action'));
    panel.append(card,stages,readiness,button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
   }catch{if(panel.isConnected)status.textContent='Numbered quotation review unavailable. Reopen the inquiry and check the current buyer, saved snapshot and access.'}
  }
 
- function previewCustomerQuote(quoteId,copy,vehicle){
+ function previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw){
   if(!customerQuotePreviewEnabled())return;
   content.replaceChildren();clearNavigation();dialog.scrollTop=0;
   const panel=node('section',undefined,'customer-quote-preview');
   panel.append(button('Back to numbered quotation',()=>reviewNumberedQuote(quoteId),'crm-view-action'),
-   node('p','STAFF PREVIEW — NOT ISSUED. Do not send to a customer or request payment. Current candidate photos and details must be verified and frozen before formal issuance.','customer-preview-warning'));
+   node('p',snapshot?'STAFF PREVIEW — NOT ISSUED. Saved vehicle presentation · '+new Date(snapshot.reviewed_at).toLocaleString()+'. Do not send or request payment.':'STAFF PREVIEW — NOT ISSUED. Do not send to a customer or request payment. Review and save the vehicle presentation below.','customer-preview-warning'));
   const document=node('article',undefined,'customer-quote-document');
   const heading=node('div',undefined,'customer-quote-brand');heading.append(node('strong','LAKACHE AUTO'),node('small','Vehicle acquisition & export services'));
   document.append(heading,node('h3','Your vehicle quotation'),node('p',copy.number+' · Prepared '+new Date(copy.preparedAt).toLocaleDateString(),'customer-quote-meta'));
@@ -419,7 +424,7 @@ async function open(client,inquiry,reference){
   if(vehicle?.mileage)details.append(node('p','Mileage: '+vehicle.mileage));
   if(vehicle?.titleStatus)details.append(node('p','Title status: '+vehicle.titleStatus));
   if(vehicle?.condition)details.append(node('p',vehicle.condition));
-  if(vehicle)details.append(node('small','Current candidate details — pending final verification.'));
+  if(vehicle)details.append(node('small',snapshot?'Saved vehicle details — availability and condition still require final verification.':'Current candidate details — pending final verification.'));
   const price=node('div',undefined,'customer-quote-price');price.append(node('span','Total to Lakache Auto'),node('strong',copy.total));
   if(copy.fx)price.append(node('span','Approx. '+copy.fx.amount+' · rate dated '+copy.fx.date));
   details.append(price,node('p','Destination customs and clearing are not included. No payment is due on this unissued preview.'));
@@ -433,7 +438,23 @@ async function open(client,inquiry,reference){
   steps.append(node('p','If you have paid an agreed sourcing fee, it is credited once against the service fee after we verify and allocate the payment.'));document.append(steps);
   const excluded=node('section',undefined,'customer-quote-block');excluded.append(node('h4','What you arrange separately'),node('p','Destination customs, duties, taxes, and port or clearing charges are paid directly to your independent clearing agent. Local delivery is excluded unless separately agreed. We will notify you when your vehicle ships.'));document.append(excluded);
   const next=node('section',undefined,'customer-quote-block customer-quote-next');next.append(node('h4','What happens next'),node('p','Once the formal quotation is issued, review it, accept it, and sign your service agreement. We will explain the first payment and confirm it has cleared before buying the vehicle.'),node('p','Formal quotations are valid for 48 hours after issue, subject to vehicle availability. This preview is not issued; the validity period has not started.'));document.append(next);
-  panel.append(document);content.append(panel);
+  panel.append(document);
+  if(!snapshot&&raw&&vehicle){
+   const review=node('section',undefined,'record customer-quote-block');
+   review.append(node('h4','Save reviewed vehicle presentation'),node('p','This permanently saves the exact vehicle details and photos for this quotation number. Changes require a new quotation revision. It does not issue the quotation or approve payment.'));
+   const label=node('label'),consent=node('input');consent.type='checkbox';consent.style.width='auto';label.append(consent,node('span',' I reviewed these details, all photos and photo permissions.'));
+   const feedback=node('p');feedback.setAttribute('role','status');
+   const save=button('Save reviewed presentation',async()=>{
+    if(!consent.checked)return;
+    save.disabled=true;feedback.textContent='Saving reviewed presentation…';
+    try{
+     check(await client.from('crm_acquisition_customer_quote_snapshots').insert({quote_id:quoteId,vehicle_details:raw}));
+     if(panel.isConnected)await reviewNumberedQuote(quoteId);
+    }catch{if(panel.isConnected){feedback.textContent='Unable to save. Details may have changed or a copy already exists. Return to numbered quotation and reopen the preview.';}}
+   },'crm-primary-action');
+   save.disabled=true;consent.onchange=()=>{save.disabled=!consent.checked};review.append(label,save,feedback);panel.append(review);
+  }else if(snapshot)panel.append(node('p','Reviewed presentation saved. To change vehicle details or photos, prepare a new quotation revision.','customer-preview-warning'));
+  content.append(panel);
  }
 
  function candidateForm(c){
