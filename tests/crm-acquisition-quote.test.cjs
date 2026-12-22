@@ -1,6 +1,6 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');const path=require('node:path');
 const config={acquisitionEnabled:true,quoteDraftEnabled:true,acquisitionOrigin:'https://preview.example.com',url:'https://test.supabase.co',acquisitionProjectUrl:'https://test.supabase.co'};
-function load(cfg=config){const window={LAKACHE_CRM_CONFIG:cfg};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','crm-acquisition.js'),'utf8'),{window,location:{origin:'https://preview.example.com',protocol:'https:'}});return window.LakacheAcquisition}
+function load(cfg=config){const window={LAKACHE_CRM_CONFIG:cfg};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','crm-acquisition.js'),'utf8'),{window,TextEncoder,location:{origin:'https://preview.example.com',protocol:'https:'}});return window.LakacheAcquisition}
 const calc=load().quoteMath;
 const complete={purchase_usd:'4500.25',auction_usd:'500',inland_usd:'250',service_usd:'1000',shipping_usd:'1200',clearing_usd:'800',other_usd:'0',ngn_per_usd:'1500',fx_date:'2026-12-21',fx_source:'Synthetic QA only',budget_ngn:'10000000'};
 test('complete costs, exact cents and dated illustrative FX',()=>{const x=calc(complete);assert.equal(x.total,745025n);assert.equal(x.ngn,1117537500n);assert.equal(x.planningTotal,825025n);assert.equal(x.planningNgn,1237537500n);assert.equal(x.remaining,-237537500n)});
@@ -83,4 +83,19 @@ test('customer quotation preview requires separate opt-in and projects only matc
  assert.equal(projected.photos.length,3);assert.equal(projected.mileage,'4,810 mi');assert.equal(projected.titleStatus,'Clean');
  assert.ok(!JSON.stringify(projected).includes('PRIVATE'));assert.ok(!JSON.stringify(projected).includes('https:'));
  for(const mismatch of [{...row,id:'other'},{...row,inquiry_id:'other'},{...row,vehicle:'other'},{...row,vin:'other'}])assert.equal(api.customerQuoteVehicle(mismatch,numbered),null);
+});
+
+
+test('verified features are limited, deduplicated and never assumed from trim',()=>{
+ const api=load(reviewCfg);
+ const result=api.parseVehicleFeatures('Heated seats | Front seats can be warmed\nRear camera | View behind the car',true);
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),[{label:'Heated seats',detail:'Front seats can be warmed'},{label:'Rear camera',detail:'View behind the car'}]);
+ assert.equal(api.parseVehicleFeatures('',false).length,0);
+ for(const invalid of ['No description',' | missing name','name | ','A | x\na | y','A | b | c','a'.repeat(101)+' | test','a | '+'x'.repeat(301)])assert.throws(()=>api.parseVehicleFeatures(invalid,true));
+ assert.throws(()=>api.parseVehicleFeatures('A | B',false),/Confirm/);
+ assert.throws(()=>api.parseVehicleFeatures(Array.from({length:25},(_,i)=>i+' | B').join('\n'),true),/24/);
+ const v=api.customerQuoteVehicle({...candidate,inquiry_id:inquiry.id,purchase_method:'Auction',vehicle_features:[{label:'A',detail:'B',private_note:'PRIVATE'}]},numbered);
+ assert.equal(v.purchaseMethod,'auction_bid');assert.deepEqual(JSON.parse(JSON.stringify(v.features)),[{label:'A',detail:'B'}]);
+ assert.equal(api.featureMethod('Direct purchase'),'buy_now');assert.equal(api.featureMethod('Not specified'),'unknown');
+ assert.equal(api.customerQuoteVehicle({...candidate,inquiry_id:inquiry.id},numbered).features.length,0);
 });

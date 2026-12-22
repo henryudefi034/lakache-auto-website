@@ -171,7 +171,7 @@ end $$;
 -- A reviewed vehicle presentation is staff-only, exact, and append-only.
 do $$ declare q public.crm_acquisition_numbered_quotes%rowtype; original jsonb; saved public.crm_acquisition_customer_quote_snapshots%rowtype; begin
  select * into q from public.crm_acquisition_numbered_quotes limit 1;
- select jsonb_build_object('photos',photos,'mileage',mileage,'mileage_unit',mileage_unit,'title_status',title_status,'condition_summary',condition_summary)
+ select jsonb_build_object('photos',photos,'mileage',mileage,'mileage_unit',mileage_unit,'title_status',title_status,'condition_summary',condition_summary,'purchase_method',case purchase_method when 'Auction' then 'auction_bid' when 'Direct purchase' then 'buy_now' when 'Buy Now' then 'buy_now' else 'unknown' end,'vehicle_features',vehicle_features)
  into original from public.crm_acquisition_candidates where id=q.candidate_id;
  begin insert into public.crm_acquisition_customer_quote_snapshots(quote_id,vehicle_details) values(q.id,original||'{"private_note":"not allowed"}');raise exception 'Unreviewed data accepted';exception when invalid_parameter_value then null;end;
  insert into public.crm_acquisition_customer_quote_snapshots(quote_id,vehicle_details) values(q.id,original) returning * into saved;
@@ -251,3 +251,4 @@ end $$;
 
 rollback;
 \echo 'CRM acquisition database checks passed (synthetic roles and data)'
+

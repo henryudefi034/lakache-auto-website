@@ -50,6 +50,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261221195648_crm_acquisition_payment_review.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222005019_crm_acquisition_quote_preparation.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222020352_crm_customer_quote_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222120000_crm_acquisition_vehicle_features.sql
       - name: Validate read-only release preflight against disposable schema
         run: |
           set -euo pipefail
@@ -114,7 +115,7 @@ jobs:
           const cfg=JSON.parse(readFileSync(process.env.CRM_LOCAL_STATUS,'utf8'));
           const u=new URL(cfg.DB_URL);
           if (!['127.0.0.1','localhost'].includes(u.hostname)||u.port!=='54322') throw Error('Not local database');
-          for(const f of ['supabase/crm-staging-bootstrap.sql','supabase/migrations/20261220_crm_acquisition.sql','supabase/migrations/20261221145839_crm_acquisition_quote_drafts.sql','supabase/migrations/20261221150633_crm_quote_exclude_destination_clearing.sql','supabase/migrations/20261221195641_crm_acquisition_numbered_quotes.sql','supabase/migrations/20261221195648_crm_acquisition_payment_review.sql','supabase/migrations/20261222005019_crm_acquisition_quote_preparation.sql','supabase/migrations/20261222020352_crm_customer_quote_snapshot.sql']) {
+          for(const f of ['supabase/crm-staging-bootstrap.sql','supabase/migrations/20261220_crm_acquisition.sql','supabase/migrations/20261221145839_crm_acquisition_quote_drafts.sql','supabase/migrations/20261221150633_crm_quote_exclude_destination_clearing.sql','supabase/migrations/20261221195641_crm_acquisition_numbered_quotes.sql','supabase/migrations/20261221195648_crm_acquisition_payment_review.sql','supabase/migrations/20261222005019_crm_acquisition_quote_preparation.sql','supabase/migrations/20261222020352_crm_customer_quote_snapshot.sql','supabase/migrations/20261222120000_crm_acquisition_vehicle_features.sql']) {
             execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-f',f],{stdio:'inherit'});
           }
           execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-c',"notify pgrst, 'reload schema'"],{stdio:'inherit'});
@@ -147,3 +148,4 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-browser.test.cjs
       - name: Verify staff CRM responsive navigation and record interactions
         run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-staff-browser.test.cjs
+
