@@ -1,46 +1,50 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Your quotation | Lakache Auto</title><link rel="stylesheet" href="crm-customer-quote.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Your quotation | Lakache Auto</title><link rel="stylesheet" href="crm-customer-quote.css?v=20261222-portal-tools"></head>
 <body>
 <div class="qa">TEST ENVIRONMENT — No actual offer, agreement or payment.</div>
-<header><div class="brand"><span class="brand-mark" aria-hidden="true">LA</span><div><strong>LAKACHE AUTO</strong><small>CUSTOMER PORTAL</small></div></div><button id="signout" class="secondary" hidden>Sign out</button></header>
+<header class="portal-header"><div class="header-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">LA</span><div><strong>LAKACHE AUTO</strong><small>CUSTOMER PORTAL</small></div></div>
+<nav id="progress-nav" aria-label="Quotation progress" hidden><ol id="review-progress" class="review-progress"><li id="progress-quote"><span class="step-dot">1</span><span>Review quotation</span></li><li id="progress-agreement"><span class="step-dot">2</span><span>Review agreement</span></li><li id="progress-done"><span class="step-dot">3</span><span>Confirm &amp; finish</span></li></ol></nav>
+<div class="header-actions"><button id="print-header" class="secondary" hidden>Print / Save PDF</button><button id="help-header" class="secondary" type="button"><span>Need help?</span><small id="header-phone"></small></button><button id="signout" class="secondary" hidden>Sign out</button></div></div></header>
 <main>
   <section id="access" class="panel" aria-labelledby="access-title">
     <span class="eyebrow">Private quotation</span><h1 id="access-title">Welcome to Lakache Auto</h1>
-    <p id="access-description">Use the email address you provided to our team. We’ll send you a one-time code so you can securely view your quotation.</p>
+    <p id="access-description">Choose how to receive your secure one-time verification code. Use the email or mobile number you provided to our team.</p>
     <form id="email-form" hidden>
-      <label for="email">Your email address</label><input type="email" id="email" autocomplete="email" required maxlength="254">
+      <fieldset class="channel-picker"><legend>Send my code by</legend><label><input type="radio" name="channel" value="email" checked> Email</label><label><input type="radio" name="channel" value="sms"> Text message (SMS)</label></fieldset>
+      <div id="email-fields"><label for="email">Your email address</label><input type="email" id="email" autocomplete="email" required maxlength="254"></div>
+      <div id="phone-fields" hidden><label for="phone">Your mobile number (including country code)</label><input type="tel" id="phone" autocomplete="tel" inputmode="tel" placeholder="+234 or +1, followed by your number" maxlength="25" disabled><p id="sms-status" class="note"></p></div>
       <button type="submit">Send my code</button>
     </form>
     <form id="code-form" hidden>
-      <label for="code">Your email verification code</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,8}" maxlength="8">
-      <button type="submit">View my quotation</button><button type="button" id="change-email" class="secondary">Use a different email</button>
+      <label id="code-label" for="code">Your verification code</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,8}" maxlength="8">
+      <button type="submit">View my quotation</button><button type="button" id="change-email" class="secondary">Use a different email or mobile number</button>
     </form>
     <p id="status" role="status" aria-live="polite"></p>
-    <aside class="help"><h2>Need a hand?</h2><p>Contact your Lakache Auto representative for help accessing your quotation. Never share your verification code.</p></aside>
+    <aside class="help" id="access-help" tabindex="-1"><h2>Need a hand?</h2><p>Contact your Lakache Auto representative for help accessing your quotation. Never share your verification code.</p><div id="access-support"></div></aside>
   </section>
   <section id="quote" hidden aria-labelledby="quote-title">
-    <ol id="review-progress" class="review-progress"><li id="progress-quote">1. Review quotation</li><li id="progress-agreement">2. Review sample agreement</li><li id="progress-done">3. Finished</li></ol>
-    <div class="quote-heading"><span class="eyebrow">Your vehicle quotation</span><h1 id="quote-title"></h1><p id="quote-number"></p></div>
+    <div class="quote-heading"><p class="quote-reference">Vehicle quotation · <span id="quote-number"></span></p><h1 id="quote-title"></h1><p id="quote-meta"></p></div>
     <div class="quote-grid">
       <div class="quote-left">
-        <section class="panel gallery" aria-label="Vehicle photos"><h2>Vehicle gallery</h2><button type="button" id="photo-stage" class="photo-stage" aria-label="Open enlarged vehicle photos" disabled></button><div id="photos" class="photos"></div><dl id="details" class="vehicle-details"></dl></section>
+        <section class="panel gallery" aria-label="Vehicle photos"><h2>Vehicle gallery</h2><button type="button" id="photo-stage" class="photo-stage" aria-label="Open enlarged vehicle photos" disabled></button><div id="photos" class="photos"></div><button id="walkthrough-gallery" type="button" class="secondary walkthrough-gallery">Request video walkthrough</button><dl id="details" class="vehicle-details"></dl></section>
         <section class="panel features"><h2>Vehicle features &amp; options</h2><p id="features-note"></p><div id="vehicle-features"></div></section>
-        <section class="panel costs"><h2>What is included</h2><dl id="charges" class="amounts"></dl></section>
+        <section class="panel costs"><h2>What is included</h2><dl id="charges" class="amounts"></dl><div class="cost-total"><strong>Vehicle subtotal</strong><strong id="subtotal"></strong></div></section>
       </div>
       <div class="quote-right">
-        <section class="panel summary" aria-label="Quotation price"><h2 id="price-label">Total to Lakache Auto</h2><div class="total"><strong id="total"></strong><p id="price-note"></p><p>Destination customs and clearing are not included.</p></div><p class="note">Synthetic quotation preview — no payment is due.</p></section>
-        <section class="panel payment"><h2>How you pay</h2><p>Pay in stages. No sourcing credit is assumed.</p><div id="stages"></div><p id="funding-note" class="funding-note"></p><p class="note">Any other expenses must be allocated before a real quotation can be issued.</p></section>
+        <section class="panel summary" aria-label="Quotation price"><h2 id="price-label">Total to Lakache Auto</h2><div class="total"><div class="price-value"><strong id="total"></strong><span>USD</span></div><p id="price-note"></p><p>Destination customs and clearing are not included.</p></div><p class="note">Synthetic quotation preview — no payment is due.</p></section>
+        <section class="panel payment"><h2>How you pay — payment milestones</h2><p>Pay in stages. No sourcing credit is assumed.</p><div id="stages"></div><p id="funding-note" class="funding-note"></p><p class="note">Any other expenses must be allocated before a real quotation can be issued.</p></section>
         <section class="panel destination"><h2>What you arrange separately</h2><p>Destination customs, duties, taxes, port and clearing charges are your responsibility. Local delivery is excluded unless separately agreed.</p></section>
     <section id="review-flow" class="panel" aria-labelledby="review-title">
       <h2 id="review-title">Your next step</h2><p class="note">Practice only — nothing you confirm here is a binding acceptance, signature or payment authorization.</p>
       
       <p id="review-status" role="status" aria-live="polite">Checking your progress…</p>
-      <div id="review-quote" hidden><h3>Have you reviewed the quotation?</h3><p>Check the vehicle, total price and payment stages above.</p><button id="confirm-quote" type="button">I have reviewed my quotation</button></div>
+      <div id="review-quote" hidden><label class="review-check"><input id="quote-check" type="checkbox"> I have reviewed the vehicle details, pricing, and payment stages.</label><button id="confirm-quote" type="button" disabled>I have reviewed my quotation — proceed to agreement →</button></div>
       <div id="review-agreement" hidden><h3>Review the sample agreement</h3><p>In the real process, your representative will provide the final agreement, including cancellation and refund terms, before you make a commitment.</p><div class="sample-terms" id="sample-terms"></div><label class="review-check"><input id="agreement-check" type="checkbox"> I have read and understood this sample agreement.</label><button id="confirm-agreement" type="button" disabled>Confirm sample agreement review</button></div>
       <div id="review-done" hidden><h3>✓ Review complete</h3><p>Thank you! You have completed the practice review. No real agreement has been signed and no payment is due.</p><p id="review-receipt"></p></div>
+      <button id="print-bottom" type="button" class="secondary">Print / Save full quotation PDF</button>
     </section>
-    <section class="panel help assistance"><h2>Need a hand?</h2><p>Your Lakache Auto representative can help you review the quotation or explain the next steps.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
+    <section id="assistance" class="panel assistance" tabindex="-1"><h2>Need assistance?</h2><div class="support-person"><div class="support-avatar" aria-hidden="true" id="support-avatar">LA</div><div><strong id="support-name">Your Lakache Auto representative</strong><p>We are ready to help with your quotation.</p></div></div><div id="support-actions" class="support-actions"></div><p id="support-unavailable" class="note">Contact your representative using the contact details you already have. Direct contact links are not configured yet.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
       </div>
     </div>
     <p id="quote-status" role="status" aria-live="polite"></p>
@@ -53,6 +57,7 @@
 </dialog>
 </main>
 <footer>Lakache Auto · Vehicle acquisition &amp; export services</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script><script src="crm-customer-quote-config.js" defer></script><script src="crm-customer-quote.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script><script src="crm-customer-quote-config.js" defer></script><script src="crm-customer-quote.js?v=20261222-portal-tools" defer></script>
 </body></html>
+
 
