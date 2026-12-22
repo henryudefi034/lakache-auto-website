@@ -103,3 +103,13 @@
 .acquisition-dialog .customer-quote-stage>strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .acquisition-dialog .customer-quote-next{background:#f0f5f9;border-radius:8px;padding:18px;border:0}
 @media(max-width:650px){.acquisition-dialog .customer-quote-hero{grid-template-columns:minmax(0,1fr);gap:16px}.acquisition-dialog .customer-quote-stage{grid-template-columns:minmax(0,1fr);gap:2px}.acquisition-dialog .customer-quote-thumbnail{min-height:44px}.acquisition-dialog.acq-sticky-navigation{scroll-padding-top:180px}}
+
+/* Staff confirmation: readable review box with an obvious full-width checkbox target. */
+.acquisition-dialog .customer-quote-confirm{margin:24px 0 0;padding:20px;background:#fff}
+.acquisition-dialog .customer-quote-confirm h4{font-size:20px;line-height:1.3;margin:0 0 12px}
+.acquisition-dialog .customer-quote-confirm .customer-quote-review-consent{display:flex;align-items:flex-start;gap:12px;padding:12px;margin:16px 0;background:#edf5ff;border:1px solid #8aaed3;border-radius:8px;min-height:44px;cursor:pointer;box-sizing:border-box}
+.acquisition-dialog .customer-quote-review-consent input[type=checkbox]{display:block;flex:none;width:22px;height:22px;margin:3px 0 0;accent-color:#164b87;cursor:pointer}
+.acquisition-dialog .customer-quote-review-consent span{flex:1;min-width:0}
+.acquisition-dialog .customer-quote-review-consent:focus-within{outline:3px solid #2563eb;outline-offset:2px}
+.acquisition-dialog .customer-quote-confirm button{min-height:44px}
+@media(max-width:650px){.acquisition-dialog .customer-quote-confirm{padding:14px}.acquisition-dialog .customer-quote-confirm button{width:100%}}
