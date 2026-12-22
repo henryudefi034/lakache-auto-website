@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Your quotation | Lakache Auto</title><link rel="stylesheet" href="crm-customer-quote.css"></head>
+<body>
+<div class="qa">TEST ENVIRONMENT — No actual offer, agreement or payment.</div>
+<header><strong>LAKACHE AUTO<span>.</span></strong><button id="signout" class="secondary" hidden>Sign out</button></header>
+<main>
+  <section id="access" class="panel" aria-labelledby="access-title">
+    <span class="eyebrow">Private quotation</span><h1 id="access-title">Welcome to Lakache Auto</h1>
+    <p id="access-description">Use the email address you provided to our team. We’ll send you a one-time code so you can securely view your quotation.</p>
+    <form id="email-form" hidden>
+      <label for="email">Your email address</label><input type="email" id="email" autocomplete="email" required maxlength="254">
+      <button type="submit">Send my code</button>
+    </form>
+    <form id="code-form" hidden>
+      <label for="code">Your email verification code</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,8}" maxlength="8">
+      <button type="submit">View my quotation</button><button type="button" id="change-email" class="secondary">Use a different email</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <aside class="help"><h2>Need a hand?</h2><p>Contact your Lakache Auto representative for help accessing your quotation. Never share your verification code.</p></aside>
+  </section>
+  <section id="quote" hidden aria-labelledby="quote-title">
+    <div class="quote-heading"><span class="eyebrow">Your vehicle quotation</span><h1 id="quote-title"></h1><p id="quote-number"></p></div>
+    <div class="hero">
+      <section class="panel gallery" aria-label="Vehicle photos"><div id="photo-stage" class="photo-stage"></div><div id="photos" class="photos"></div></section>
+      <section class="panel summary" aria-label="Vehicle information and quotation price"><h2>Vehicle details</h2><dl id="details"></dl><div class="total"><span>Total to Lakache Auto</span><strong id="total"></strong><p>Destination customs and clearing are not included.</p></div><p class="note">This is a synthetic access demonstration. No payment is due.</p></section>
+    </div>
+    <section class="panel"><h2>What is included</h2><dl id="charges" class="amounts"></dl></section>
+    <section class="panel"><h2>How you pay</h2><p>Payment is split into stages. No sourcing credit is assumed.</p><div id="stages"></div><p class="note">Full vehicle purchase price, applicable seller fees and service fee must clear before any purchase. Any other expenses must be allocated before a real quotation can be issued.</p></section>
+    <section class="panel"><h2>What you arrange separately</h2><p>Destination customs, duties, taxes, port and clearing charges are your responsibility. Local delivery is excluded unless separately agreed.</p></section>
+    <section class="panel help"><h2>What happens next</h2><p>Your representative will guide you through formal quotation issuance, agreement and payment instructions when these services become available. This test does not accept, sign or request payment.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
+    <p id="quote-status" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<footer>Lakache Auto · Vehicle acquisition &amp; export services</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script><script src="crm-customer-quote-config.js" defer></script><script src="crm-customer-quote.js" defer></script>
+</body></html>
