@@ -12,14 +12,34 @@
  const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
  const status=t=>by('status').textContent=t;
  let galleryPhotos=[],photoIndex=0,touchX=null;
- let client,email='',serial=0,timer=null,shown=false,saving=false,reviewStep=0;
+ let client,contact='',channel='email',serial=0,timer=null,shown=false,saving=false,reviewStep=0;
  const terms="This is a practice agreement, not a contract.\nThe quotation is synthetic and not issued. No vehicle is reserved or purchased.\nNo money is due. A real purchase requires an issued quotation, an approved agreement and cleared required funds.\nFinal cancellation and refund terms must be provided in the real agreement before commitment.",version="qa-agreement-rehearsal-v1";
  const reviewFields={quote:'access_reference,recorded_at',agreement:'access_reference,recorded_at,document_version,document_text'};
  by('sample-terms').textContent=terms;
- function block(message,showForm=false){serial++;shown=false;clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','total','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
- if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
- client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
+ function block(message,showForm=false){serial++;shown=false;clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;by('progress-nav').hidden=true;by('print-header').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','quote-meta','total','subtotal','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+ // Contact links are only enabled for operator-approved, explicitly configured business details.
+ const support=((localPage&&localDb)||preview)?(cfg?.support||{}):{}, phoneFormat=/^\+[1-9][0-9]{7,14}$/;
+ const phone=phoneFormat.test(support.phone||'')?support.phone:'';
+ const whatsapp=phoneFormat.test(support.whatsapp||'')?support.whatsapp:'';
+ const supportEmail=typeof support.email==='string'&&/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(support.email)?support.email:'';
+ function helpLink(parent,label,href,kind=''){const a=el('a',label);a.href=href;a.className='support-link '+kind;a.rel='noopener noreferrer';parent.append(a);return a;}
+ if(typeof support.name==='string'&&support.name.trim()){by('support-name').textContent=support.name.trim().slice(0,80)+' is ready to help!';by('support-avatar').textContent=support.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();}
+ if(phone)by('header-phone').textContent='Call '+phone;
+ for(const id of ['support-actions','access-support']){const target=by(id);if(phone){helpLink(target,'Call '+phone,'tel:'+phone);helpLink(target,'Text support','sms:'+phone);}if(whatsapp)helpLink(target,'WhatsApp chat','https://wa.me/'+whatsapp.slice(1),'whatsapp');if(supportEmail)helpLink(target,'Email support','mailto:'+supportEmail);}
+ const supportReady=!!(phone||whatsapp||supportEmail);by('support-unavailable').hidden=supportReady;
+ function helpFocus(){const section=shown?by('assistance'):by('access-help');section.scrollIntoView({block:'start'});section.focus({preventScroll:true});}
+ by('help-header').addEventListener('click',helpFocus);
+ function requestLink(label,message){let href=whatsapp?'https://wa.me/'+whatsapp.slice(1)+'?text='+encodeURIComponent(message):supportEmail?'mailto:'+supportEmail+'?subject='+encodeURIComponent(label)+'&body='+encodeURIComponent(message):phone?'sms:'+phone+'?body='+encodeURIComponent(message):'';if(href)helpLink(by('support-actions'),label,href);}
+ requestLink('Ask a question','Hello Lakache Auto, I have a question about my vehicle quotation.');
+ requestLink('Request video walkthrough','Hello Lakache Auto, I would like to request a video walkthrough of my quoted vehicle.');
+ by('walkthrough-gallery').addEventListener('click',()=>{helpFocus();});
+ // Printing is an authenticated action; no public PDF endpoint is created.
+ function printQuote(){if(shown&&!by('quote').hidden)window.print();}
+ by('print-header').addEventListener('click',printQuote);by('print-bottom').addEventListener('click',printQuote);
+ let expanded=[];window.addEventListener('beforeprint',()=>{expanded=shown?[...by('vehicle-features').querySelectorAll('details:not([open])')]:[];expanded.forEach(x=>x.open=true);});window.addEventListener('afterprint',()=>{expanded.forEach(x=>x.open=false);expanded=[];});
+ function setChannel(next){channel=next;const sms=next==='sms';by('email-fields').hidden=sms;by('email').disabled=sms;by('email').required=!sms;by('phone-fields').hidden=!sms;by('phone').disabled=!sms;by('phone').required=sms;by('sms-status').textContent=sms&&!cfg.smsEnabled?'Text-message verification is not available yet. Please choose email for now.':'';by('email-form').querySelector('button[type=submit]').disabled=sms&&!cfg.smsEnabled;}
+ for(const input of by('email-form').querySelectorAll('input[name=channel]'))input.addEventListener('change',()=>setChannel(input.value));
  function item(parent,label,val){const row=el('div');row.append(el('dt',label),el('dd',String(val)));parent.append(row)}
  const cents=value=>{if(value===null||value===''||!/^\d+(\.\d{1,2})?$/.test(String(value)))throw Error('invalid amount');const [whole,dec='']=String(value).split('.');const n=Number(whole)*100+Number(dec.padEnd(2,'0'));if(!Number.isSafeInteger(n)||n<0)throw Error('invalid amount');return n};
  function clearGallery(){const viewer=by('photo-viewer');if(viewer.open)viewer.close();by('viewer-image').removeAttribute('src');galleryPhotos=[];photoIndex=0;by('photo-stage').disabled=true;by('photos').replaceChildren();by('photo-stage').replaceChildren();}
@@ -41,7 +61,7 @@
    if(amounts.reduce((a,b)=>a+b,0)!==cents(q.total_usd)||amounts[0]<=0)throw Error('invalid totals');
    const expiry=Date.parse(q.access_expires_at);if(!Number.isFinite(expiry)||expiry<=Date.now())throw Error('expired');
    by('quote-title').textContent=q.vehicle;by('quote-number').textContent=q.quote_number;
-   by('total').textContent=money(cents(q.total_usd));
+   by('total').textContent=money(cents(q.total_usd));by('subtotal').textContent=by('total').textContent+' USD';by('quote-meta').textContent=[q.mileage==null?'':Number(q.mileage).toLocaleString('en-US')+' '+(q.mileage_unit||''),q.title_status].filter(Boolean).join(' · ');
    by('details').replaceChildren();for(const [label,val] of [['VIN',q.vin],['Mileage',q.mileage==null?null:q.mileage+' '+(q.mileage_unit||'')],['Title status',q.title_status],['Condition',q.condition_summary]])item(by('details'),label,val||'Not recorded');
    const method=q.purchase_method==='auction_bid'?'auction_bid':q.purchase_method==='buy_now'?'buy_now':'unknown';
    const auction=method==='auction_bid',direct=method==='buy_now';
@@ -59,13 +79,14 @@
      if(photos.length)selectPhoto(0);else by('photo-stage').append(el('span','No reviewed vehicle photographs available.'));
    }
    by('access-expiry').textContent='Test viewing access ends '+new Date(expiry).toLocaleString()+'. This is not a quotation validity date.';
-   by('access').hidden=true;by('quote').hidden=false;shown=true;by('signout').hidden=false;
+   by('access').hidden=true;by('quote').hidden=false;shown=true;by('signout').hidden=false;by('progress-nav').hidden=false;by('print-header').hidden=false;
    clearTimeout(timer);timer=setTimeout(()=>block('Your viewing access has ended. Contact your representative.'),Math.min(expiry-Date.now(),2147483647));
  }
- function resetReview(){reviewStep=0;by('agreement-check').checked=false;by('review-quote').hidden=true;by('review-agreement').hidden=true;by('review-done').hidden=true;by('review-receipt').textContent='';by('review-status').textContent='Checking your progress…';for(const id of ['progress-quote','progress-agreement','progress-done']){by(id).removeAttribute('aria-current');by(id).classList.remove('completed')}}
- function reviewState(step,receipt){const changed=reviewStep!==step;reviewStep=step;const ids=['quote','agreement','done'];for(const [i,id] of ids.entries()){by('review-'+id).hidden=step!==i+1;const p=by('progress-'+id);p.classList.toggle('completed',step>i+1);if(step===i+1)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');}if(changed)by('agreement-check').checked=false;by('confirm-agreement').disabled=saving||!by('agreement-check').checked;by('confirm-quote').disabled=saving;by('review-status').textContent=step?'':'Review progress unavailable. Please check access again or contact your representative.';by('review-receipt').textContent=receipt?'Practice review recorded '+new Date(receipt.recorded_at).toLocaleString()+'.':'';}
+ function resetReview(){reviewStep=0;by('quote-check').checked=false;by('agreement-check').checked=false;by('review-quote').hidden=true;by('review-agreement').hidden=true;by('review-done').hidden=true;by('review-receipt').textContent='';by('review-status').textContent='Checking your progress…';for(const id of ['progress-quote','progress-agreement','progress-done']){by(id).removeAttribute('aria-current');by(id).classList.remove('completed')}}
+ function reviewState(step,receipt){const changed=reviewStep!==step;reviewStep=step;const ids=['quote','agreement','done'];for(const [i,id] of ids.entries()){by('review-'+id).hidden=step!==i+1;const p=by('progress-'+id);p.classList.toggle('completed',step>i+1);if(step===i+1)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');}if(changed){by('agreement-check').checked=false;by('quote-check').checked=false;}by('confirm-agreement').disabled=saving||!by('agreement-check').checked;by('confirm-quote').disabled=saving||!by('quote-check').checked;by('review-status').textContent=step?'':'Review progress unavailable. Please check access again or contact your representative.';by('review-receipt').textContent=receipt?'Practice review recorded '+new Date(receipt.recorded_at).toLocaleString()+'.':'';}
  async function loadReviews(call){try{const [q,a]=await Promise.all(['quote','agreement'].map(t=>client.from('crm_qa_'+t+'_reviews').select(reviewFields[t]).eq('access_reference',link).maybeSingle()));if(call!==serial||!shown)return;if(q.error||a.error||a.data&&(!q.data||a.data.document_version!==version||a.data.document_text!==terms))throw Error('review unavailable');reviewState(a.data?3:q.data?2:1,a.data);}catch{if(call===serial&&shown)reviewState(0);}}
- async function recordReview(type){if(saving||!shown||reviewStep!==(type==='quote'?1:2)||(type==='agreement'&&!by('agreement-check').checked))return;saving=true;const call=++serial;by('confirm-quote').disabled=true;by('confirm-agreement').disabled=true;by('review-status').textContent='Saving your practice review…';try{await client.from('crm_qa_'+type+'_reviews').insert({access_reference:link});}catch{}finally{saving=false;}if(call!==serial||!shown)return;await load();if(shown&&reviewStep===(type==='quote'?1:2))by('review-status').textContent='We could not confirm that your review was saved. Please try again.';}
+ async function recordReview(type){if(saving||!shown||reviewStep!==(type==='quote'?1:2)||(type==='agreement'&&!by('agreement-check').checked)||(type==='quote'&&!by('quote-check').checked))return;saving=true;const call=++serial;by('confirm-quote').disabled=true;by('confirm-agreement').disabled=true;by('review-status').textContent='Saving your practice review…';try{await client.from('crm_qa_'+type+'_reviews').insert({access_reference:link});}catch{}finally{saving=false;}if(call!==serial||!shown)return;await load();if(shown&&reviewStep===(type==='quote'?1:2))by('review-status').textContent='We could not confirm that your review was saved. Please try again.';}
+ by('quote-check').addEventListener('change',()=>{by('confirm-quote').disabled=saving||!by('quote-check').checked});
  by('agreement-check').addEventListener('change',()=>{by('confirm-agreement').disabled=saving||!by('agreement-check').checked});
  by('confirm-quote').addEventListener('click',()=>recordReview('quote'));
  by('confirm-agreement').addEventListener('click',()=>recordReview('agreement'));
@@ -75,30 +96,36 @@
    try{
      const {data:user,error:authError}=await client.auth.getUser();
      if(call!==serial)return;
-     if(authError||!user?.user){block('Please verify your email to continue.',true);return;}
+     if(authError||!user?.user){block('Please verify your email or mobile number to continue.',true);return;}
      by('signout').hidden=false;
      const {data,error}=await client.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',link).maybeSingle();
      if(call!==serial)return;
-     if(error||!data){block('This quotation is not available to this email address, or viewing access has ended. Contact your representative.');return;}
+     if(error||!data){block(channel==='sms'?'This quotation is not available to this mobile number, or viewing access has ended. Contact your representative.':'This quotation is not available to this email address, or viewing access has ended. Contact your representative.');return;}
      render(data);await loadReviews(call);
    }catch{if(call===serial)block('Quotation access is unavailable. Contact your representative.');}
  }
+ if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
+ client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
  by('email-form').hidden=false;
- by('email-form').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;email=by('email').value.trim();const call=++serial;
-   try{await client.auth.signInWithOtp({email,options:{shouldCreateUser:false}})}catch{}finally{button.disabled=false;}
+ setChannel('email');
+ by('email-form').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button');if(channel==='sms'&&!cfg.smsEnabled)return;const sms=channel==='sms';contact=sms?by('phone').value.trim().replace(/[\s().-]/g,''):by('email').value.trim();
+   if(sms&&!phoneFormat.test(contact)){status('Enter an international mobile number including the country code, such as +234 or +1.');return;}
+   button.disabled=true;for(const input of e.target.querySelectorAll('input[name=channel]'))input.disabled=true;const call=++serial;
+   try{await client.auth.signInWithOtp({... (sms?{phone:contact,options:{channel:'sms',shouldCreateUser:false}}:{email:contact,options:{shouldCreateUser:false}})})}catch{}finally{button.disabled=false;for(const input of e.target.querySelectorAll('input[name=channel]'))input.disabled=false;}
    if(call!==serial)return;
-   by('email-form').hidden=true;by('code-form').hidden=false;status('If this email is registered, a verification code will arrive shortly.');by('code').focus();
+   by('email-form').hidden=true;by('code-form').hidden=false;by('code-label').textContent=sms?'Your text message verification code':'Your email verification code';status('If this '+(sms?'mobile number':'email')+' is registered, a verification code will arrive shortly.');by('code').focus();
  });
  by('code-form').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;const call=++serial;
-   try{const {error}=await client.auth.verifyOtp({email,token:by('code').value.trim(),type:'email'});if(call!==serial)return;if(error){status('That code could not be verified. Please try again.');return;}by('code').value='';await load();}
+   try{const {error}=await client.auth.verifyOtp({... (channel==='sms'?{phone:contact,type:'sms'}:{email:contact,type:'email'}),token:by('code').value.trim()});if(call!==serial)return;if(error){status('That code could not be verified. Please try again.');return;}by('code').value='';await load();}
    catch{if(call===serial)status('Unable to verify the code. Please try again.');}finally{button.disabled=false;}
  });
- by('change-email').addEventListener('click',()=>{serial++;email='';by('code').value='';by('code-form').hidden=true;by('email-form').hidden=false;status('');by('email').focus();});
- by('signout').addEventListener('click',async()=>{block('Signing out…');by('signout').hidden=true;email='';by('email').value='';try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;block('You have signed out. Verify your email to continue.',true);}catch{block('Sign-out could not be confirmed. Close this page before continuing.');}});
+ by('change-email').addEventListener('click',()=>{serial++;contact='';by('code').value='';by('code-form').hidden=true;by('email-form').hidden=false;status('');by(channel==='sms'?'phone':'email').focus();});
+ by('signout').addEventListener('click',async()=>{block('Signing out…');by('signout').hidden=true;contact='';by('email').value='';by('phone').value='';try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;block('You have signed out. Verify your email or mobile number to continue.',true);}catch{block('Sign-out could not be confirmed. Close this page before continuing.');}});
  by('recheck').addEventListener('click',load);
  window.addEventListener('hashchange',()=>{block('Checking quotation access…');location.reload()});
- window.addEventListener('pagehide',()=>{if(shown)block('Reopen your secure link and verify your email.');});
+ window.addEventListener('pagehide',()=>{if(shown)block('Reopen your secure link and verify your email or mobile number.');});
  window.addEventListener('focus',()=>{if(shown)load()});
  setInterval(()=>{if(shown)load()},30000);
 })();
+
 
