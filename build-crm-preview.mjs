@@ -3,11 +3,13 @@ import fs from 'node:fs';
 const out='crm-preview-dist';
 const origin='https://crm-preview.lakacheautos.com';
 const url='https://wxaktlpviyzwxhfqsexq.supabase.co';
-const files=['crm.html','crm.css','crm.js','crm-acquisition.css','crm-acquisition.js','vehicle-recommendations.html','vehicle-recommendations.css','vehicle-recommendations.js'];
+const files=['crm.html','crm.css','crm.js','crm-acquisition.css','crm-acquisition.js','vehicle-recommendations.html','vehicle-recommendations.css','vehicle-recommendations.js','crm-customer-quote.html','crm-customer-quote.css','crm-customer-quote.js','crm-customer-quote-config.js'];
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
 for(const f of files){fs.copyFileSync(f,out+'/'+f)}
 const config={url,publishableKey:"sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w",acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,customerQuotePreviewEnabled:true,staffMfaEnrollmentEnabled:true,acquisitionOrigin:origin,acquisitionProjectUrl:url};
 fs.writeFileSync(out+'/crm-config.js','// Preview only; no production fallback.\nwindow.LAKACHE_CRM_CONFIG=location.origin==='+JSON.stringify(origin)+'?'+JSON.stringify(config)+':{};\n');
+// Enable the recipient-bound synthetic portal only in this isolated hosting build.
+fs.writeFileSync(out+'/crm-customer-quote-config.js','// Synthetic preview only.\nwindow.LAKACHE_CUSTOMER_QUOTE_CONFIG=Object.freeze('+JSON.stringify({enabled:true,mode:'preview',url,publishableKey:config.publishableKey})+');\n');
 for(const f of ['crm.html','vehicle-recommendations.html']){
  const p=out+'/'+f;
  let html=fs.readFileSync(p,'utf8');
