@@ -68,7 +68,7 @@ test('numbered review loader enforces opt-in, exact scope, issuance and buyer re
  }[table];return {select(){return this},eq(k,v){filters.push([k,v]);return this},order(){return this},limit(){return this},maybeSingle(){return Promise.resolve({data})},then(resolve,reject){return Promise.resolve({data}).then(resolve,reject)}}}};
  await assert.rejects(()=>load(config).numberedQuoteReviewData(db,inquiry,numbered.id));assert.equal(calls.length,0);
  const api=load(reviewCfg);let r=await api.numberedQuoteReviewData(db,inquiry,numbered.id);
- assert.equal(r.checks.filter(x=>!x.ok).length,1);
+ assert.equal(r.checks.filter(x=>!x.ok).length,1);assert.equal(r.checks.find(x=>!x.ok).problem,'Cancellation request recorded — resolve before issuing');
  assert.deepEqual(calls.find(x=>x.table==='crm_acquisition_numbered_quotes').filters,[['id',numbered.id],['inquiry_id',inquiry.id],['buyer_id',inquiry.buyer_id]]);
  issued=true;await assert.rejects(()=>api.numberedQuoteReviewData(db,inquiry,numbered.id),/already issued/);issued=false;reassign=true;reads=0;await assert.rejects(()=>api.numberedQuoteReviewData(db,inquiry,numbered.id),/buyer changed/i);
 });

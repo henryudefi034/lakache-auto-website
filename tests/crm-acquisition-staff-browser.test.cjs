@@ -107,7 +107,12 @@ async function noOverflow(page,width){
       assert.equal(await customer.getByRole('button',{name:/accept quotation|make payment|issue quotation/i}).count(),0);
       const savePresentation=customer.getByRole('button',{name:'Save reviewed presentation',exact:true});
       assert.equal(await savePresentation.isDisabled(),true);
-      await customer.getByRole('checkbox',{name:/reviewed these details/}).check();
+      const consent=customer.getByRole('checkbox',{name:/reviewed these details/});
+      const consentLabel=customer.locator('.customer-quote-review-consent');
+      assert.equal(await consentLabel.evaluate(el=>getComputedStyle(el).display),'flex');
+      assert((await consentLabel.boundingBox()).height>=44,'review label must have a large clickable area');
+      await consentLabel.locator('span').click();
+      assert.equal(await consent.isChecked(),true);
       await savePresentation.click();
       await modal.getByText(/Reviewed vehicle presentation saved ·/).waitFor();
       await modal.getByRole('button',{name:'Preview customer quotation',exact:true}).click();

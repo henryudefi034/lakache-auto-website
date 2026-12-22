@@ -191,11 +191,11 @@ async function numberedQuoteReviewData(client,inquiry,quoteId){
  if(!after||after.id!==inquiry.id||after.buyer_id!==inquiry.buyer_id)throw Error('Inquiry buyer changed.');
  if(issued)throw Error('Quotation is already issued; pre-issuance review unavailable.');
  const checks=[
-  {label:'Inquiry remains open',ok:!['won','lost','closed'].includes(after.status)},
-  {label:'Current candidate matches the numbered snapshot',ok:!!candidate&&candidate.id===row.candidate_id&&candidate.inquiry_id===inquiry.id&&candidate.vehicle===row.vehicle&&(candidate.vin||'')===(row.vin||'')},
-  {label:'Numbered snapshot uses the latest saved estimate',ok:latest.length===1&&latest[0].id===row.source_estimate_id},
-  {label:'No recorded cancellation request in this inquiry',ok:cancellations.length===0},
-  {label:'All expenses allocated to milestones',ok:copy.other===null}
+  {label:'Inquiry remains open',problem:'Inquiry is no longer open',ok:!['won','lost','closed'].includes(after.status)},
+  {label:'Current candidate matches the numbered snapshot',problem:'Current candidate no longer matches the numbered quotation',ok:!!candidate&&candidate.id===row.candidate_id&&candidate.inquiry_id===inquiry.id&&candidate.vehicle===row.vehicle&&(candidate.vin||'')===(row.vin||'')},
+  {label:'Numbered snapshot uses the latest saved estimate',problem:'Numbered quotation does not use the latest saved estimate',ok:latest.length===1&&latest[0].id===row.source_estimate_id},
+  {label:'No recorded cancellation request in this inquiry',problem:'Cancellation request recorded — resolve before issuing',ok:cancellations.length===0},
+  {label:'All expenses allocated to milestones',problem:'Some expenses still require milestone allocation',ok:copy.other===null}
  ];
  const raw=candidate&&customerQuoteVehicle(candidate,row)?{photos:candidate.photos,mileage:candidate.mileage??null,mileage_unit:candidate.mileage_unit,title_status:candidate.title_status,condition_summary:candidate.condition_summary}:null;
  if(snapshot&&(snapshot.quote_id!==quoteId||!snapshot.vehicle_details||!Number.isFinite(Date.parse(snapshot.reviewed_at))))throw Error('Saved vehicle presentation unavailable.');
@@ -396,7 +396,7 @@ async function open(client,inquiry,reference){
    if(copy.fx)card.append(node('p','Indicative conversion: '+copy.fx.amount+' · '+copy.fx.rate+' NGN/USD · '+copy.fx.date));
    card.append(node('p','Destination customs, taxes, port and clearing charges are independently arranged and paid by the customer; local delivery excluded unless separately agreed.'));
    const stages=node('section',undefined,'record');stages.append(node('h4','Proposed staged payments — no credit assumed'));for(const stage of copy.stages)stages.append(node('div',stage.label+': '+stage.amount));if(copy.other)stages.append(node('p','Other expenses awaiting milestone allocation: '+copy.other));stages.append(node('p','No funds verified. Full purchase price, applicable seller fees and service fee must clear before vehicle acquisition.'));
-   const readiness=node('section',undefined,'record');readiness.append(node('h4','Pre-issuance review checks'));for(const check of checks)readiness.append(node('p',(check.ok?'✓ ':'Review required — ')+check.label,check.ok?'review-check-ok':'review-check-pending'));
+   const readiness=node('section',undefined,'record');readiness.append(node('h4','Pre-issuance review checks'));for(const check of checks)readiness.append(node('p',check.ok?'✓ '+check.label:'Review required — '+check.problem,check.ok?'review-check-ok':'review-check-pending'));
    readiness.append(node('p','Still required: confirm customer identity, vehicle availability and condition, current pricing, applicable terms and approved agreement version. These checks are read-only; no approval is recorded.'),node('p','Issuance disabled. The 48-hour validity period has not started.','review-check-pending'));
    if(snapshot)panel.append(node('p','Reviewed vehicle presentation saved · '+new Date(snapshot.reviewed_at).toLocaleString(),'review-check-ok'));
    if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw),'crm-primary-action'));
@@ -440,9 +440,9 @@ async function open(client,inquiry,reference){
   const next=node('section',undefined,'customer-quote-block customer-quote-next');next.append(node('h4','What happens next'),node('p','Once the formal quotation is issued, review it, accept it, and sign your service agreement. We will explain the first payment and confirm it has cleared before buying the vehicle.'),node('p','Formal quotations are valid for 48 hours after issue, subject to vehicle availability. This preview is not issued; the validity period has not started.'));document.append(next);
   panel.append(document);
   if(!snapshot&&raw&&vehicle){
-   const review=node('section',undefined,'record customer-quote-block');
+   const review=node('section',undefined,'record customer-quote-confirm');
    review.append(node('h4','Save reviewed vehicle presentation'),node('p','This permanently saves the exact vehicle details and photos for this quotation number. Changes require a new quotation revision. It does not issue the quotation or approve payment.'));
-   const label=node('label'),consent=node('input');consent.type='checkbox';consent.style.width='auto';label.append(consent,node('span',' I reviewed these details, all photos and photo permissions.'));
+   const label=node('label',undefined,'customer-quote-review-consent'),consent=node('input');consent.type='checkbox';label.append(consent,node('span','I reviewed these details, all photos and photo permissions.'));
    const feedback=node('p');feedback.setAttribute('role','status');
    const save=button('Save reviewed presentation',async()=>{
     if(!consent.checked)return;
