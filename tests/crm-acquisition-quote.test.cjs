@@ -47,3 +47,28 @@ test('number reservation requires explicit preview-only opt-in and uses just sco
  assert.equal(load({...config,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,url:'https://production.supabase.co'}).numberedQuotePreparationEnabled(),false);
  await assert.rejects(()=>enabled.reserveQuoteNumber({rpc:async()=>({data:'wrong'})},saved,candidate,inquiry),/confirm reservation/);
 });
+
+const reviewCfg={...config,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true};
+const numbered={id:'quote-qa',quote_number:'LAQ-2026-0123456789ABCDEF',inquiry_id:inquiry.id,buyer_id:inquiry.buyer_id,candidate_id:candidate.id,source_estimate_id:saved.id,vehicle:candidate.vehicle,vin:candidate.vin,purchase_usd:'4500.25',auction_usd:'500',inland_usd:'250',service_usd:'1000',shipping_usd:'1200',other_usd:'0',lakache_total_usd:'7450.25',ngn_per_usd:'1500',fx_date:'2026-12-21',indicative_total_ngn:'11175375',validity_hours:48,prepared_at:'2026-12-21T18:00:00Z',assumptions:'PRIVATE_MARKER',clearing_usd:'9000'};
+test('numbered review uses immutable snapshot, exact total, dated conversion and no assumed credit',()=>{
+ const q=load(reviewCfg).numberedQuoteReview(numbered,inquiry);
+ assert.equal(q.number,numbered.quote_number);assert.equal(q.total,'USD 7,450.25');assert.equal(q.fx.amount,'NGN 11,175,375.00');assert.equal(q.stages[0].amount,'USD 6,000.25');assert.equal(q.stages[1].amount,'USD 250.00');assert.equal(q.stages[2].amount,'USD 1,200.00');assert.equal(q.other,null);
+ const s=JSON.stringify(q);for(const x of ['PRIVATE_MARKER','clearing_usd','buyer_id','source_estimate_id'])assert.ok(!s.includes(x));
+});
+test('numbered review rejects mismatched scope, stored totals, invalid number, fee and FX',()=>{
+ const f=load(reviewCfg).numberedQuoteReview;
+ for(const row of [{...numbered,buyer_id:'other'},{...numbered,lakache_total_usd:'1'},{...numbered,quote_number:'BAD'},{...numbered,service_usd:'1'},{...numbered,indicative_total_ngn:'1'},{...numbered,validity_hours:24},{...numbered,fx_date:'2099-01-01'},{...numbered,shipping_usd:null}])assert.throws(()=>f(row,inquiry));
+ assert.equal(f({...numbered,ngn_per_usd:null,fx_date:null,indicative_total_ngn:null},inquiry).fx,null);
+ assert.equal(f({...numbered,other_usd:'100',lakache_total_usd:'7550.25',indicative_total_ngn:'11325375'},inquiry).other,'USD 100.00');
+});
+test('numbered review loader enforces opt-in, exact scope, issuance and buyer reassignment; does not write',async()=>{
+ const calls=[];let reads=0,issued=false,reassign=false,cancel=true;
+ const db={from(table){const filters=[];calls.push({table,filters});let data={
+ crm_inquiries:{...inquiry,buyer_id:reassign&&table==='crm_inquiries'&&++reads===2?'other':inquiry.buyer_id},crm_acquisition_numbered_quotes:numbered,crm_acquisition_quote_issuances:issued?{quote_id:numbered.id}:null,crm_acquisition_candidates:{...candidate,inquiry_id:inquiry.id},crm_acquisition_quote_drafts:[{id:saved.id}],crm_acquisition_cancellation_requests:cancel?[{id:'cancel'}]:[]
+ }[table];return {select(){return this},eq(k,v){filters.push([k,v]);return this},order(){return this},limit(){return this},maybeSingle(){return Promise.resolve({data})},then(resolve,reject){return Promise.resolve({data}).then(resolve,reject)}}}};
+ await assert.rejects(()=>load(config).numberedQuoteReviewData(db,inquiry,numbered.id));assert.equal(calls.length,0);
+ const api=load(reviewCfg);let r=await api.numberedQuoteReviewData(db,inquiry,numbered.id);
+ assert.equal(r.checks.filter(x=>!x.ok).length,1);
+ assert.deepEqual(calls.find(x=>x.table==='crm_acquisition_numbered_quotes').filters,[['id',numbered.id],['inquiry_id',inquiry.id],['buyer_id',inquiry.buyer_id]]);
+ issued=true;await assert.rejects(()=>api.numberedQuoteReviewData(db,inquiry,numbered.id),/already issued/);issued=false;reassign=true;reads=0;await assert.rejects(()=>api.numberedQuoteReviewData(db,inquiry,numbered.id),/buyer changed/i);
+});
