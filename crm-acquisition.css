@@ -74,3 +74,32 @@
 .acquisition-dialog .review-check-ok{color:#166534;font-weight:600}
 .acquisition-dialog .review-check-pending{color:#92400e;font-weight:650}
 @media(max-width:600px){.acquisition-dialog{scroll-padding-top:112px}.acquisition-dialog .numbered-review-costs{grid-template-columns:minmax(0,1fr) minmax(0,44%)}}
+
+/* Customer quotation preview: large readable typography, photo-first, plain-language costs. */
+.acquisition-dialog .acq-header.acq-has-navigation{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+.acquisition-dialog .acq-header .acq-navigation{grid-column:1/-1;margin:0;padding:4px 0;border:0;background:transparent}
+.acquisition-dialog.acq-sticky-navigation{scroll-padding-top:160px}
+.acquisition-dialog .customer-quote-preview{font:17px/1.6 system-ui,sans-serif;color:#18212b}
+.acquisition-dialog .customer-preview-warning{font-size:14px;padding:12px 16px;background:#fff3dc;color:#704000;border-left:4px solid #945500;border-radius:4px;font-weight:650}
+.acquisition-dialog .customer-quote-document{background:#fff;padding:clamp(14px,3vw,32px);border:1px solid #dedbd4;border-radius:12px}
+.acquisition-dialog .customer-quote-brand{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 20px;padding-bottom:12px;border-bottom:3px solid #b91c1c;margin-bottom:22px}
+.acquisition-dialog .customer-quote-brand strong{font-size:22px;color:#b91c1c;letter-spacing:.035em}
+.acquisition-dialog .customer-quote-document h3{font-size:clamp(24px,3vw,34px);line-height:1.2;margin:0 0 8px}
+.acquisition-dialog .customer-quote-document h4{font-size:21px;line-height:1.3;margin:0 0 14px}
+.acquisition-dialog .customer-quote-meta{color:#526273;font-size:14px;overflow-wrap:anywhere}
+.acquisition-dialog .customer-quote-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start;margin:22px 0}
+.acquisition-dialog .customer-quote-gallery>img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#edf0f2;border-radius:8px;display:block}
+.acquisition-dialog .customer-quote-thumbnails{display:flex;gap:8px;margin-top:8px}
+.acquisition-dialog .customer-quote-thumbnail{flex:1;min-width:0;padding:3px;background:#fff;border:2px solid #adb5bd;border-radius:6px;cursor:pointer}
+.acquisition-dialog .customer-quote-thumbnail[aria-pressed=true]{border-color:#164b87;outline:1px solid #164b87}
+.acquisition-dialog .customer-quote-thumbnail img{width:100%;aspect-ratio:4/3;object-fit:contain;display:block}
+.acquisition-dialog .customer-quote-placeholder{background:#edf0f2;border-radius:8px;padding:24px;text-align:center;color:#526273}
+.acquisition-dialog .customer-quote-price{padding:16px;background:#edf5ff;border-radius:8px;margin-top:18px;border:1px solid #c2d8ed;overflow-wrap:anywhere}
+.acquisition-dialog .customer-quote-price span,.acquisition-dialog .customer-quote-price strong{display:block}
+.acquisition-dialog .customer-quote-price strong{font-size:clamp(23px,3.1vw,34px);color:#164b87;font-variant-numeric:tabular-nums;line-height:1.35;margin:4px 0}
+.acquisition-dialog .customer-quote-block{margin:24px 0 0;border-top:1px solid #d9e0e5;padding:20px 0 0}
+.acquisition-dialog .customer-quote-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #d9e0e5}
+.acquisition-dialog .customer-quote-stage small{display:block;font-size:15px;color:#526273}
+.acquisition-dialog .customer-quote-stage>strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.acquisition-dialog .customer-quote-next{background:#f0f5f9;border-radius:8px;padding:18px;border:0}
+@media(max-width:650px){.acquisition-dialog .customer-quote-hero{grid-template-columns:minmax(0,1fr);gap:16px}.acquisition-dialog .customer-quote-stage{grid-template-columns:minmax(0,1fr);gap:2px}.acquisition-dialog .customer-quote-thumbnail{min-height:44px}.acquisition-dialog.acq-sticky-navigation{scroll-padding-top:180px}}
