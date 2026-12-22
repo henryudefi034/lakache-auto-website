@@ -130,6 +130,15 @@ function quoteDraftEnabled(){return enabled()&&config.quoteDraftEnabled===true}
 
 
 function transactionDashboardEnabled(){return quoteDraftEnabled()&&config.transactionDashboardEnabled===true}
+function numberedQuotePreparationEnabled(){return transactionDashboardEnabled()&&config.numberedQuotePreparationEnabled===true}
+async function reserveQuoteNumber(client,row,candidate,inquiry){
+ if(!numberedQuotePreparationEnabled())throw Error('Numbered quote preparation unavailable.');
+ prepareQuoteWorkingCopy(row,candidate,inquiry);
+ const result=check(await client.rpc('crm_acquisition_prepare_quote',{p_source:row.id,p_inquiry:inquiry.id,p_buyer:inquiry.buyer_id,p_candidate:candidate.id}));
+ if(typeof result!=='string'||!/^LAQ-[0-9]{4}-[A-F0-9]{16}$/.test(result))throw Error('Unable to confirm reservation. Check transaction history before retrying.');
+ return result;
+}
+
 function transactionRows(rows,scope,nowMs=Date.now()){
  const belongs=x=>x.inquiry_id===scope.id&&x.buyer_id===scope.buyer_id;
  const quotes=rows.quotes.filter(belongs),quoteIds=new Set(quotes.map(q=>q.id));
@@ -265,6 +274,16 @@ async function open(client,inquiry,reference){
     card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
     card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));
     try{const copy=prepareQuoteWorkingCopy(r,c,inquiry);card.append(button('Prepare quotation working copy',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}}));
+     if(numberedQuotePreparationEnabled()){
+     const reservation=node('p','', 'transaction-state');reservation.setAttribute('role','status');
+     const reserve=button('Reserve quotation number',async()=>{
+      if(!confirm('Reserve a private quotation number for '+copy.vehicle+' — '+copy.total+'? This does not issue a quotation, contact the customer, or authorize payment.'))return;
+      reserve.disabled=true;
+      try{const number=await reserveQuoteNumber(client,r,c,inquiry);if(card.isConnected){reservation.textContent=number+' · Number reserved. View transaction history for status.';reserve.textContent='Number reserved';}}
+      catch{if(card.isConnected){reservation.textContent='Reservation could not be confirmed. Check transaction history, then reopen this estimate before retrying.';}}
+     },'crm-primary-action');
+     card.append(reserve,reservation);
+     }
      const p=planQuotePayments(r,'0'),credited=planQuotePayments(r,'250');
      card.append(node('div','Private payment plan — no funds verified: Stage 1 acquisition '+quoteMoney(p.stage1)+'; Stage 2 inland transport '+quoteMoney(p.stage2)+'; Stage 3 shipping '+quoteMoney(p.stage3)+'.'));
      card.append(node('div','If USD 250.00 sourcing payment has actually cleared and been allocated, illustrative Stage 1 balance: '+quoteMoney(credited.stage1)+' (not an extra fee).'));
@@ -355,5 +374,5 @@ function installMfaSetup(client){
  const header=document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,transactionDashboardEnabled,transactionRows,transactionData};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber};
 })();
