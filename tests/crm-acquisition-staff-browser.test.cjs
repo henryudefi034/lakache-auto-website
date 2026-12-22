@@ -10,13 +10,13 @@ const rows={
     {id:'inquiry-one',buyer_id:'buyer-one',vehicle_interest:'2025 Toyota Highlander XLE International Acquisition',status:'contacted',follow_up_at:'2025-01-01T12:00:00Z',assigned_to:'staff-test',reference:'LA-TEST-001'},
     {id:'inquiry-two',buyer_id:'buyer-one',vehicle_interest:'2024 Toyota Venza',status:'new',reference:'LA-TEST-002'}],
   crm_acquisition_requests:[{inquiry_id:'inquiry-one'}],
-  crm_acquisition_candidates:[{id:'candidate-one',inquiry_id:'inquiry-one',vehicle:'Synthetic Highlander',vin:'',currency:'USD',shipping_estimate:1200,mileage:null,acquisition_estimate:10000,service_fee:1500}],
+  crm_acquisition_candidates:[{id:'candidate-one',inquiry_id:'inquiry-one',vehicle:'Synthetic Highlander',vin:'',currency:'USD',shipping_estimate:1200,mileage:4810,mileage_unit:'mi',condition_summary:'Synthetic condition',title_status:'QA title',private_note:'PRIVATE_SENTINEL',photos:["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDQooor0jgP/9k=", "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDoaKKK5DY//9k="],acquisition_estimate:10000,service_fee:1500}],
   crm_acquisition_quote_drafts:[{id:'draft-one',inquiry_id:'inquiry-one',candidate_id:'candidate-one',vehicle:'Synthetic Highlander',vin:'',purchase_usd:'10000',auction_usd:'500',inland_usd:'250',service_usd:'1500',shipping_usd:'1200',other_usd:'0',created_at:'2026-12-21T00:00:00Z'}],
   crm_acquisition_numbered_quotes:[{id:'quote-test',inquiry_id:'inquiry-one',buyer_id:'buyer-one',quote_number:'LAQ-2026-0123456789ABCDEF',source_estimate_id:'draft-one',candidate_id:'candidate-one',vehicle:'Synthetic Highlander',vin:'',purchase_usd:'10000',auction_usd:'500',inland_usd:'250',service_usd:'1500',shipping_usd:'1200',other_usd:'0',lakache_total_usd:'13450.00',validity_hours:48,ngn_per_usd:null,fx_date:null,indicative_total_ngn:null,prepared_at:'2026-12-21T00:00:00Z'}],
   crm_admins:[{user_id:'staff-test'}],crm_activities:[]
 };
 const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},rpc:async(name,args)=>name==="crm_acquisition_prepare_quote"&&args.p_source==="draft-one"&&args.p_inquiry==="inquiry-one"&&args.p_buyer==="buyer-one"&&args.p_candidate==="candidate-one"?({data:"LAQ-2026-0123456789ABCDEF"}):({error:{}}),from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
-const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
+const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,customerQuotePreviewEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
 const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
 async function overlap(page){
   const card=page.locator('#buyers .record').first();
@@ -70,6 +70,9 @@ async function noOverflow(page,width){
       const historyButton=modal.getByRole('button',{name:'Transaction history',exact:true});
       await historyButton.waitFor();
       assert.equal(await historyButton.evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(237, 245, 255)');
+      await modal.evaluate(d=>d.scrollTop=d.scrollHeight);
+      const headerBox=await modal.locator('.acq-header').boundingBox(),historyBox=await historyButton.boundingBox();
+      assert(headerBox&&historyBox&&historyBox.y>=headerBox.y&&historyBox.y+historyBox.height<=headerBox.y+headerBox.height+1,'history navigation should stay in sticky header');
       await historyButton.click();
       await modal.getByText('Prepared — not issued',{exact:true}).waitFor();
       assert.equal(await modal.locator('.transaction-history .record button').count(),1);
@@ -87,6 +90,23 @@ async function noOverflow(page,width){
         assert.match(await printed.locator('body').innerText(),/USD 13,450.00/);
         await printed.close();
       }
+      await modal.getByRole('button',{name:'Preview customer quotation',exact:true}).click();
+      const customer=modal.locator('.customer-quote-preview');
+      await customer.getByText('Your vehicle quotation',{exact:true}).waitFor();
+      assert.equal(await customer.locator('.customer-quote-price strong').innerText(),'USD 13,450.00');
+      assert.match(await customer.innerText(),/Destination customs and clearing are not included/);
+      assert.match(await customer.innerText(),/4,810 mi/);
+      assert.ok(!(await customer.innerText()).includes('PRIVATE_SENTINEL'));
+      const image=customer.locator('.customer-quote-gallery>img');
+      await image.waitFor();
+      assert.equal(await image.evaluate(img=>img.naturalWidth>0),true);
+      await customer.getByRole('button',{name:'Show vehicle photo 2'}).click();
+      assert.match(await image.getAttribute('alt'),/photo 2/);
+      assert.equal(await customer.getByRole('button',{name:'Show vehicle photo 2'}).getAttribute('aria-pressed'),'true');
+      assert(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'customer quote preview overflows at '+width);
+      assert.equal(await customer.getByRole('button',{name:/accept quotation|make payment|issue quotation/i}).count(),0);
+      await customer.getByRole('button',{name:'Back to numbered quotation'}).click();
+      await modal.getByText('Issuance disabled. The 48-hour validity period has not started.',{exact:true}).waitFor();
       await modal.getByRole('button',{name:'Back to transaction history'}).click();
       await modal.getByText('Prepared — not issued',{exact:true}).waitFor();
       assert(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'transaction dialog overflows at '+width);

@@ -72,3 +72,15 @@ test('numbered review loader enforces opt-in, exact scope, issuance and buyer re
  assert.deepEqual(calls.find(x=>x.table==='crm_acquisition_numbered_quotes').filters,[['id',numbered.id],['inquiry_id',inquiry.id],['buyer_id',inquiry.buyer_id]]);
  issued=true;await assert.rejects(()=>api.numberedQuoteReviewData(db,inquiry,numbered.id),/already issued/);issued=false;reassign=true;reads=0;await assert.rejects(()=>api.numberedQuoteReviewData(db,inquiry,numbered.id),/buyer changed/i);
 });
+
+test('customer quotation preview requires separate opt-in and projects only matching vehicle fields and local JPEGs',()=>{
+ const api=load({...reviewCfg,customerQuotePreviewEnabled:true});
+ assert.equal(api.customerQuotePreviewEnabled(),true);
+ assert.equal(load(reviewCfg).customerQuotePreviewEnabled(),false);
+ assert.equal(load({...config,customerQuotePreviewEnabled:true}).customerQuotePreviewEnabled(),false);
+ const row={...candidate,inquiry_id:inquiry.id,photos:['data:image/jpeg;base64,AAAA','https://example.test/private','data:image/svg+xml;base64,AAAA','data:image/jpeg;base64,BBBB','data:image/jpeg;base64,CCCC','data:image/jpeg;base64,DDDD'],mileage:4810,mileage_unit:'mi',title_status:'Clean',condition_summary:'Synthetic public condition',private_note:'PRIVATE_MARKER',listing_url:'PRIVATE_URL'};
+ const projected=api.customerQuoteVehicle(row,numbered);
+ assert.equal(projected.photos.length,3);assert.equal(projected.mileage,'4,810 mi');assert.equal(projected.titleStatus,'Clean');
+ assert.ok(!JSON.stringify(projected).includes('PRIVATE'));assert.ok(!JSON.stringify(projected).includes('https:'));
+ for(const mismatch of [{...row,id:'other'},{...row,inquiry_id:'other'},{...row,vehicle:'other'},{...row,vin:'other'}])assert.equal(api.customerQuoteVehicle(mismatch,numbered),null);
+});
