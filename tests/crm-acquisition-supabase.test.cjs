@@ -29,6 +29,42 @@ async function authenticate(c, email, password){
   ok(await c.auth.signInWithPassword({email,password}),'sign in');
   return created.user.id;
 }
+// Read only messages addressed to the synthetic account from the local Mailpit inbox.
+const mailOrigin='http://127.0.0.1:54324';
+const subject='Lakache Auto local verification code';
+async function getCode(email){
+  for(let i=0;i<40;i++){
+    const listing=await fetch(mailOrigin+'/api/v1/messages',{redirect:'error',signal:AbortSignal.timeout(5000)});
+    if(!listing.ok)throw Error('Local mail inbox unavailable');
+    const {messages}=await listing.json();
+    const message=(messages||[]).find(m=>m.Subject===subject&&m.To?.some(to=>to.Address===email));
+    if(message){
+      if(typeof message.ID!=='string'||! /^[A-Za-z0-9_-]+$/.test(message.ID))throw Error('Unexpected local message ID');
+      const response=await fetch(mailOrigin+'/api/v1/message/'+encodeURIComponent(message.ID),{redirect:'error',signal:AbortSignal.timeout(5000)});
+      if(!response.ok)throw Error('Local mail message unavailable');
+      const mail=await response.json();
+      if(!mail.To?.some(to=>to.Address===email)||mail.Subject!==subject)throw Error('Unexpected local mail recipient');
+      const match=String(mail.HTML||mail.Text||'').match(/Verification code:\s*([0-9]{6,8})(?![0-9])/);
+      if(!match)throw Error('Email did not contain the expected one-time code');
+      return match[1];
+    }
+    await new Promise(r=>setTimeout(r,500));
+  }
+  throw Error('Local delivery did not complete');
+}
+async function passwordless(c,email){
+  const start=ok(await c.auth.signInWithOtp({email,options:{shouldCreateUser:false}}),'request local one-time email code');
+  assert.equal(start.session,null);
+  const token=await getCode(email);
+  // Deliberately incorrect code is different even in the unlikely all-zero case.
+  const wrong=token[0]==='0'?'1'+token.slice(1):'0'+token.slice(1);
+  assert.ok((await c.auth.verifyOtp({email,token:wrong,type:'email'})).error,'incorrect code must fail');
+  const verified=ok(await c.auth.verifyOtp({email,token,type:'email'}),'verify delivered code');
+  if(!verified.session||verified.user?.email!==email)throw Error('Email code did not establish the expected identity');
+  // Use a separate fresh client to prove the one-time code was consumed.
+  if(!(await client(key).auth.verifyOtp({email,token,type:'email'})).error)throw Error('One-time code was reusable');
+  return verified.user.id;
+}
 async function mfa(c){
   const f=ok(await c.auth.mfa.enroll({factorType:'totp',friendlyName:'Synthetic CI factor'}),'enroll');
   // Avoid the 30-second TOTP boundary.
@@ -67,7 +103,19 @@ async function main(){
   assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',snapshots[0].id),'read issuance').length,0);
   // Recipient-bound quotation access proof. Local fixture only; NOT a public release.
   const recipient=client(key);
-  const recipientId=await authenticate(recipient,'recipient@crm.example.test',password);
+  const recipientEmail='recipient@crm.example.test';
+  const provisioned=ok(await admin.auth.admin.createUser({email:recipientEmail,email_confirm:true}),'pre-provision synthetic recipient').user;
+  const recipientId=await passwordless(recipient,recipientEmail);
+  assert.equal(recipientId,provisioned.id,'code must sign in the pre-provisioned identity');
+  const unknown=client(key);
+  const unknownEmail='not-provisioned@crm.example.test';
+  await unknown.auth.signInWithOtp({email:unknownEmail,options:{shouldCreateUser:false}});
+  assert.ok(!ok(await admin.auth.admin.listUsers(),'list synthetic accounts').users.some(u=>u.email===unknownEmail),'unknown address must not create a user');
+  assert.equal((await unknown.auth.getSession()).data.session,null);
+  const unrelated=client(key), unrelatedEmail='another-recipient@crm.example.test';
+  const unrelatedUser=ok(await admin.auth.admin.createUser({email:unrelatedEmail,email_confirm:true}),'pre-provision another synthetic recipient').user;
+  assert.equal(await passwordless(unrelated,unrelatedEmail),unrelatedUser.id);
+  console.log('PASS: actual local one-time email delivery, pre-provisioning, invalid code, consumed code and no automatic account creation.');
   assert.match(recipientId,/^[0-9a-f-]{36}$/i);
   const quoteId=snapshots[0].id;
   assert.match(quoteId,/^[0-9a-f-]{36}$/i);
@@ -98,7 +146,7 @@ async function main(){
   assert.ok(!JSON.stringify(projection).includes('PRIVATE_SENTINEL'));
   assert.ok(!Object.hasOwn(projection[0],'recipient_id')&&!Object.hasOwn(projection[0],'quote_id'));
   assert.ok((await get(anon)).error,'anonymous quotation access denied');
-  for(const unassigned of [other,staff])assert.deepEqual(ok(await get(unassigned),'unassigned access'),[]);
+  for(const unassigned of [other,staff,unrelated])assert.deepEqual(ok(await get(unassigned),'unassigned access'),[]);
   assert.deepEqual(ok(await recipient.from('crm_qa_recipient_quotes').select(fields).eq('access_reference','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'unknown link'),[]);
   assert.ok((await recipient.from('crm_qa_recipient_quotes').select('recipient_id')).error,'recipient identifier forbidden');
   assert.ok((await recipient.from('crm_qa_recipient_quotes').update({access_expires_at:new Date(Date.now()+86400000).toISOString()}).eq('access_reference',ref)).error,'customer cannot extend access');
@@ -111,6 +159,9 @@ async function main(){
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()+interval '10 minutes',revoked_at=now() where access_reference='${ref}'`);
   assert.deepEqual(ok(await get(recipient),'revoked link'),[]);
   assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',quoteId),'no issuance').length,0);
+  ok(await recipient.auth.signOut({scope:'local'}),'sign out verified recipient');
+  assert.equal((await recipient.auth.getSession()).data.session,null);
+  assert.ok((await get(recipient)).error,'signed-out recipient cannot read projection');
   console.log('PASS: assigned synthetic quotation access, no anonymous or wrong-recipient reads, restricted fields, no writes, expiry and revocation, no issuance.');
   const token=randomBytes(32).toString('hex');
   const share=ok(await staff.rpc('crm_acquisition_share',{p_inquiry:inquiry.id,p_candidates:[candidate.id],p_token:token}),'release recommendation');

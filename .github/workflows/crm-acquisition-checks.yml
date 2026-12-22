@@ -89,6 +89,15 @@ jobs:
           cfg = tomllib.loads(s)
           assert cfg["auth"]["mfa"]["totp"]["enroll_enabled"] is True
           assert cfg["auth"]["mfa"]["totp"]["verify_enabled"] is True
+          # Use a code-only template inside the disposable stack. No outbound SMTP.
+          assert cfg["inbucket"]["enabled"] is True
+          assert cfg["inbucket"]["port"] == 54324
+          assert not cfg["auth"]["email"].get("smtp", {}).get("enabled", False)
+          template = pathlib.Path("supabase/templates/qa-login-code.html")
+          template.parent.mkdir(parents=True, exist_ok=True)
+          template.write_text("<html><body><h1>Lakache Auto test code</h1><p>Verification code: {{ .Token }}</p><p>Local synthetic test only.</p></body></html>")
+          s += '\n[auth.email.template.magic_link]\nsubject = "Lakache Auto local verification code"\ncontent_path = "./supabase/templates/qa-login-code.html"\n'
+          assert tomllib.loads(s)["auth"]["email"]["template"]["magic_link"]["content_path"] == "./supabase/templates/qa-login-code.html"
           p.write_text(s)
           PY
           supabase start > "$RUNNER_TEMP/crm-supabase-start.log" 2>&1
