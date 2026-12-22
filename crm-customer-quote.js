@@ -1,10 +1,11 @@
 'use strict';
 (() => {
  const by=id=>document.getElementById(id),cfg=window.LAKACHE_CUSTOMER_QUOTE_CONFIG;
- // Only the intercepted browser fixture or an explicit local origin can run this test proof.
- // It cannot be enabled on any hosted website or pointed at a hosted database.
+ // Only local QA or the exact dedicated preview host/project pair is eligible.
+ // The checked-in configuration is disabled. Never enable this for production.
  const localPage=location.origin==='https://crm-customer.example.test'||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin);
  const localDb=cfg?.url==='http://127.0.0.1:54321';
+ const preview=cfg?.mode==='preview' && location.origin==='https://crm-preview.lakacheautos.com' && cfg?.url==='https://wxaktlpviyzwxhfqsexq.supabase.co' && /^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg?.publishableKey||'');
  const link=new URLSearchParams(location.hash.slice(1)).get('quote')||'';
  const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(link);
  const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
@@ -12,8 +13,8 @@
  const status=t=>by('status').textContent=t;
  let client,email='',serial=0,timer=null,shown=false;
  function block(message,showForm=false){serial++;shown=false;clearTimeout(timer);by('quote').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','total','access-expiry','quote-status'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos'])by(id).replaceChildren();status(message);}
- if(!cfg?.enabled||!localPage||!localDb||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
- client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-test-session'}});
+ if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
+ client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  function item(parent,label,val){const row=el('div');row.append(el('dt',label),el('dd',String(val)));parent.append(row)}
  const cents=value=>{if(value===null||value===''||!/^\d+(\.\d{1,2})?$/.test(String(value)))throw Error('invalid amount');const [whole,dec='']=String(value).split('.');const n=Number(whole)*100+Number(dec.padEnd(2,'0'));if(!Number.isSafeInteger(n)||n<0)throw Error('invalid amount');return n};

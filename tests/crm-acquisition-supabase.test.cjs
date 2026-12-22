@@ -122,7 +122,7 @@ async function main(){
   const current=ok(await staff.from('crm_acquisition_candidates').select('photos,mileage,mileage_unit,title_status,condition_summary').eq('id',candidate.id).single(),'read reviewed candidate');
   ok(await staff.from('crm_acquisition_customer_quote_snapshots').insert({quote_id:quoteId,vehicle_details:current}),'save reviewed snapshot');
   const sql=(...args)=>execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
-  sql('-c',"set crm.qa_recipient_fixture='local-disposable-only'",'-f','tests/crm-acquisition-customer-access-fixture.sql');
+  sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_access.sql');
   const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
     (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
      purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
@@ -132,6 +132,14 @@ async function main(){
     from public.crm_acquisition_numbered_quotes q join public.crm_acquisition_customer_quote_snapshots s on s.quote_id=q.id
     where q.id='${quoteId}' returning access_reference`).split(/\r?\n/)[0].trim();
   assert.match(ref,/^[0-9a-f-]{36}$/i);
+  // The preview projection must reject non-synthetic data, duplicate grants and excessive lifetimes.
+  for (const assignment of ["vehicle='Real customer vehicle'","purchase_usd=-1","access_expires_at=now()+interval '25 hours'"]){
+    assert.throws(()=>sql('-c',`update public.crm_qa_recipient_quotes set ${assignment} where access_reference='${ref}'`));
+  }
+  assert.throws(()=>sql('-c',`insert into public.crm_qa_recipient_quotes
+   (recipient_id,quote_id,quote_number,vehicle,vin,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
+   select recipient_id,quote_id,quote_number,vehicle,vin,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at
+   from public.crm_qa_recipient_quotes where access_reference='${ref}'`),'duplicate recipient grant rejected');
   sql('-c',"notify pgrst, 'reload schema'");
   const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
   const get=c=>c.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',ref);

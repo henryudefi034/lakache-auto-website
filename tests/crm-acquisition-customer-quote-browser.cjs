@@ -60,5 +60,24 @@ module.exports=async function(browser){
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await ctx.close();
  }
+ // Validate the exact hosted preview pair with all requests intercepted; never contact production.
+ const hosted='https://crm-preview.lakacheautos.com', previewDb='https://wxaktlpviyzwxhfqsexq.supabase.co';
+ const ctx=await browser.newContext({serviceWorkers:'block'});
+ const p=await ctx.newPage();let config={enabled:true,mode:'preview',url:'https://nfjehygfkschbfnhigab.supabase.co',publishableKey:'sb_publishable_synthetic'};
+ let origin=hosted;
+ await ctx.route('**/*',async route=>{
+  const u=new URL(route.request().url()),f=u.pathname.slice(1);
+  if(u.origin===origin&&files[f])return route.fulfill({contentType:files[f],body:readFileSync(f)});
+  if(u.origin===origin&&f==='crm-customer-quote-config.js')return route.fulfill({contentType:'application/javascript',body:'window.LAKACHE_CUSTOMER_QUOTE_CONFIG='+JSON.stringify(config)});
+  if(u.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'application/javascript',body:script});
+  throw Error('Unexpected network request during hosted preview mock');
+ });
+ const navigate=()=>p.goto(origin+'/crm-customer-quote.html#quote='+ref);
+ await navigate();assert.equal(await p.locator('#email-form').isVisible(),false);
+ config.url=previewDb;config.publishableKey='service_role_not_allowed';await p.reload();assert.equal(await p.locator('#email-form').isVisible(),false);
+ config.publishableKey='sb_publishable_synthetic';origin='https://not-the-preview.example.test';await navigate();assert.equal(await p.locator('#email-form').isVisible(),false);
+ origin=hosted;await navigate();await p.locator('#email-form').waitFor();
+ assert.equal((await p.evaluate(()=>window.calls))[0][1],previewDb);
+ await ctx.close();
  console.log('PASS: isolated quotation access UI at 320/390/1440 px, light/dark, mocked email-code flow, reviewed photo gallery, staged totals, denied access and content clearing.');
 };
