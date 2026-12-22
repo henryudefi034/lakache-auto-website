@@ -55,6 +55,16 @@ async function main(){
   assert.ok(x.error,'non-member AAL2 direct write denied');
   ok(await staff.from('crm_acquisition_requests').insert({inquiry_id:inquiry.id,preferred_make:'Toyota',preferred_model:'Highlander'}),'create request');
   const candidate=ok(await staff.from('crm_acquisition_candidates').insert({inquiry_id:inquiry.id,vehicle:'Synthetic 2024 Highlander',source:'Dealership',listing_url:'https://example.test/private',title_status:'Unknown',condition_summary:'Synthetic',acquisition_estimate:10000,private_note:'PRIVATE_SENTINEL'}).select('id').single(),'create candidate');
+  const draft=ok(await staff.from('crm_acquisition_quote_drafts').insert({inquiry_id:inquiry.id,candidate_id:candidate.id,vehicle:'Synthetic 2024 Highlander',vin:'',purchase_usd:10000,auction_usd:500,inland_usd:200,service_usd:1500,shipping_usd:1300,other_usd:0}).select('id').single(),'save quote estimate');
+  const args={p_source:draft.id,p_inquiry:inquiry.id,p_buyer:buyer.id,p_candidate:candidate.id};
+  for(const caller of [anon,other])assert.ok((await caller.rpc('crm_acquisition_prepare_quote',args)).error,'reservation denied');
+  const number=ok(await staff.rpc('crm_acquisition_prepare_quote',args),'reserve quote number');
+  assert.match(number,/^LAQ-[0-9]{4}-[A-F0-9]{16}$/);
+  assert.equal(ok(await staff.rpc('crm_acquisition_prepare_quote',args),'retry reservation'),number);
+  assert.ok((await staff.rpc('crm_acquisition_prepare_quote',{...args,p_buyer:inquiry.id})).error,'wrong buyer rejected');
+  const snapshots=ok(await staff.from('crm_acquisition_numbered_quotes').select('id,quote_number,lakache_total_usd').eq('source_estimate_id',draft.id),'read reservations');
+  assert.equal(snapshots.length,1);assert.equal(Number(snapshots[0].lakache_total_usd),13500);
+  assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',snapshots[0].id),'read issuance').length,0);
   const token=randomBytes(32).toString('hex');
   const share=ok(await staff.rpc('crm_acquisition_share',{p_inquiry:inquiry.id,p_candidates:[candidate.id],p_token:token}),'release recommendation');
   for(const browser of [anon,staff]){

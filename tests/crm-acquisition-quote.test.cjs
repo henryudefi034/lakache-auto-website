@@ -32,3 +32,18 @@ test('transaction dashboard scopes every record and does not present reported mo
 test('transaction loader refuses changed buyer before financial queries',async()=>{const calls=[];const client={from(table){calls.push(table);return {select(){return this},eq(){return this},maybeSingle(){return Promise.resolve({data:{id:'i',buyer_id:'different'}})}}}};await assert.rejects(()=>load().transactionData(client,{id:'i',buyer_id:'b'}),/buyer changed/);assert.deepEqual(calls,['crm_inquiries'])});
 
 test('transaction loader uses read-only scoped queries and rejects mid-load buyer reassignment',async()=>{const calls=[];let inquiryReads=0;const client={from(table){const filters=[];calls.push({table,filters});return {select(){return this},eq(k,v){filters.push([k,v]);return this},order(){return this},limit(){return Promise.resolve({data:[]})},maybeSingle(){return Promise.resolve({data:{id:'i',buyer_id:++inquiryReads===1?'b':'other'}})}}}};await assert.rejects(()=>load().transactionData(client,{id:'i',buyer_id:'b'}),/buyer changed/);assert.equal(inquiryReads,2);for(const c of calls.filter(x=>x.table!=='crm_inquiries'))assert.deepEqual(c.filters,[['inquiry_id','i'],['buyer_id','b']]);assert.equal(calls.length,5);});
+
+test('number reservation requires explicit preview-only opt-in and uses just scoped RPC arguments',async()=>{
+ const enabled=load({...config,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true});
+ const disabled=load({...config,transactionDashboardEnabled:true});
+ const calls=[],client={rpc:async(name,args)=>{calls.push([name,args]);return {data:'LAQ-2026-0123456789ABCDEF'}}};
+ await assert.rejects(()=>disabled.reserveQuoteNumber(client,saved,candidate,inquiry),/unavailable/i);
+ await assert.rejects(()=>enabled.reserveQuoteNumber(client,{...saved,service_usd:'1'},candidate,inquiry),/fee/i);
+ assert.equal(calls.length,0);
+ assert.equal(await enabled.reserveQuoteNumber(client,saved,candidate,inquiry),'LAQ-2026-0123456789ABCDEF');
+ assert.equal(calls[0][0],'crm_acquisition_prepare_quote');
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1])),{p_source:saved.id,p_inquiry:inquiry.id,p_buyer:inquiry.buyer_id,p_candidate:candidate.id});
+ assert.equal(load({...config,numberedQuotePreparationEnabled:true}).numberedQuotePreparationEnabled(),false);
+ assert.equal(load({...config,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,url:'https://production.supabase.co'}).numberedQuotePreparationEnabled(),false);
+ await assert.rejects(()=>enabled.reserveQuoteNumber({rpc:async()=>({data:'wrong'})},saved,candidate,inquiry),/confirm reservation/);
+});

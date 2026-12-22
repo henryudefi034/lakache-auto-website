@@ -154,12 +154,28 @@ do $$ declare d public.crm_acquisition_quote_drafts%rowtype; q public.crm_acquis
  if q.lakache_total_usd<>12700 or q.service_usd<>1500 then raise exception 'Approved exact-boundary fee rejected';end if;
 end $$;
 
+-- Scope-bound invoker reservation: fresh snapshot, idempotent retry, no issuance.
+do $$ declare d public.crm_acquisition_quote_drafts%rowtype; q public.crm_acquisition_numbered_quotes%rowtype; b uuid; n text; begin
+ insert into public.crm_acquisition_quote_drafts(inquiry_id,candidate_id,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,other_usd)
+ select inquiry_id,id,vehicle,vin,12000,100,200,1500,1300,0 from public.crm_acquisition_candidates limit 1 returning * into d;
+ select buyer_id into b from public.crm_inquiries where id=d.inquiry_id;
+ begin perform public.crm_acquisition_prepare_quote(d.id,d.inquiry_id,gen_random_uuid(),d.candidate_id);raise exception 'Wrong buyer accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.crm_acquisition_prepare_quote(d.id,d.inquiry_id,b,gen_random_uuid());raise exception 'Wrong candidate accepted';exception when invalid_parameter_value then null;end;
+ if exists(select 1 from public.crm_acquisition_numbered_quotes where source_estimate_id=d.id) then raise exception 'Invalid attempt prepared quote';end if;
+ n:=public.crm_acquisition_prepare_quote(d.id,d.inquiry_id,b,d.candidate_id);
+ select * into q from public.crm_acquisition_numbered_quotes where source_estimate_id=d.id;
+ if n is null or n<>q.quote_number or q.buyer_id<>b or q.lakache_total_usd<>15100 then raise exception 'RPC snapshot mismatch';end if;
+ if public.crm_acquisition_prepare_quote(d.id,d.inquiry_id,b,d.candidate_id)<>n then raise exception 'Retry changed the number';end if;
+ if exists(select 1 from public.crm_acquisition_quote_issuances where quote_id=q.id) then raise exception 'RPC issued quote';end if;
+end $$;
 select count(*) as aal2_visible from public.crm_acquisition_quote_drafts;
 select length(set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{aal}','"aal1"')::text,true))>0 as aal1_set;
 do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'AAL1 access';end if;if exists(select 1 from public.crm_acquisition_numbered_quotes) then raise exception 'AAL1 numbered quote access';end if;begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(gen_random_uuid());raise exception 'AAL1 numbered preparation allowed';exception when insufficient_privilege then null;end;end $$;
+do $$ begin begin perform public.crm_acquisition_prepare_quote(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());raise exception 'AAL1 reservation allowed';exception when insufficient_privilege then null;end;end $$;
 select count(*) as aal1_visible from public.crm_acquisition_quote_drafts;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","aal":"aal2","role":"authenticated"}',true);
 do $$ begin if exists(select 1 from public.crm_acquisition_quote_drafts) then raise exception 'nonmember access';end if;if exists(select 1 from public.crm_acquisition_numbered_quotes) then raise exception 'nonmember numbered quote access';end if;begin insert into public.crm_acquisition_numbered_quotes(source_estimate_id) values(gen_random_uuid());raise exception 'Nonmember numbered preparation allowed';exception when insufficient_privilege then null;end;end $$;
+do $$ begin begin perform public.crm_acquisition_prepare_quote(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid());raise exception 'Nonmember reservation allowed';exception when insufficient_privilege then null;end;end $$;
 select count(*) as nonmember_visible from public.crm_acquisition_quote_drafts;
 
 reset role;
