@@ -9,10 +9,11 @@ const rows={
   crm_inquiries:[
     {id:'inquiry-one',buyer_id:'buyer-one',vehicle_interest:'2025 Toyota Highlander XLE International Acquisition',status:'contacted',follow_up_at:'2025-01-01T12:00:00Z',assigned_to:'staff-test',reference:'LA-TEST-001'},
     {id:'inquiry-two',buyer_id:'buyer-one',vehicle_interest:'2024 Toyota Venza',status:'new',reference:'LA-TEST-002'}],
+  crm_acquisition_numbered_quotes:[{id:'quote-test',inquiry_id:'inquiry-one',buyer_id:'buyer-one',quote_number:'LAQ-TEST',vehicle:'Synthetic vehicle',lakache_total_usd:'34200.00',prepared_at:'2026-12-21T00:00:00Z'}],
   crm_admins:[{user_id:'staff-test'}],crm_activities:[]
 };
 const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
-const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
+const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
 const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
 async function overlap(page){
   const card=page.locator('#buyers .record').first();
@@ -57,6 +58,22 @@ async function noOverflow(page,width){
       }
       await noOverflow(page,width);
       await overlap(page);
+      const recommendation=page.locator('#inquiries .record').first().getByRole('button',{name:'Recommendations',exact:true});
+      assert.equal(await recommendation.evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(185, 28, 28)');
+      const buyerAction=page.locator('#buyers .buyer-link').first();
+      assert.equal(await buyerAction.evaluate(b=>getComputedStyle(b).color),'rgb(22, 75, 135)');
+      await recommendation.click();
+      const modal=page.locator('dialog.acquisition-dialog');
+      const historyButton=modal.getByRole('button',{name:'Transaction history',exact:true});
+      await historyButton.waitFor();
+      assert.equal(await historyButton.evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(237, 245, 255)');
+      await historyButton.click();
+      await modal.getByText('Prepared — not issued',{exact:true}).waitFor();
+      assert.equal(await modal.locator('.transaction-history .record button').count(),0);
+      assert(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'transaction dialog overflows at '+width);
+      await modal.getByRole('button',{name:'Back to recommendations',exact:true}).click();
+      await historyButton.waitFor();
+      await modal.getByRole('button',{name:'Close',exact:true}).click();
       const mobile=width<=850;
       if(mobile){
         assert(await page.locator('#mobile-menu').isVisible());

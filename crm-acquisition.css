@@ -14,3 +14,50 @@
 .acquisition-dialog button{white-space:normal}.acquisition-dialog label:has(input[type=checkbox]){padding:8px 0}
 @media(max-width:600px){.acquisition-dialog{padding:12px}.acquisition-dialog .acq-header{top:-12px}.acquisition-dialog .acq-grid{grid-template-columns:1fr}.acquisition-dialog .acq-section-head{flex-wrap:wrap}}
 @media(min-width:851px){.inquiry-panel .record>button.acq-inquiry-action{grid-column:5;grid-row:3;max-width:100%;font-size:11px;padding:5px 7px}}
+
+/* Staff action hierarchy: real controls look actionable; read-only statuses do not. */
+:root{--crm-action-blue:#164b87;--crm-action-blue-bg:#edf5ff;--crm-action-border:#9299a3}
+#app button.outline:not(.nav-link),header button.outline,dialog button.outline{
+  border-color:var(--crm-action-border);font-weight:600;min-height:36px
+}
+#app button.outline:not(.nav-link):hover,header button.outline:hover,dialog button.outline:hover{
+  background:#e9eef5;border-color:#465d78;filter:none
+}
+#app .queue-filter[aria-pressed=true],#app .profile-tabs button[aria-pressed=true]{background:#18181b;color:#fff;border-color:#18181b}
+#app button.crm-primary-action,dialog button.crm-primary-action{
+  background:#b91c1c;color:#fff;border:1px solid #991b1b;font-weight:700;min-height:38px;padding:8px 12px
+}
+#app button.crm-primary-action:hover,dialog button.crm-primary-action:hover{background:#991b1b;filter:none}
+#app .buyer-link{
+  display:inline-flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--crm-action-blue-bg)!important;border:1px solid #8aaed3!important;
+  color:var(--crm-action-blue)!important;padding:7px 10px!important;
+  min-height:36px;text-decoration:none;line-height:1.35;overflow-wrap:anywhere
+}
+#app .buyer-link:hover{background:#d9eaff!important;border-color:var(--crm-action-blue)!important;text-decoration:underline;filter:none}
+.buyer-link-arrow{flex:none;font-size:15px;line-height:1}
+#app button:focus-visible,header button:focus-visible,dialog button:focus-visible,#app a[href]:focus-visible{
+  outline:3px solid #2563eb;outline-offset:3px
+}
+#app button:disabled,header button:disabled,dialog button:disabled{opacity:.55;cursor:not-allowed;filter:none}
+#app .inquiry-panel .record .compact-actions{gap:6px;align-content:start}
+#app .inquiry-panel .record .compact-actions button{font-size:12px;padding:7px 10px;white-space:normal;max-width:100%;text-align:center}
+#app .inquiry-panel .record .compact-actions .crm-primary-action{flex-basis:100%}
+#app .task-list button{border:1px solid #8aaed3;border-radius:7px;background:var(--crm-action-blue-bg);color:var(--crm-action-blue);padding:10px 12px;font-weight:650;margin-bottom:6px;min-height:36px}
+#app .task-list button:hover,#app .profile-contact[href]:hover{background:#d9eaff;border-color:var(--crm-action-blue)}
+#app .profile-contact[href]{border-color:#8aaed3;color:var(--crm-action-blue);font-weight:600;background:var(--crm-action-blue-bg)}
+.acquisition-dialog .acq-navigation{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:10px;background:#fff;border:1px solid #dedbd4;border-radius:9px}
+.acquisition-dialog button.crm-view-action{background:var(--crm-action-blue-bg);border:1px solid #8aaed3;color:var(--crm-action-blue);font-size:13px;font-weight:700;padding:9px 14px;min-height:38px}
+.acquisition-dialog button.crm-view-action:hover{background:#d9eaff;border-color:var(--crm-action-blue);filter:none}
+.acquisition-dialog .acq-current{display:inline-flex;align-items:center;padding:9px 12px;font-weight:700;color:#18181b;border-bottom:3px solid #164b87}
+.acquisition-dialog .transaction-history .record{cursor:default;border-left:4px solid #c5ccd3}
+.acquisition-dialog .transaction-state{font-weight:650;color:#3f4652;white-space:normal}
+.acquisition-dialog .record button+button{margin-left:6px}
+@media(max-width:850px){
+  #app button.outline:not(.nav-link),header button.outline,dialog button.outline,#app .buyer-link,#app button.crm-primary-action,dialog button.crm-primary-action,.acquisition-dialog button.crm-view-action,#app .task-list button{min-height:44px}
+  #app .inquiry-panel .record .compact-actions .crm-primary-action{flex-basis:auto}
+  #app .buyer-panel .record>.buyer-link{display:flex}
+}
+.acquisition-dialog .acq-header h2{min-width:0;overflow-wrap:anywhere}
+.acquisition-dialog .acq-header button{flex:none}
+.acquisition-dialog .transaction-history .record{overflow-wrap:anywhere}
