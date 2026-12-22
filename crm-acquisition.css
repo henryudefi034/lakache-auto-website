@@ -113,3 +113,9 @@
 .acquisition-dialog .customer-quote-review-consent:focus-within{outline:3px solid #2563eb;outline-offset:2px}
 .acquisition-dialog .customer-quote-confirm button{min-height:44px}
 @media(max-width:650px){.acquisition-dialog .customer-quote-confirm{padding:14px}.acquisition-dialog .customer-quote-confirm button{width:100%}}
+
+
+.acquisition-dialog .customer-quote-feature{border:1px solid var(--border,#b4bbc4);border-radius:8px;margin:.55rem 0;padding:0 .8rem;overflow-wrap:anywhere}
+.acquisition-dialog .customer-quote-feature summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:650;line-height:1.5}
+.acquisition-dialog .customer-quote-feature summary:focus-visible{outline:2px solid #367fbd;outline-offset:3px}
+.acquisition-dialog .customer-quote-feature p{padding:0 0 .8rem;margin:0}
