@@ -79,6 +79,37 @@ async function noOverflow(page,width){
         assert.equal(await page.getByText('SYNTHETICSETUPKEY',{exact:true}).count(),0);
         await page.locator('#crm-mfa-enrollment').getByRole('button',{name:'Close'}).click();
       }
+      const more=page.locator('#workspace-more');
+      const secondary=page.locator('#workspace-secondary');
+      assert(await page.locator('#add-inquiry').isVisible());
+      assert(await page.locator('#add-buyer').isVisible());
+      if(width<850){
+        assert(await more.isVisible());
+        assert(!(await secondary.isVisible()));
+        await more.click();
+        assert.equal(await more.getAttribute('aria-expanded'),'true');
+        for(const id of ['#refresh','#export-followups','#crm-mfa-setup-action']){
+          assert(await page.locator(id).isVisible());
+          assert((await page.locator(id).boundingBox()).height>=44);
+        }
+        await page.locator('#refresh').click();
+        await page.locator('#inquiries .record').first().waitFor();
+        assert.equal(await page.locator('#total').innerText(),'2');
+        await page.locator('#refresh').focus();
+        await page.keyboard.press('Escape');
+        assert(!(await secondary.isVisible()));
+        assert.equal(await more.getAttribute('aria-expanded'),'false');
+        assert(await more.evaluate(e=>e===document.activeElement));
+        await page.emulateMedia({colorScheme:'dark'});
+        await more.click();
+        assert(await secondary.isVisible());
+        await noOverflow(page,width);
+        await more.click();
+        await page.emulateMedia({colorScheme:'light'});
+      }else{
+        assert(!(await more.isVisible()));
+        assert(await secondary.isVisible());
+      }
       await noOverflow(page,width);
       await overlap(page);
       const recommendation=page.locator('#inquiries .record').first().getByRole('button',{name:'Recommendations',exact:true});

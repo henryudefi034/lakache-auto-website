@@ -511,8 +511,9 @@ async function setupMfa(client){
 }
 function installMfaSetup(client){
  if(!mfaSetupEnabled()||document.getElementById('crm-mfa-setup-action'))return;
- const header=document.querySelector('.header-actions');if(!header)return;
+ const header=document.getElementById('workspace-secondary')||document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
 window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber,numberedQuoteReviewEnabled,numberedQuoteReview,numberedQuoteReviewData,customerQuotePreviewEnabled,customerQuoteVehicle};
 })();
+
