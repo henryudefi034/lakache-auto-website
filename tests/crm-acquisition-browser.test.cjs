@@ -73,6 +73,7 @@ async function main(){
       assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
       await context.close();
     }
+    await require('./crm-acquisition-customer-quote-browser.cjs')(browser);
     console.log('PASS: actual customer page in Chromium at 375, 768, 1440px; synthetic network only, feedback and fail-closed state.');
   } finally {await browser.close();}
 }
