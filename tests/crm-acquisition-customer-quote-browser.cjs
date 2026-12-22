@@ -5,7 +5,7 @@ const site='https://crm-customer.example.test',ref='aabbccdd-1234-4567-890a-0123
 const files={'crm-customer-quote.html':'text/html','crm-customer-quote.css':'text/css','crm-customer-quote.js':'application/javascript'};
 const photo=readFileSync('tests/crm-acquisition-staff-browser.test.cjs','utf8').match(/data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}/)[0];
 const fixture={access_reference:ref,quote_number:'LAQ-SYNTHETIC',vehicle:'Synthetic 2025 Toyota Highlander XLE',vin:'TESTVIN',mileage:4810,mileage_unit:'mi',title_status:'Synthetic — not verified',condition_summary:'Synthetic example only',photos:[photo,photo],purchase_usd:28000,auction_usd:500,service_usd:2000,inland_usd:700,shipping_usd:3000,other_usd:0,total_usd:34200,access_expires_at:new Date(Date.now()+3600000).toISOString()};
-const script='const quote='+JSON.stringify(fixture)+';window.calls=[];window.revoked=false;window.supabase={createClient(url,key,config){window.calls.push(["client",url,config.auth]);let user=null;return {auth:{async signInWithOtp(x){window.calls.push(["send",x]);return {data:{},error:null}},async verifyOtp(x){window.calls.push(["verify",x]);if(x.token!=="123456")return {error:{}};user={id:"synthetic",email:x.email};return {data:{user},error:null}},async getUser(){return {data:{user},error:null}},async signOut(){user=null;return {error:null}}},from(table){return {select(fields){window.calls.push(["select",table,fields]);return {eq(k,v){window.calls.push(["eq",k,v]);return {async maybeSingle(){return {data:!window.revoked&&user?.email==="buyer@example.test"&&v===quote.access_reference?quote:null,error:null}}}}}}}}}}};';
+const script='const quote='+JSON.stringify(fixture)+';window.calls=[];window.revoked=false;window.receipts={};window.supabase={createClient(url,key,config){window.calls.push(["client",url,config.auth]);let user=null;const allowed=v=>!window.revoked&&user?.email==="buyer@example.test"&&v===quote.access_reference;return {auth:{async signInWithOtp(x){window.calls.push(["send",x]);return {data:{},error:null}},async verifyOtp(x){window.calls.push(["verify",x]);if(x.token!=="123456")return {error:{}};user={id:"synthetic",email:x.email};return {data:{user},error:null}},async getUser(){return {data:{user},error:null}},async signOut(){user=null;return {error:null}}},from(table){return {select(fields){window.calls.push(["select",table,fields]);return {eq(k,v){window.calls.push(["eq",k,v]);return {async maybeSingle(){return {data:allowed(v)?(table==="crm_qa_recipient_quotes"?quote:window.receipts[table]||null):null,error:null}}}}}},async insert(data){window.calls.push(["insert",table,data]);if(!allowed(data.access_reference)||window.receipts[table])return {error:{}};if(table==="crm_qa_agreement_reviews"&&!window.receipts.crm_qa_quote_reviews)return {error:{}};window.receipts[table]={access_reference:data.access_reference,recorded_at:new Date().toISOString()};if(table==="crm_qa_agreement_reviews"){window.receipts[table].document_version="qa-agreement-rehearsal-v1";window.receipts[table].document_text=document.getElementById("sample-terms").textContent;}return {error:null}}}}}}};';
 module.exports=async function(browser){
  for(const width of [320,390,1440]){
   const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===390?'dark':'light',serviceWorkers:'block'});
@@ -44,6 +44,20 @@ module.exports=async function(browser){
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+width);
   const a=await p.locator('.gallery').boundingBox(),b=await p.locator('.summary').boundingBox();
   assert(width<721?b.y>a.y:Math.abs(a.y-b.y)<2);
+  await p.getByRole('button',{name:'I have reviewed my quotation'}).waitFor();
+  assert.equal(await p.locator('#review-agreement').isVisible(),false);
+  await p.getByRole('button',{name:'I have reviewed my quotation'}).click();
+  await p.getByRole('heading',{name:'Review the sample agreement'}).waitFor();
+  assert.equal(await p.locator('#confirm-agreement').isEnabled(),false);
+  await p.getByText('I have read and understood this sample agreement.',{exact:true}).click();
+  assert.equal(await p.locator('#confirm-agreement').isEnabled(),true);
+  await p.locator('#confirm-agreement').click();
+  await p.getByRole('heading',{name:'✓ Review complete'}).waitFor();
+  await p.getByRole('button',{name:'Check access again'}).click();
+  await p.getByRole('heading',{name:'✓ Review complete'}).waitFor();
+  const writes=(await p.evaluate(()=>window.calls)).filter(c=>c[0]==='insert');
+  assert.deepEqual(writes,[['insert','crm_qa_quote_reviews',{access_reference:ref}],['insert','crm_qa_agreement_reviews',{access_reference:ref}]]);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'review horizontal overflow '+width);
   await p.evaluate(()=>window.revoked=true);
   await p.getByRole('button',{name:'Check access again'}).click();
   await p.getByText('This quotation is not available to this email address, or viewing access has ended.').waitFor();

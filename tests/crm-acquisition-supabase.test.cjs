@@ -123,6 +123,7 @@ async function main(){
   ok(await staff.from('crm_acquisition_customer_quote_snapshots').insert({quote_id:quoteId,vehicle_details:current}),'save reviewed snapshot');
   const sql=(...args)=>execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_access.sql');
+  sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_reviews.sql');
   const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
     (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
      purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
@@ -162,10 +163,37 @@ async function main(){
   assert.ok((await recipient.from('crm_qa_recipient_quotes').delete().eq('access_reference',ref)).error,'customer cannot delete a quotation');
   assert.deepEqual(ok(await recipient.from('crm_acquisition_numbered_quotes').select('id'),'recipient cannot read internal quote'),[]);
   assert.deepEqual(ok(await recipient.from('crm_acquisition_customer_quote_snapshots').select('quote_id'),'recipient cannot read internal snapshot'),[]);
+  // Only the assigned, non-anonymous recipient can record two separate immutable practice steps.
+  const qr='crm_qa_quote_reviews', ar='crm_qa_agreement_reviews';
+  const reviewGet=(c,t)=>c.from(t).select('access_reference,recorded_at').eq('access_reference',ref);
+  const reviewInsert=(c,t,extra={})=>c.from(t).insert({access_reference:ref,...extra});
+  assert.ok((await reviewInsert(recipient,ar)).error,'agreement before quote review denied');
+  for(const c of [anon,other,staff,unrelated]) {
+    assert.ok((await reviewInsert(c,qr)).error,'unassigned quote review denied');
+    assert.ok((await reviewInsert(c,ar)).error,'unassigned agreement review denied');
+  }
+  assert.ok((await reviewInsert(recipient,qr,{recorded_at:'2000-01-01T00:00:00Z'})).error,'forged timestamp denied');
+  ok(await reviewInsert(recipient,qr),'record quote review');
+  assert.ok((await reviewInsert(recipient,qr)).error,'duplicate quote review denied');
+  assert.ok((await reviewInsert(recipient,ar,{document_version:'forged'})).error,'client cannot choose agreement version');
+  ok(await reviewInsert(recipient,ar),'record sample agreement review');
+  assert.ok((await reviewInsert(recipient,ar)).error,'duplicate agreement review denied');
+  const receipt=ok(await recipient.from(ar).select('recorded_at,document_version,document_text').eq('access_reference',ref).single(),'recorded terms');
+  assert.equal(receipt.document_version,'qa-agreement-rehearsal-v1');
+  assert.match(receipt.document_text,/not a contract/);
+  for(const t of [qr,ar]){
+    assert.equal(ok(await reviewGet(recipient,t),'recipient read receipt').length,1);
+    assert.deepEqual(ok(await reviewGet(unrelated,t),'other recipient receipt'),[]);
+    assert.ok((await reviewGet(anon,t)).error);
+    assert.ok((await recipient.from(t).update({recorded_at:'2000-01-01'}).eq('access_reference',ref)).error);
+    assert.ok((await recipient.from(t).delete().eq('access_reference',ref)).error);
+  }
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()-interval '1 second' where access_reference='${ref}'`);
   assert.deepEqual(ok(await get(recipient),'expired link'),[]);
+  for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'expired receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()+interval '10 minutes',revoked_at=now() where access_reference='${ref}'`);
   assert.deepEqual(ok(await get(recipient),'revoked link'),[]);
+  for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'revoked receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
   assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',quoteId),'no issuance').length,0);
   ok(await recipient.auth.signOut({scope:'local'}),'sign out verified recipient');
   assert.equal((await recipient.auth.getSession()).data.session,null);

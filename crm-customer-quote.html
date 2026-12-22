@@ -28,7 +28,15 @@
     <section class="panel"><h2>What is included</h2><dl id="charges" class="amounts"></dl></section>
     <section class="panel"><h2>How you pay</h2><p>Payment is split into stages. No sourcing credit is assumed.</p><div id="stages"></div><p class="note">Full vehicle purchase price, applicable seller fees and service fee must clear before any purchase. Any other expenses must be allocated before a real quotation can be issued.</p></section>
     <section class="panel"><h2>What you arrange separately</h2><p>Destination customs, duties, taxes, port and clearing charges are your responsibility. Local delivery is excluded unless separately agreed.</p></section>
-    <section class="panel help"><h2>What happens next</h2><p>Your representative will guide you through formal quotation issuance, agreement and payment instructions when these services become available. This test does not accept, sign or request payment.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
+    <section id="review-flow" class="panel" aria-labelledby="review-title">
+      <h2 id="review-title">Your next step</h2><p class="note">Practice only — nothing you confirm here is a binding acceptance, signature or payment authorization.</p>
+      <ol id="review-progress" class="review-progress"><li id="progress-quote">1. Review quotation</li><li id="progress-agreement">2. Review sample agreement</li><li id="progress-done">3. Finished</li></ol>
+      <p id="review-status" role="status" aria-live="polite">Checking your progress…</p>
+      <div id="review-quote" hidden><h3>Have you reviewed the quotation?</h3><p>Check the vehicle, total price and payment stages above.</p><button id="confirm-quote" type="button">I have reviewed my quotation</button></div>
+      <div id="review-agreement" hidden><h3>Review the sample agreement</h3><p>In the real process, your representative will provide the final agreement, including cancellation and refund terms, before you make a commitment.</p><div class="sample-terms" id="sample-terms"></div><label class="review-check"><input id="agreement-check" type="checkbox"> I have read and understood this sample agreement.</label><button id="confirm-agreement" type="button" disabled>Confirm sample agreement review</button></div>
+      <div id="review-done" hidden><h3>✓ Review complete</h3><p>Thank you! You have completed the practice review. No real agreement has been signed and no payment is due.</p><p id="review-receipt"></p></div>
+    </section>
+    <section class="panel help"><h2>Need a hand?</h2><p>Your Lakache Auto representative can help you review the quotation or explain the next steps.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
     <p id="quote-status" role="status" aria-live="polite"></p>
   </section>
 </main>
