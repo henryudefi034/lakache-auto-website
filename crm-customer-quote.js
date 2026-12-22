@@ -11,8 +11,11 @@
  const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
  const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
  const status=t=>by('status').textContent=t;
- let client,email='',serial=0,timer=null,shown=false;
- function block(message,showForm=false){serial++;shown=false;clearTimeout(timer);by('quote').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','total','access-expiry','quote-status'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos'])by(id).replaceChildren();status(message);}
+ let client,email='',serial=0,timer=null,shown=false,saving=false,reviewStep=0;
+ const terms="This is a practice agreement, not a contract.\nThe quotation is synthetic and not issued. No vehicle is reserved or purchased.\nNo money is due. A real purchase requires an issued quotation, an approved agreement and cleared required funds.\nFinal cancellation and refund terms must be provided in the real agreement before commitment.",version="qa-agreement-rehearsal-v1";
+ const reviewFields={quote:'access_reference,recorded_at',agreement:'access_reference,recorded_at,document_version,document_text'};
+ by('sample-terms').textContent=terms;
+ function block(message,showForm=false){serial++;shown=false;resetReview();clearTimeout(timer);by('quote').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','total','access-expiry','quote-status'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos'])by(id).replaceChildren();status(message);}
  if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
  client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
@@ -38,7 +41,15 @@
    by('access').hidden=true;by('quote').hidden=false;shown=true;by('signout').hidden=false;
    clearTimeout(timer);timer=setTimeout(()=>block('Your viewing access has ended. Contact your representative.'),Math.min(expiry-Date.now(),2147483647));
  }
+ function resetReview(){reviewStep=0;by('agreement-check').checked=false;by('review-quote').hidden=true;by('review-agreement').hidden=true;by('review-done').hidden=true;by('review-receipt').textContent='';by('review-status').textContent='Checking your progress…';for(const id of ['progress-quote','progress-agreement','progress-done']){by(id).removeAttribute('aria-current');by(id).classList.remove('completed')}}
+ function reviewState(step,receipt){const changed=reviewStep!==step;reviewStep=step;const ids=['quote','agreement','done'];for(const [i,id] of ids.entries()){by('review-'+id).hidden=step!==i+1;const p=by('progress-'+id);p.classList.toggle('completed',step>i+1);if(step===i+1)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');}if(changed)by('agreement-check').checked=false;by('confirm-agreement').disabled=saving||!by('agreement-check').checked;by('confirm-quote').disabled=saving;by('review-status').textContent=step?'':'Review progress unavailable. Please check access again or contact your representative.';by('review-receipt').textContent=receipt?'Practice review recorded '+new Date(receipt.recorded_at).toLocaleString()+'.':'';}
+ async function loadReviews(call){try{const [q,a]=await Promise.all(['quote','agreement'].map(t=>client.from('crm_qa_'+t+'_reviews').select(reviewFields[t]).eq('access_reference',link).maybeSingle()));if(call!==serial||!shown)return;if(q.error||a.error||a.data&&(!q.data||a.data.document_version!==version||a.data.document_text!==terms))throw Error('review unavailable');reviewState(a.data?3:q.data?2:1,a.data);}catch{if(call===serial&&shown)reviewState(0);}}
+ async function recordReview(type){if(saving||!shown||reviewStep!==(type==='quote'?1:2)||(type==='agreement'&&!by('agreement-check').checked))return;saving=true;const call=++serial;by('confirm-quote').disabled=true;by('confirm-agreement').disabled=true;by('review-status').textContent='Saving your practice review…';try{await client.from('crm_qa_'+type+'_reviews').insert({access_reference:link});}catch{}finally{saving=false;}if(call!==serial||!shown)return;await load();if(shown&&reviewStep===(type==='quote'?1:2))by('review-status').textContent='We could not confirm that your review was saved. Please try again.';}
+ by('agreement-check').addEventListener('change',()=>{by('confirm-agreement').disabled=saving||!by('agreement-check').checked});
+ by('confirm-quote').addEventListener('click',()=>recordReview('quote'));
+ by('confirm-agreement').addEventListener('click',()=>recordReview('agreement'));
  async function load(){
+   if(saving)return;
    const call=++serial;
    try{
      const {data:user,error:authError}=await client.auth.getUser();
@@ -48,7 +59,7 @@
      const {data,error}=await client.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',link).maybeSingle();
      if(call!==serial)return;
      if(error||!data){block('This quotation is not available to this email address, or viewing access has ended. Contact your representative.');return;}
-     render(data);
+     render(data);await loadReviews(call);
    }catch{if(call===serial)block('Quotation access is unavailable. Contact your representative.');}
  }
  by('email-form').hidden=false;
