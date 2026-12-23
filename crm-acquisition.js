@@ -118,24 +118,34 @@ function qaHandoffDraft(copy,reference){
  const message='Lakache Auto — TEST ONLY (not a customer offer)\n\nPlease use your authorized test email and one-time code to review the synthetic quotation, sample agreement and practice signature steps.\n\n'+url+'\n\nQuotation: '+copy.number+'\nNo payment is due. Do not forward this link or share verification codes.';
  return {subject,message,email:'mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message),whatsapp:'https://wa.me/?text='+encodeURIComponent(message)};
 }
-function qaHandoffPanel(copy,snapshot,checks){
+function qaHandoffPanel(copy,snapshot,checks,client,quoteId){
  const section=node('section',undefined,'record qa-handoff-panel');
  section.append(node('h4','Quotation sharing rehearsal — QA only'),node('p','Prepare a test email or WhatsApp message for an operator-provisioned recipient. This does not issue the quotation, grant access, start validity, send a message or record a signature.'));
  if(!snapshot||!checks.every(c=>c.ok)){
   section.append(node('p','Save the reviewed vehicle presentation and resolve all pre-issuance checks first.','review-check-pending'));return section;
  }
- section.append(node('p','Ask the staging operator for the access reference linked to this exact quotation and the authorized test recipient. Do not enter real customer information.'));
- const label=node('label','Authorized test access reference'),ref=node('input');ref.type='text';ref.autocomplete='off';ref.spellcheck=false;ref.maxLength=36;label.append(ref);
- const confirmLabel=node('label',undefined,'customer-quote-review-consent'),confirmed=node('input');confirmed.type='checkbox';confirmLabel.append(confirmed,node('span','I confirmed the reference belongs to this exact test quotation and the test recipient.'));
- const status=node('p');status.setAttribute('role','status');
+ let verified=null;
+ const confirmLabel=node('label',undefined,'customer-quote-review-consent'),confirmed=node('input');confirmed.type='checkbox';confirmed.disabled=true;confirmLabel.append(confirmed,node('span','I confirmed the intended operator-provisioned test recipient.'));
+ const status=node('p','Verify the authorized test access before preparing a draft.');status.setAttribute('role','status');
  const actions=node('div',undefined,'qa-handoff-actions');const draft=node('textarea');draft.readOnly=true;draft.rows=8;draft.setAttribute('aria-label','Test sharing message');draft.hidden=true;
- const copyButton=button('Copy test message',async()=>{try{const v=qaHandoffDraft(copy,ref.value);if(!confirmed.checked)return;await navigator.clipboard.writeText(v.message);status.textContent='Test message copied. Select only the authorized test recipient.'}catch{status.textContent='Select and copy the message manually.'}},'crm-view-action');
+ const valid=()=>verified&&Date.parse(verified.access_expires_at)>Date.now();
+ const copyButton=button('Copy test message',async()=>{try{if(!confirmed.checked||!valid()){reset();return}await navigator.clipboard.writeText(qaHandoffDraft(copy,verified.access_reference).message);status.textContent='Test message copied. Select only the authorized test recipient.'}catch{status.textContent='Select and copy the message manually.'}},'crm-view-action');
  const mail=node('a','Open test email draft','crm-view-action'),whatsapp=node('a','Open test WhatsApp draft','crm-view-action');
  whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';
  actions.append(copyButton,mail,whatsapp);actions.hidden=true;
- const update=()=>{actions.hidden=true;draft.hidden=true;draft.value='';mail.removeAttribute('href');whatsapp.removeAttribute('href');if(!confirmed.checked){status.textContent='Confirm the operator-provisioned reference before preparing a draft.';return}try{const v=qaHandoffDraft(copy,ref.value);draft.value=v.message;mail.href=v.email;whatsapp.href=v.whatsapp;draft.hidden=false;actions.hidden=false;status.textContent='Draft ready. Select the authorized test recipient yourself; review before sending. The recipient portal still checks access.'}catch(e){status.textContent=e.message}};
- ref.addEventListener('input',()=>{confirmed.checked=false;update()});confirmed.addEventListener('change',update);
- section.append(label,confirmLabel,status,draft,actions);update();return section;
+ const hide=()=>{actions.hidden=true;draft.hidden=true;draft.value='';mail.removeAttribute('href');whatsapp.removeAttribute('href')};
+ const reset=()=>{verified=null;confirmed.checked=false;confirmed.disabled=true;hide();status.textContent='Verify the authorized test access before preparing a draft.'};
+ const update=()=>{hide();if(!valid()){reset();return}if(!confirmed.checked){status.textContent='Matching test access verified. Confirm the intended test recipient.';return}const v=qaHandoffDraft(copy,verified.access_reference);draft.value=v.message;mail.href=v.email;whatsapp.href=v.whatsapp;draft.hidden=false;actions.hidden=false;status.textContent='Draft ready. Select the authorized test recipient yourself; review before sending.'};
+ const verify=button('Verify authorized test access',async()=>{reset();verify.disabled=true;status.textContent='Checking the exact numbered quotation…';try{
+  const rows=check(await client.rpc('crm_qa_verified_handoff',{p_quote:quoteId}));
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('No unique matching active test access.');
+  qaHandoffDraft(copy,rows[0].access_reference);
+  if(!Number.isFinite(Date.parse(rows[0].access_expires_at))||Date.parse(rows[0].access_expires_at)<=Date.now())throw Error('Expired access.');
+  verified=rows[0];confirmed.disabled=false;update();
+ }catch{reset();status.textContent='No verified test access is available. Ask the staging operator to check the exact quotation and recipient.'}finally{verify.disabled=false}},'crm-view-action');
+ confirmed.addEventListener('change',update);
+ for(const a of [mail,whatsapp])a.addEventListener('click',e=>{if(!valid()||!confirmed.checked){e.preventDefault();reset()}});
+ section.append(verify,confirmLabel,status,draft,actions);return section;
 }
 
 function paymentRehearsal(row){
@@ -491,7 +501,7 @@ async function open(client,inquiry,reference){
    if(snapshot)panel.append(node('p','Reviewed vehicle presentation saved · '+new Date(snapshot.reviewed_at).toLocaleString(),'review-check-ok'));
    if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw),'crm-primary-action'));
    panel.append(card,stages,readiness);
-   if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(qaHandoffPanel(copy,snapshot,checks));
+   if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(qaHandoffPanel(copy,snapshot,checks,client,quoteId));
    if(/QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(paymentRehearsal(paymentPlanSource));
    panel.append(button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
   }catch{if(panel.isConnected)status.textContent='Numbered quotation review unavailable. Reopen the inquiry and check the current buyer, saved snapshot and access.'}
