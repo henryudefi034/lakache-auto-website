@@ -182,7 +182,7 @@ async function noOverflow(page,width){
       assert.equal(await customer.getByRole('button',{name:'Save reviewed presentation'}).count(),0);
       await customer.getByRole('button',{name:'Back to numbered quotation'}).click();
       await modal.getByText('Issuance disabled. The 48-hour validity period has not started.',{exact:true}).waitFor();
-      const sharing=modal.locator('.record').filter({has:modal.getByRole('heading',{name:'Quotation sharing rehearsal — QA only'})});
+      const sharing=modal.locator('.record').filter({has:page.getByRole('heading',{name:'Quotation sharing rehearsal — QA only'})});
       const refInput=sharing.getByRole('textbox',{name:'Authorized test access reference'});
       const confirm=sharing.getByRole('checkbox');
       const mail=sharing.getByRole('link',{name:'Open test email draft'});
