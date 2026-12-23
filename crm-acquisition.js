@@ -38,6 +38,8 @@ async function picture(file){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8000000)throw Error('Choose a JPEG, PNG or WebP under 8 MB');
  const bmp=await createImageBitmap(file);try{if(!bmp.width||!bmp.height||bmp.width*bmp.height>30000000)throw Error('Image dimensions too large');const c=node('canvas'),s=Math.min(1,900/Math.max(bmp.width,bmp.height));c.width=Math.max(1,Math.round(bmp.width*s));c.height=Math.max(1,Math.round(bmp.height*s));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);for(const q of [.8,.65,.45,.3]){const url=c.toDataURL('image/jpeg',q);if(url.length<=250000)return url}throw Error('Photo too large')}finally{bmp.close()}
 }
+const shippingMethods={shared_container:"Shared container — standard",dedicated_container:"Dedicated container",roro:"RoRo (staff-arranged)",custom:"Custom shipping arrangement"};
+const shippingLabel=v=>Object.prototype.hasOwnProperty.call(shippingMethods,v)?shippingMethods[v]:"Not recorded — confirm with representative";
 const quoteLines=[
  ['purchase_usd','Vehicle purchase'],['auction_usd','Auction / seller fees'],['inland_usd','Inland transportation'],
  ['service_usd','Lakache Auto service fee'],['shipping_usd','Ocean shipping'],['other_usd','Other Lakache-managed expenses']
@@ -191,7 +193,7 @@ function prepareQuoteWorkingCopy(row,candidate,inquiry){
   fx.rate=(rate/10000n).toLocaleString('en-US')+'.'+String(rate%10000n).padStart(4,'0');
   fx.amount=quoteMoney((total*rate+5000n)/10000n,'NGN');
  }
- return {reference:String(row.id),vehicle:String(row.vehicle),vin:String(row.vin||''),lines:quoteLines.map(([,label],i)=>({label,amount:quoteMoney(amounts[i])})),total:quoteMoney(total),fx};
+ return {shippingMethod:shippingLabel(row.shipping_method),reference:String(row.id),vehicle:String(row.vehicle),vin:String(row.vin||''),lines:quoteLines.map(([,label],i)=>({label,amount:quoteMoney(amounts[i])})),total:quoteMoney(total),fx};
 }
 function printQuoteWorkingCopy(copy){
  // New isolated document, no network resources, no HTML interpolation of data.
@@ -208,7 +210,7 @@ function printQuoteWorkingCopy(copy){
  const table=el('table'),head=el('thead'),tr=el('tr');tr.append(el('th','Lakache Auto scope'),el('th','Estimated USD charges'));head.append(tr);table.append(head);
  const body=el('tbody');
  for(const line of copy.lines){const r=el('tr');r.append(el('td',line.label),el('td',line.amount));body.append(r)}
- const total=el('tr',undefined,'total');total.append(el('td','Estimated Lakache Auto charges'),el('td',copy.total));body.append(total);table.append(body);main.append(table);
+ const total=el('tr',undefined,'total');total.append(el('td','Estimated Lakache Auto charges'),el('td',copy.total));body.append(total);table.append(body);main.append(table);if(copy.shippingMethod)main.append(el('p','Ocean shipping method: '+copy.shippingMethod));
  if(copy.fx)main.append(el('p','Indicative NGN conversion: '+copy.fx.amount+' · '+copy.fx.rate+' NGN/USD · '+copy.fx.date+'. For internal review; no exchange rate or payment currency commitment.'));
  if(copy.number){
   main.append(el('h3','Proposed staged payment schedule — no funds verified'));
@@ -275,7 +277,7 @@ function numberedQuoteReview(row,scope){
   if(scaledDecimal(row.indicative_total_ngn,2,999999999999999999999999999n)!==converted)throw Error('Stored indicative conversion does not reconcile.');
   fx={date:row.fx_date,rate:(rate/10000n).toLocaleString('en-US')+'.'+String(rate%10000n).padStart(4,'0'),amount:quoteMoney(converted,'NGN')};
  }else if(row.fx_date||row.indicative_total_ngn!=null)throw Error('Inconsistent stored exchange-rate information.');
- return {number:row.quote_number,preparedAt:row.prepared_at,vehicle:row.vehicle,vin:row.vin||'',lines:quoteLines.map(([,label],i)=>({label,amount:quoteMoney(amounts[i])})),total:quoteMoney(total),fx,
+ return {shippingMethod:shippingLabel(row.shipping_method),number:row.quote_number,preparedAt:row.prepared_at,vehicle:row.vehicle,vin:row.vin||'',lines:quoteLines.map(([,label],i)=>({label,amount:quoteMoney(amounts[i])})),total:quoteMoney(total),fx,
  stages:[{label:'Stage 1 — vehicle, seller fees and service fee',amount:quoteMoney(p.stage1)},{label:'Stage 2 — inland transport',amount:quoteMoney(p.stage2)},{label:'Stage 3 — international shipping',amount:quoteMoney(p.stage3)}],other:p.unallocatedOther>0n?quoteMoney(p.unallocatedOther):null};
 }
 async function numberedQuoteReviewData(client,inquiry,quoteId){
@@ -283,7 +285,7 @@ async function numberedQuoteReviewData(client,inquiry,quoteId){
  const current=()=>client.from('crm_inquiries').select('id,buyer_id,status').eq('id',inquiry.id).maybeSingle().then(check);
  const before=await current();
  if(!before||before.id!==inquiry.id||before.buyer_id!==inquiry.buyer_id)throw Error('Inquiry buyer changed.');
- const row=check(await client.from('crm_acquisition_numbered_quotes').select('id,inquiry_id,buyer_id,candidate_id,source_estimate_id,quote_number,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,other_usd,lakache_total_usd,ngn_per_usd,fx_date,indicative_total_ngn,validity_hours,prepared_at').eq('id',quoteId).eq('inquiry_id',inquiry.id).eq('buyer_id',inquiry.buyer_id).maybeSingle());
+ const row=check(await client.from('crm_acquisition_numbered_quotes').select('id,inquiry_id,buyer_id,candidate_id,source_estimate_id,quote_number,vehicle,vin,purchase_usd,auction_usd,inland_usd,service_usd,shipping_usd,shipping_method,other_usd,lakache_total_usd,ngn_per_usd,fx_date,indicative_total_ngn,validity_hours,prepared_at').eq('id',quoteId).eq('inquiry_id',inquiry.id).eq('buyer_id',inquiry.buyer_id).maybeSingle());
  if(!row||row.id!==quoteId)throw Error('Numbered quotation unavailable.');
  const copy=numberedQuoteReview(row,before);
  const [issued,candidate,latest,cancellations,snapshot]=await Promise.all([
@@ -400,9 +402,12 @@ async function open(client,inquiry,reference){
   const grid=node('div',undefined,'acq-grid'), controls={};
   for(const [k,label] of quoteLines){
    // Existing acquisition estimate may bundle fees; do not assume it is a vehicle-only purchase price.
-   controls[k]=input(grid,[k,label+' (USD)','money'],c.currency==='USD'&&k==='shipping_usd'?c.shipping_estimate??'':'');
+   controls[k]=input(grid,[k,label+' (USD)','money'],'');
   }
-  f.append(node('h4','Lakache Auto estimated charges — excluding destination clearing'),grid);
+  controls.shipping_method=input(grid,['shipping_method','Ocean shipping method (staff only)','select',true,Object.keys(shippingMethods)],'shared_container');
+  for(const o of controls.shipping_method.options)o.textContent=shippingMethods[o.value];
+  controls.shipping_method.addEventListener('change',()=>{controls.shipping_usd.value='';refresh()});
+  f.append(node('h4','Lakache Auto estimated charges — excluding destination clearing'),node('p','Container is the standard. Choose another method only when arranged, then enter the confirmed shipping cost. Customers cannot change the method or price.'),grid);
   const destination=node('div',undefined,'acq-grid');
   f.append(node('h4','Customer-arranged destination costs — optional budget planning'),node('p','Customs duties, taxes and port/clearing charges are the customer’s responsibility; local delivery is excluded unless separately agreed. An estimate from an independent agent is not payable to Lakache Auto, and is not guaranteed. After shipment, advise the customer to coordinate with their own qualified clearing agent. Lakache-managed clearing is a future service, not currently offered.'));
   controls.clearing_usd=input(destination,['clearing_usd','Independent agent destination cost estimate (USD, optional)','money']);
@@ -430,7 +435,8 @@ async function open(client,inquiry,reference){
    const fx=!!v.ngn_per_usd;if(fx!==!!v.fx_date||fx!==!!v.fx_source){msg.textContent='Enter the rate, date and source together, or leave all three blank.';return}
    if(fx&&v.fx_date>new Date().toISOString().slice(0,10)){msg.textContent='Exchange rate date must not be in the future.';return}
    if(!quoteLines.some(([k])=>v[k]!=='')){msg.textContent='Enter at least one known estimate.';return}
-   const row={inquiry_id:inquiry.id,candidate_id:c.id,vehicle:c.vehicle,vin:c.vin||'',fx_source:v.fx_source,fx_date:v.fx_date||null,ngn_per_usd:v.ngn_per_usd||null,budget_ngn:v.budget_ngn||null,assumptions:v.assumptions,clearing_usd:v.clearing_usd||null};
+   if(!Object.prototype.hasOwnProperty.call(shippingMethods,v.shipping_method)){msg.textContent='Choose an approved shipping method.';return}
+   const row={shipping_method:v.shipping_method,inquiry_id:inquiry.id,candidate_id:c.id,vehicle:c.vehicle,vin:c.vin||'',fx_source:v.fx_source,fx_date:v.fx_date||null,ngn_per_usd:v.ngn_per_usd||null,budget_ngn:v.budget_ngn||null,assumptions:v.assumptions,clearing_usd:v.clearing_usd||null};
    for(const [k] of quoteLines)row[k]=v[k]||null;
    check(await client.from('crm_acquisition_quote_drafts').insert(row));msg.textContent='Private estimate version saved. No customer link or quotation issued.';await history();
   },'Save private estimate version');
@@ -442,8 +448,8 @@ async function open(client,inquiry,reference){
    if(!rows.length)hist.append(node('p','No estimates saved.'));
    for(const r of rows){
     const card=node('article',undefined,'record'),m=quoteMath(r);
-    card.append(node('strong',new Date(r.created_at).toLocaleString()),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
-    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=r[k]??'';refresh();f.scrollIntoView({block:'start'})}));
+    card.append(node('strong',new Date(r.created_at).toLocaleString()),node('small','Shipping: '+shippingLabel(r.shipping_method)),node('div','Known Lakache subtotal: '+quoteMoney(m.subtotal)),node('div','Lakache charges excluding clearing: '+quoteMoney(m.total)+(m.ngn===null?'':' · '+quoteMoney(m.ngn,'NGN'))),node('div','Customer-arranged destination costs: '+quoteMoney(m.clearing)),node('div','Optional all-in planning estimate (not payable to Lakache): '+quoteMoney(m.planningTotal)+(m.planningNgn===null?'':' · '+quoteMoney(m.planningNgn,'NGN'))));
+    card.append(button('Load as new revision',()=>{for(const [k,n] of Object.entries(controls))n.value=k==='shipping_method'?(Object.prototype.hasOwnProperty.call(shippingMethods,r[k])?r[k]:'shared_container'):r[k]??'';if(!r.shipping_method)controls.shipping_usd.value='';refresh();f.scrollIntoView({block:'start'})}));
     try{const copy=prepareQuoteWorkingCopy(r,c,inquiry);card.append(button('Prepare quotation working copy',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}}));
      if(numberedQuotePreparationEnabled()){
      const reservation=node('p','', 'transaction-state');reservation.setAttribute('role','status');
@@ -497,7 +503,7 @@ async function open(client,inquiry,reference){
   try{
    const {copy,checks,vehicle,snapshot,raw,paymentPlanSource}=await numberedQuoteReviewData(client,inquiry,quoteId);if(!panel.isConnected)return;
    status.textContent='Prepared — not issued. Internal review only; no customer offer or payment request.';
-   const card=node('article',undefined,'record');card.append(node('strong',copy.number),node('div',copy.vehicle),node('small','Prepared: '+new Date(copy.preparedAt).toLocaleString()),node('small','VIN: '+(copy.vin||'Not recorded')));
+   const card=node('article',undefined,'record');card.append(node('strong',copy.number),node('div',copy.vehicle),node('small','Prepared: '+new Date(copy.preparedAt).toLocaleString()),node('small','VIN: '+(copy.vin||'Not recorded')),node('small','Shipping: '+copy.shippingMethod));
    const costs=node('dl',undefined,'numbered-review-costs');for(const line of copy.lines)costs.append(node('dt',line.label),node('dd',line.amount));costs.append(node('dt','Total Lakache charges'),node('dd',copy.total));card.append(costs);
    if(copy.fx)card.append(node('p','Indicative conversion: '+copy.fx.amount+' · '+copy.fx.rate+' NGN/USD · '+copy.fx.date));
    card.append(node('p','Destination customs, taxes, port and clearing charges are independently arranged and paid by the customer; local delivery excluded unless separately agreed.'));
@@ -634,5 +640,6 @@ function installMfaSetup(client){
 }
 window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,rehearsePaymentStages,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber,numberedQuoteReviewEnabled,numberedQuoteReview,numberedQuoteReviewData,customerQuotePreviewEnabled,customerQuoteVehicle,parseVehicleFeatures,featureMethod,qaHandoffDraft};
 })();
+
 
 
