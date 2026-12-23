@@ -219,6 +219,10 @@ async function noOverflow(page,width){
       await historyButton.waitFor();
       if(width===1440){
         await modal.getByRole('button',{name:'Quotation estimate',exact:true}).click();
+        const method=modal.locator('[name=shipping_method]'),shippingCost=modal.locator('[name=shipping_usd]');
+        assert.equal(await method.inputValue(),'shared_container');
+        await method.selectOption('dedicated_container');assert.equal(await shippingCost.inputValue(),'');
+        await shippingCost.fill('2500');await method.selectOption('shared_container');assert.equal(await shippingCost.inputValue(),'');
         const reserve=modal.getByRole('button',{name:'Reserve quotation number',exact:true});
         await reserve.waitFor();
         page.once('dialog',d=>d.dismiss());
@@ -274,5 +278,6 @@ async function noOverflow(page,width){
   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
 

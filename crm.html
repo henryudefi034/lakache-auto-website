@@ -158,7 +158,7 @@ header h1{font-weight:750;letter-spacing:-.035em}
  .stats .panel{padding:12px}.stats strong{font-size:28px}.mini-activity{min-height:0}
  .donut-layout{gap:12px}
 }
-</style><link rel="stylesheet" href="crm-acquisition.css?v=20261222-qa-handoff"></head>
+</style><link rel="stylesheet" href="crm-acquisition.css?v=20261223-container-shipping-v1"></head>
 <body><main class="shell"><div class="workspace-topbar"><div class="topbar-brand"><strong>LAKACHE AUTO</strong><small id="workspace-status" role="status">Loading records</small></div><button id="workspace-more" class="outline" type="button" aria-expanded="false" aria-controls="workspace-secondary">More actions ▾</button><form id="workspace-search" role="search"><label for="workspace-search-input" class="sr-only">Search workspace</label><input id="workspace-search-input" type="search" placeholder="Search this workspace"><button type="submit" class="outline">Search</button></form><div class="header-actions"><div id="workspace-secondary" data-open="false" role="group" aria-label="Additional actions"><button id="export-followups" class="outline app-action" type="button">Export follow-ups (CSV)</button><button id="refresh" class="outline app-action" type="button">Refresh</button></div><button id="add-buyer" class="outline app-action" type="button">+ New buyer</button><button id="add-inquiry" class="app-action" type="button">+ New inquiry</button><button id="logout" class="outline" hidden>Sign out</button></div></div><header><div><span class="eyebrow">LAKACHE AUTO / INTERNAL</span><h1>Wholesale CRM<span class="red">.</span></h1><p>Private inquiry and buyer management</p></div><section id="stage-overview" class="stage-overview" aria-label="Inquiry stage distribution" hidden><div class="stage-heading"><strong>Inquiry pipeline</strong><span id="stage-total"></span></div><div id="stage-bar" class="metric-bar" aria-hidden="true"></div><div id="stage-legend" class="stage-legend"></div></section></header>
 <section id="setup" class="panel"><h2>Connect the CRM</h2><p>Administrator setup is pending. Configure the Supabase project URL and publishable key in <code>crm-config.js</code>. Never use a service-role or secret key.</p></section>
 <section id="auth" class="panel" hidden><h2>Administrator sign in</h2><form id="login"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button></form><button id="forgot-password" type="button" class="text-button">Forgot password?</button></section>
@@ -185,4 +185,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   ['pipeline-status','owner-filter'].forEach(id=>by(id).addEventListener('change',updateFilters));
 });
 </script></body></html>
+
 
