@@ -101,3 +101,22 @@ test('verified features are limited, deduplicated and never assumed from trim',(
 });
 
  test('synthetic payment rehearsal never authorizes and excludes reported or reversed amounts',()=>{const q={...complete,other_usd:'0'};const fn=load().rehearsePaymentStages;const reports=[{amount:'6000.25',state:'reported'},{amount:'250',state:'cleared'},{amount:'1200',state:'reversed'}];let x=fn(q,reports);assert.equal(x.stages[0].cleared,0n);assert.equal(x.stages[2].cleared,0n);assert.equal(x.authorization,false);assert.equal(x.acquisitionScenario,'Funding shortfall');reports[0].state='cleared';x=fn(q,reports);assert.equal(x.stages[0].remaining,0n);assert.equal(x.acquisitionScenario,'Hypothetical funding matched — approvals still required');assert.equal(fn(q,reports,true).acquisitionScenario,'Cancellation hold');reports[0].amount='6001';assert.equal(fn(q,reports).stages[0].excess,75n);assert.throws(()=>fn({...q,other_usd:'1'},reports),/Allocate other/);assert.throws(()=>fn(q,[{amount:'1',state:'unreported'},...reports.slice(1)]),/valid hypothetical/);});
+
+test('QA handoff permits only preview origin/project and synthetic quote references',()=>{
+ const origin='https://crm-preview.example.test',url='https://syntheticonly.supabase.co';
+ const cfg={...config,acquisitionOrigin:origin,url,acquisitionProjectUrl:url,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,customerQuotePreviewEnabled:true};
+ const get=(c=cfg,o=origin)=>{const window={LAKACHE_CRM_CONFIG:c};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','crm-acquisition.js'),'utf8'),{window,TextEncoder,location:{origin:o,protocol:'https:'}});return window.LakacheAcquisition.qaHandoffDraft};
+ const q={vehicle:'Synthetic Highlander — QA ONLY',vin:'00000000000000000',number:'LAQ-2026-0123456789ABCDEF',private_note:'PRIVATE_SENTINEL'};
+ const ref='11111111-2222-4333-8444-555555555555';
+ const draft=get()(q,ref);
+ assert.ok(draft.message.includes(origin+'/crm-customer-quote#quote='+ref));
+ assert.ok(draft.message.includes('No payment is due'));
+ assert.ok(!draft.message.includes('PRIVATE_SENTINEL'));
+ assert.equal(new URL(draft.email).searchParams.get('body'),draft.message);
+ assert.equal(new URL(draft.whatsapp).searchParams.get('text'),draft.message);
+ for(const bad of ['','https://evil.test/#quote='+ref,ref+'?recipient=other',ref+'\nBcc:other@example.test'])assert.throws(()=>get()(q,bad));
+ for(const bad of [{...q,vin:'12345678901234567'},{...q,vehicle:'Actual vehicle'},{...q,number:'LAQ\nBcc:other'}])assert.throws(()=>get()(bad,ref));
+ assert.throws(()=>get({...cfg,customerQuotePreviewEnabled:false})(q,ref));
+ assert.throws(()=>get({...cfg,url:'https://production.supabase.co',acquisitionProjectUrl:'https://production.supabase.co'})(q,ref));
+ assert.throws(()=>get({...cfg,acquisitionOrigin:'https://production.example.test'},'https://production.example.test')(q,ref));
+});

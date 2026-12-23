@@ -102,6 +102,42 @@ function rehearsePaymentStages(row, reports, cancellation=false){
  });
  return {stages,acquisitionScenario:cancellation?'Cancellation hold':stages[0].remaining>0n?'Funding shortfall':stages[0].excess>0n?'Excess funds — reconcile':'Hypothetical funding matched — approvals still required',authorization:false};
 }
+// Test handoff only. An access reference is not an authorization; the portal
+// still enforces recipient identity, expiry and revocation server-side.
+function qaHandoffEnabled(){
+ return customerQuotePreviewEnabled()&&(
+  (location.origin==='https://crm-preview.lakacheautos.com'&&config.url==='https://wxaktlpviyzwxhfqsexq.supabase.co')||
+  (location.origin==='https://crm-preview.example.test'&&config.url==='https://syntheticonly.supabase.co'));
+}
+function qaHandoffDraft(copy,reference){
+ if(!qaHandoffEnabled()||!copy||! / — QA ONLY$/.test(copy.vehicle)||!/^0{17}$/.test(copy.vin)||!/^LAQ-\d{4}-[A-F0-9]{16}$/.test(copy.number))throw Error('Test quotation handoff unavailable.');
+ const id=String(reference||'').trim();
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw Error('Enter the exact authorized test access reference.');
+ const url=location.origin+'/crm-customer-quote#quote='+id.toLowerCase();
+ const subject='TEST ONLY — Lakache Auto quotation rehearsal '+copy.number;
+ const message='Lakache Auto — TEST ONLY (not a customer offer)\n\nPlease use your authorized test email and one-time code to review the synthetic quotation, sample agreement and practice signature steps.\n\n'+url+'\n\nQuotation: '+copy.number+'\nNo payment is due. Do not forward this link or share verification codes.';
+ return {subject,message,email:'mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message),whatsapp:'https://wa.me/?text='+encodeURIComponent(message)};
+}
+function qaHandoffPanel(copy,snapshot,checks){
+ const section=node('section',undefined,'record');
+ section.append(node('h4','Quotation sharing rehearsal — QA only'),node('p','Prepare a test email or WhatsApp message for an operator-provisioned recipient. This does not issue the quotation, grant access, start validity, send a message or record a signature.'));
+ if(!snapshot||!checks.every(c=>c.ok)){
+  section.append(node('p','Save the reviewed vehicle presentation and resolve all pre-issuance checks first.','review-check-pending'));return section;
+ }
+ section.append(node('p','Ask the staging operator for the access reference linked to this exact quotation and the authorized test recipient. Do not enter real customer information.'));
+ const label=node('label','Authorized test access reference'),ref=node('input');ref.type='text';ref.autocomplete='off';ref.spellcheck=false;ref.maxLength=36;label.append(ref);
+ const confirmLabel=node('label',undefined,'customer-quote-review-consent'),confirmed=node('input');confirmed.type='checkbox';confirmLabel.append(confirmed,node('span','I confirmed the reference belongs to this exact test quotation and the test recipient.'));
+ const status=node('p');status.setAttribute('role','status');
+ const actions=node('div',undefined,'qa-handoff-actions');const draft=node('textarea');draft.readOnly=true;draft.rows=8;draft.setAttribute('aria-label','Test sharing message');draft.hidden=true;
+ const copyButton=button('Copy test message',async()=>{try{const v=qaHandoffDraft(copy,ref.value);if(!confirmed.checked)return;await navigator.clipboard.writeText(v.message);status.textContent='Test message copied. Select only the authorized test recipient.'}catch{status.textContent='Select and copy the message manually.'}},'crm-view-action');
+ const mail=node('a','Open test email draft','crm-view-action'),whatsapp=node('a','Open test WhatsApp draft','crm-view-action');
+ whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';
+ actions.append(copyButton,mail,whatsapp);actions.hidden=true;
+ const update=()=>{actions.hidden=true;draft.hidden=true;draft.value='';mail.removeAttribute('href');whatsapp.removeAttribute('href');if(!confirmed.checked){status.textContent='Confirm the operator-provisioned reference before preparing a draft.';return}try{const v=qaHandoffDraft(copy,ref.value);draft.value=v.message;mail.href=v.email;whatsapp.href=v.whatsapp;draft.hidden=false;actions.hidden=false;status.textContent='Draft ready. Select the authorized test recipient yourself; review before sending. The recipient portal still checks access.'}catch(e){status.textContent=e.message}};
+ ref.addEventListener('input',()=>{confirmed.checked=false;update()});confirmed.addEventListener('change',update);
+ section.append(label,confirmLabel,status,draft,actions);update();return section;
+}
+
 function paymentRehearsal(row){
  const section=node('section',undefined,'record');
  section.append(node('h4','Payment milestone rehearsal — QA only'),node('p','Practice with hypothetical amounts. Nothing is recorded, verified, collected, refunded or authorized. No real financial information.'));
@@ -455,6 +491,7 @@ async function open(client,inquiry,reference){
    if(snapshot)panel.append(node('p','Reviewed vehicle presentation saved · '+new Date(snapshot.reviewed_at).toLocaleString(),'review-check-ok'));
    if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw),'crm-primary-action'));
    panel.append(card,stages,readiness);
+   if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(qaHandoffPanel(copy,snapshot,checks));
    if(/QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(paymentRehearsal(paymentPlanSource));
    panel.append(button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
   }catch{if(panel.isConnected)status.textContent='Numbered quotation review unavailable. Reopen the inquiry and check the current buyer, saved snapshot and access.'}
@@ -579,7 +616,7 @@ function installMfaSetup(client){
  const header=document.getElementById('workspace-secondary')||document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,rehearsePaymentStages,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber,numberedQuoteReviewEnabled,numberedQuoteReview,numberedQuoteReviewData,customerQuotePreviewEnabled,customerQuoteVehicle,parseVehicleFeatures,featureMethod};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,rehearsePaymentStages,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber,numberedQuoteReviewEnabled,numberedQuoteReview,numberedQuoteReviewData,customerQuotePreviewEnabled,customerQuoteVehicle,parseVehicleFeatures,featureMethod,qaHandoffDraft};
 })();
 
 

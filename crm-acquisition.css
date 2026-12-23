@@ -119,3 +119,10 @@
 .acquisition-dialog .customer-quote-feature summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:650;line-height:1.5}
 .acquisition-dialog .customer-quote-feature summary:focus-visible{outline:2px solid #367fbd;outline-offset:3px}
 .acquisition-dialog .customer-quote-feature p{padding:0 0 .8rem;margin:0}
+
+/* QA handoff: accessible manual draft controls, no delivery side effects. */
+.acquisition-dialog .qa-handoff-actions:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acquisition-dialog .qa-handoff-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #8aaed3;border-radius:6px;background:var(--crm-action-blue-bg);color:var(--crm-action-blue);font-size:13px;font-weight:700;text-decoration:none;text-align:center}
+.acquisition-dialog .qa-handoff-actions button{min-height:44px}
+.acquisition-dialog .qa-handoff-actions a:focus-visible{outline:3px solid #4685cd;outline-offset:2px}
+@media(max-width:600px){.acquisition-dialog .qa-handoff-actions>*{width:100%}}
