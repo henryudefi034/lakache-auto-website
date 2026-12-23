@@ -63,6 +63,7 @@ module.exports=async function(browser){
   assert(width<721?b.y>a.y:Math.abs(a.y-b.y)<2);
   await p.getByRole('button',{name:'I have reviewed my quotation'}).waitFor();
   assert.equal(await p.locator('#review-agreement').isVisible(),false);
+  assert.equal(await p.locator('#print-package').isVisible(),false);
   assert.equal(await p.locator('#confirm-quote').isEnabled(),false);
   await p.locator('#quote-check').check();
   await p.evaluate(()=>{window.print=()=>window.printInvoked=true;});
@@ -87,6 +88,15 @@ module.exports=async function(browser){
   assert.deepEqual(await p.locator('.review-progress li.completed .step-dot').allTextContents(),['✓','✓','✓']);
   assert.equal(await p.locator('#review-title').innerText(),'You’re finished');
   assert.equal(await p.locator('#print-bottom').innerText(),'Print / Save signed practice agreement PDF');
+  await p.evaluate(()=>{window.print=()=>{window.packagePrint=document.getElementById('quote').classList.contains('package-print');};});
+  await p.locator('#print-package').click();assert.equal(await p.evaluate(()=>window.packagePrint),true);
+  await p.emulateMedia({media:'print'});
+  for(const selector of ['.gallery','.features','.costs','.summary','.payment','.destination','#agreement-document','#review-done'])assert(await p.locator(selector).isVisible(),'package print missing '+selector);
+  assert(!(await p.locator('#print-package').isVisible()));
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await p.locator('#quote').evaluate(e=>e.classList.contains('package-print')),false);
+  assert(!(await p.locator('.gallery').isVisible()));
+  await p.emulateMedia({media:'screen'});
   await p.getByRole('button',{name:'Check access again'}).click();
   await p.getByRole('heading',{name:'Practice signature complete'}).waitFor();
   const writes=(await p.evaluate(()=>window.calls)).filter(c=>c[0]==='insert');
@@ -96,7 +106,7 @@ module.exports=async function(browser){
   await p.getByRole('button',{name:'Open enlarged vehicle photos'}).click();
   await p.evaluate(()=>{window.revoked=true;window.dispatchEvent(new Event('focus'))});
   await p.getByText('This quotation is not available to this email address, or viewing access has ended.').waitFor();
-  assert.equal(await p.locator('#quote').isVisible(),false);assert.equal(await p.locator('#photo-stage img').count(),0);
+  assert.equal(await p.locator('#quote').isVisible(),false);assert.equal(await p.locator('#quote').evaluate(e=>e.classList.contains('package-print')),false);assert.equal(await p.locator('#photo-stage img').count(),0);
   assert.equal(await p.locator('#total').innerText(),'');assert(!(await p.locator('#photo-viewer').isVisible()));assert.equal(await p.locator('#viewer-image').getAttribute('src'),null);
   await p.getByRole('button',{name:'Sign out'}).click();
   await p.evaluate(()=>window.revoked=false);
