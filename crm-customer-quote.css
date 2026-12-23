@@ -161,3 +161,6 @@ main{max-width:1440px;padding-top:30px}.quote-heading{margin:0 0 20px}
  #quote.agreement-mode .agreement-shipping{display:none}
  #quote.agreement-mode .agreement-exclusions{margin:8pt 0}
 }
+
+@media screen{#support-print{display:none!important}}
+@media print{#support-print:not([hidden]){display:block;margin:8pt 0;font-size:9pt;overflow-wrap:anywhere}}
