@@ -85,3 +85,6 @@ main{max-width:1440px;padding-top:30px}.quote-heading{margin:0 0 20px}
 #quote.quote-reference-mode #agreement-document,#quote.quote-reference-mode #review-agreement,#quote.quote-reference-mode #review-signature,#quote.quote-reference-mode #review-done,#quote.quote-reference-mode #back-quote{display:none}
 @media(max-width:480px){.agreement-summary{grid-template-columns:1fr;gap:4px}.agreement-summary strong:not(:first-child){text-align:left;margin-bottom:8px}.receipt-details>div{grid-template-columns:1fr}.receipt-details dd{text-align:left}}
 @media print{#quote.agreement-mode #review-flow{display:block!important;box-shadow:none;border:none;padding:0}#quote.agreement-mode #review-title,#quote.agreement-mode #review-flow>.note,#quote.agreement-mode #review-status,#quote.agreement-mode #review-agreement,#quote.agreement-mode #review-signature,#quote.agreement-mode #review-flow button{display:none!important}#quote.agreement-mode #agreement-document{display:block!important}#quote.agreement-mode #review-done:not([hidden]){display:block!important}#quote.agreement-mode .receipt-heading{color:#111;background:white}}
+
+/* Completed steps remain distinct from the active step on both header themes. */
+.review-progress li.completed .step-dot{background:#187448;color:#fff;border-color:#187448}.review-progress li.completed::after{background:#25915d}
