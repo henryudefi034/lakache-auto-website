@@ -84,6 +84,9 @@ module.exports=async function(browser){
   await p.locator('#confirm-signature').click();
   await p.getByRole('heading',{name:'Practice signature complete'}).waitFor();
   assert.match(await p.locator('#signature-receipt').innerText(),/qa-receipt/);
+  assert.deepEqual(await p.locator('.review-progress li.completed .step-dot').allTextContents(),['✓','✓','✓']);
+  assert.equal(await p.locator('#review-title').innerText(),'You’re finished');
+  assert.equal(await p.locator('#print-bottom').innerText(),'Print / Save signed practice agreement PDF');
   await p.getByRole('button',{name:'Check access again'}).click();
   await p.getByRole('heading',{name:'Practice signature complete'}).waitFor();
   const writes=(await p.evaluate(()=>window.calls)).filter(c=>c[0]==='insert');
