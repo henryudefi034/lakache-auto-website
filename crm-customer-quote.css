@@ -88,3 +88,14 @@ main{max-width:1440px;padding-top:30px}.quote-heading{margin:0 0 20px}
 
 /* Completed steps remain distinct from the active step on both header themes. */
 .review-progress li.completed .step-dot{background:#187448;color:#fff;border-color:#187448}.review-progress li.completed::after{background:#25915d}
+
+/* Completed practice package: print the quotation, exact sample terms and receipt together. */
+#review-done #print-package{width:100%;margin-top:12px}.package-help{margin:8px 0 0}
+@media print{
+ #quote.package-print .quote-heading,#quote.package-print .quote-grid{max-width:none;margin-inline:0}
+ #quote.package-print .quote-left,#quote.package-print .summary,#quote.package-print .payment,#quote.package-print .destination{display:block!important}
+ #quote.package-print #review-flow{display:block!important;break-before:page;break-inside:auto;box-shadow:none;border:none;padding:0}
+ #quote.package-print #agreement-document,#quote.package-print #review-done:not([hidden]){display:block!important}
+ #quote.package-print #review-title,#quote.package-print #review-flow>.note,#quote.package-print #review-status,#quote.package-print #review-flow button,#quote.package-print .package-help{display:none!important}
+ #quote.package-print .receipt-details>div{break-inside:avoid}
+}
