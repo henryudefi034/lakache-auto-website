@@ -23,19 +23,20 @@
  // Approved representative contacts come from the verified quote, never from auth metadata.
  const localSupport=(localPage&&localDb)?(cfg?.support||{}):{}, phoneFormat=/^\+[1-9][0-9]{7,14}$/;
  function helpLink(parent,label,href,kind=''){const a=el('a',label);a.href=href;a.className='support-link '+kind;a.rel='noopener noreferrer';parent.append(a);return a;}
- let supportKey=null, supportEmail='';
+ let supportKey=null, supportEmail='', supportKind='', supportRequestKey=null, supportPending=null, supportEpoch=0;
  const supportMessages={
    'Email support':'Hello Lakache Auto, I need assistance with my quotation.',
    'Ask a question':'Hello Lakache Auto, I have a question about my vehicle quotation.',
    'Request video walkthrough':'Hello Lakache Auto, I would like to request a video walkthrough of my quoted vehicle.'
  };
- function closeSupport(){by('support-composer').hidden=true;for(const id of ['support-recipient','support-subject','support-message'])by(id).value='';by('support-mail-app').removeAttribute('href');by('support-feedback').textContent='';}
+ function closeSupport(){supportEpoch++;supportKind='';supportRequestKey=null;supportPending=null;by('support-send').hidden=true;by('support-send').disabled=false;by('support-send').textContent='Send message';by('support-submit-status').textContent='';for(const id of ['support-subject','support-message'])by(id).readOnly=false;by('support-composer').hidden=true;for(const id of ['support-recipient','support-subject','support-message'])by(id).value='';by('support-mail-app').removeAttribute('href');by('support-feedback').textContent='';}
  function updateSupportDraft(){
    if(!shown||!supportEmail||by('support-composer').hidden)return;
    by('support-mail-app').href='mailto:'+supportEmail+'?subject='+encodeURIComponent(by('support-subject').value.replace(/[\r\n]/g,' '))+'&body='+encodeURIComponent(by('support-message').value);
  }
  function openSupport(label){
    if(!shown||!supportEmail)return;
+   closeSupport();supportKind={'Email support':'email_support','Ask a question':'question','Request video walkthrough':'video_walkthrough'}[label];supportRequestKey=preview&&crypto.randomUUID?crypto.randomUUID():null;by('support-send').hidden=!supportRequestKey;
    by('support-composer').hidden=false;by('support-composer-heading').textContent=label;by('support-recipient').value=supportEmail;
    by('support-subject').value=label+' — '+by('quote-number').textContent;by('support-message').value=supportMessages[label]+'\n\nQuotation: '+by('quote-number').textContent+'\n\n';
    by('support-feedback').textContent='';updateSupportDraft();by('support-composer-heading').focus();by('support-composer').scrollIntoView({block:'nearest'});
@@ -69,6 +70,25 @@
      if(href)helpLink(target,label,href);
    }
  }
+ async function submitSupport(){
+   if(!preview||!shown||!supportEmail||!supportRequestKey||by('support-composer').hidden||by('support-send').disabled)return;
+   const subject=by('support-subject').value.trim(),message=by('support-message').value.trim();
+   if(!subject||!message||subject.length>160||message.length>2000){by('support-submit-status').textContent='Enter a subject and message before sending.';return;}
+   const epoch=supportEpoch;
+   if(!supportPending)supportPending={p_reference:link,p_key:supportRequestKey,p_kind:supportKind,p_subject:subject,p_message:message};
+   by('support-send').disabled=true;by('support-submit-status').textContent='Recording your request…';
+   for(const id of ['support-subject','support-message'])by(id).readOnly=true;
+   try{
+     const {data,error}=await client.rpc('crm_qa_submit_support',supportPending);
+     if(epoch!==supportEpoch||!shown)return;
+     if(error||data?.status!=='recorded'||!(/^[a-f0-9-]{36}$/i.test(data?.id||'')))throw Error('not confirmed');
+     by('support-submit-status').textContent='Message received. Your request reference: '+data.id+'. Your representative will follow up.';by('support-send').textContent='Message recorded';supportRequestKey=null;
+   }catch{
+     if(epoch!==supportEpoch||!shown)return;
+     by('support-submit-status').textContent='We could not confirm submission. Retry the same message or use the email options below.';by('support-send').disabled=false;by('support-send').textContent='Retry message';
+   }
+ }
+ by('support-send').addEventListener('click',submitSupport);
  by('support-close').addEventListener('click',()=>{closeSupport();by('assistance').focus();});
  by('support-copy-address').addEventListener('click',()=>copySupport('address'));
  by('support-copy-message').addEventListener('click',()=>copySupport('message'));
