@@ -1,0 +1,9 @@
+# Agreement terms and cancellation/refund — preview-only checkpoint (2026-12-23)
+- Source: Lakache Auto Customer Agreement Legal Review Draft v0.2 (December 22, 2026); full draft text archived with a SHA-256 digest, immutable, internal only.
+- The customer walkthrough receipt 912a6742-8446-48e4-a2ec-5a59c34f8c4c produced two separate accepted emails, identical 17,303-byte PDF archives, and no pending jobs. Owner confirmed both attachments open.
+- No real issuance, agreement, assessment, refund, payment collection or bidding authorized. Owner/counsel approval flags remain false. Do not publish the unapproved terms to customers.
+- Proposed policy: five-business-day internal initiation target after amount and entitlement established, subject to any shorter legal deadline; no automated deductions or separately collected sourcing fee. Target is proposed, not a timer or legal deadline.
+- Synthetic refund preview returns only arithmetic for a hypothetical mandatory full-refund case or verified unused funds before work starts. Unknown applicability or any other stage requires manual review; no actual refund authorization.
+- Real release requires transaction-specific legal capacity, approved fee earning and funding structure, required forms/disclosures, consent, immutable terms, operational refund deadlines and authorization.
+- Licensing concern: California DMV states wholesale-only dealers are not eligible for an autobroker endorsement (OL 21). See CVC §§11736–11738 and DMV endorsement guidance; E-SIGN consumer consent under 15 USC 7001(c). Counsel must determine applicability and lawful structure for overseas individual buyers.
+- Migration is explicitly synthetic preview only; changes no prior tables or customer UI. Rollback test covers 21 stage combinations, invalid inputs, privilege denial, immutability and preservation of existing records. The existing signature and email workflow remains unchanged.
