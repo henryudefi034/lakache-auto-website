@@ -86,6 +86,42 @@ function planQuotePayments(row,sourcingCreditUsd){
  return {total,sourcingCredit:credit,stage1,stage2:amounts[2],stage3:amounts[4],unallocatedOther:amounts[5],remaining:total-credit};
 }
 
+
+// Synthetic rehearsal only: amounts are hypothetical and never read from bank or ledger records.
+function rehearsePaymentStages(row, reports, cancellation=false){
+ const plan=planQuotePayments(row,'0');
+ if(plan.unallocatedOther!==0n)throw Error('Allocate other expenses before rehearsing payments.');
+ const expected=[plan.stage1,plan.stage2,plan.stage3];
+ if(!Array.isArray(reports)||reports.length!==3)throw Error('Three hypothetical payment reports required.');
+ const stages=reports.map((r,i)=>{
+  if(!['unreported','reported','cleared','reversed'].includes(r?.state))throw Error('Choose a test payment status.');
+  const reported=cents(r.amount);
+  if(reported===null||(r.state==='unreported'&&reported!==0n))throw Error('Enter a valid hypothetical payment amount.');
+  const cleared=r.state==='cleared'?reported:0n;
+  return {expected:expected[i],reported,cleared,remaining:expected[i]>cleared?expected[i]-cleared:0n,excess:cleared>expected[i]?cleared-expected[i]:0n};
+ });
+ return {stages,acquisitionScenario:cancellation?'Cancellation hold':stages[0].remaining>0n?'Funding shortfall':stages[0].excess>0n?'Excess funds — reconcile':'Hypothetical funding matched — approvals still required',authorization:false};
+}
+function paymentRehearsal(row){
+ const section=node('section',undefined,'record');
+ section.append(node('h4','Payment milestone rehearsal — QA only'),node('p','Practice with hypothetical amounts. Nothing is recorded, verified, collected, refunded or authorized. No real financial information.'));
+ const form=node('form'),controls=[];
+ ['Before purchase or bidding','Before inland transportation','Before international shipping'].forEach((label,i)=>{
+  const group=node('fieldset');group.append(node('legend',label));
+  const amount=input(group,['qa_amount_'+i,'Hypothetical reported USD','money',true], '0');
+  const state=input(group,['qa_state_'+i,'Simulated status','select',true,['unreported','reported','cleared','reversed']], 'unreported');
+  controls.push({amount,state});group.append(node('p','Reported or reversed amounts are not counted as cleared.'));form.append(group);
+ });
+ const hold=node('input');hold.type='checkbox';const holdLabel=node('label');holdLabel.append(hold,document.createTextNode(' Simulate cancellation request'));form.append(holdLabel);
+ const result=node('div');result.setAttribute('role','status');
+ const update=()=>{result.replaceChildren();try{
+  const scenario=rehearsePaymentStages(row,controls.map(c=>({amount:c.amount.value,state:c.state.value})),hold.checked);
+  scenario.stages.forEach((v,i)=>result.append(node('p','Stage '+(i+1)+' · Expected '+quoteMoney(v.expected)+' · Simulated cleared '+quoteMoney(v.cleared)+' · Remaining '+quoteMoney(v.remaining)+(v.excess?' · Excess '+quoteMoney(v.excess):''))));
+  result.append(node('strong',scenario.acquisitionScenario),node('p','Purchase, bidding, payment requests and refunds remain disabled.'));
+ }catch(e){result.append(node('p',e.message,'review-check-pending'));}};
+ form.addEventListener('submit',e=>e.preventDefault());form.addEventListener('input',update);section.append(form,result);update();return section;
+}
+
 function prepareQuoteWorkingCopy(row,candidate,inquiry){
  if(!row||!candidate||!inquiry||!inquiry.buyer_id||['won','lost','closed'].includes(inquiry.status))throw Error('An active buyer-linked inquiry is required.');
  if(!row.id||row.inquiry_id!==inquiry.id||row.candidate_id!==candidate.id||row.vehicle!==candidate.vehicle||(row.vin||'')!==(candidate.vin||''))throw Error('Save a fresh estimate for the current candidate before preparing a working copy.');
@@ -218,7 +254,7 @@ async function numberedQuoteReviewData(client,inquiry,quoteId){
  const raw=candidate&&customerQuoteVehicle(candidate,row)?{photos:candidate.photos,mileage:candidate.mileage??null,mileage_unit:candidate.mileage_unit,title_status:candidate.title_status,condition_summary:candidate.condition_summary,purchase_method:featureMethod(candidate.purchase_method),vehicle_features:safeVehicleFeatures(candidate.vehicle_features)}:null;
  if(snapshot&&(snapshot.quote_id!==quoteId||!snapshot.vehicle_details||!Number.isFinite(Date.parse(snapshot.reviewed_at))))throw Error('Saved vehicle presentation unavailable.');
  const vehicle=!customerQuotePreviewEnabled()?null:snapshot?customerQuoteVehicle({...snapshot.vehicle_details,id:row.candidate_id,inquiry_id:row.inquiry_id,vehicle:row.vehicle,vin:row.vin},row):customerQuoteVehicle(candidate,row);
- return {copy,checks,vehicle,snapshot,raw};
+ return {copy,checks,vehicle,snapshot,raw,paymentPlanSource:Object.fromEntries(quoteLines.map(([key])=>[key,row[key]]))};
 }
 
 function transactionRows(rows,scope,nowMs=Date.now()){
@@ -407,7 +443,7 @@ async function open(client,inquiry,reference){
   const panel=node('section',undefined,'numbered-review'),status=node('p','Loading numbered quotation…');status.setAttribute('role','status');
   panel.append(button('Back to transaction history',transactionDashboard,'crm-view-action'),node('h3','Numbered quotation review'),status);content.append(panel);
   try{
-   const {copy,checks,vehicle,snapshot,raw}=await numberedQuoteReviewData(client,inquiry,quoteId);if(!panel.isConnected)return;
+   const {copy,checks,vehicle,snapshot,raw,paymentPlanSource}=await numberedQuoteReviewData(client,inquiry,quoteId);if(!panel.isConnected)return;
    status.textContent='Prepared — not issued. Internal review only; no customer offer or payment request.';
    const card=node('article',undefined,'record');card.append(node('strong',copy.number),node('div',copy.vehicle),node('small','Prepared: '+new Date(copy.preparedAt).toLocaleString()),node('small','VIN: '+(copy.vin||'Not recorded')));
    const costs=node('dl',undefined,'numbered-review-costs');for(const line of copy.lines)costs.append(node('dt',line.label),node('dd',line.amount));costs.append(node('dt','Total Lakache charges'),node('dd',copy.total));card.append(costs);
@@ -418,7 +454,9 @@ async function open(client,inquiry,reference){
    readiness.append(node('p','Still required: confirm customer identity, vehicle availability and condition, current pricing, applicable terms and approved agreement version. These checks are read-only; no approval is recorded.'),node('p','Issuance disabled. The 48-hour validity period has not started.','review-check-pending'));
    if(snapshot)panel.append(node('p','Reviewed vehicle presentation saved · '+new Date(snapshot.reviewed_at).toLocaleString(),'review-check-ok'));
    if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw),'crm-primary-action'));
-   panel.append(card,stages,readiness,button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
+   panel.append(card,stages,readiness);
+   if(/QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(paymentRehearsal(paymentPlanSource));
+   panel.append(button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
   }catch{if(panel.isConnected)status.textContent='Numbered quotation review unavailable. Reopen the inquiry and check the current buyer, saved snapshot and access.'}
  }
 
@@ -541,7 +579,7 @@ function installMfaSetup(client){
  const header=document.getElementById('workspace-secondary')||document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
 }
-window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber,numberedQuoteReviewEnabled,numberedQuoteReview,numberedQuoteReviewData,customerQuotePreviewEnabled,customerQuoteVehicle,parseVehicleFeatures,featureMethod};
+window.LakacheAcquisition={enabled,open,mfaSetupEnabled,setupMfa,installMfaSetup,quoteDraftEnabled,quoteMath,quoteMoney,prepareQuoteWorkingCopy,planQuotePayments,rehearsePaymentStages,transactionDashboardEnabled,transactionRows,transactionData,numberedQuotePreparationEnabled,reserveQuoteNumber,numberedQuoteReviewEnabled,numberedQuoteReview,numberedQuoteReviewData,customerQuotePreviewEnabled,customerQuoteVehicle,parseVehicleFeatures,featureMethod};
 })();
 
 
