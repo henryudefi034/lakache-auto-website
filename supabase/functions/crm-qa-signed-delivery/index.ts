@@ -1,4 +1,5 @@
 import {renderPracticePdf} from './document.mjs';
+import {renderSignedPracticeV2} from './signed-practice-v2.mjs';
 const preview='https://wxaktlpviyzwxhfqsexq.supabase.co';
 const resp=(status,message)=>new Response(JSON.stringify({status:message}),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 Deno.serve(async(req)=>{
@@ -18,7 +19,7 @@ Deno.serve(async(req)=>{
  let state='failed',provider=null;
  try{
   if(job.recipient!=='henryu@lakacheautos.com'||job.snapshot.receipt_id!==receipt)throw Error('recipient mismatch');
-  const pdf=renderPracticePdf(job.snapshot);
+  const pdf=job.snapshot.document_version==='qa-agreement-rehearsal-v2'?renderSignedPracticeV2(job.snapshot):renderPracticePdf(job.snapshot);
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',pdf));
   const hash=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
   const base64=btoa(String.fromCharCode(...pdf));
