@@ -72,6 +72,21 @@ module.exports=async function(browser){
   assert.equal(await p.locator('#support-actions a[href^="https://wa.me/12025550101"]').count(),3);
   await p.locator('#confirm-quote').click();
   await p.getByRole('heading',{name:'Review the sample agreement'}).waitFor();
+  // Agreement redesign: server amounts, clear informational shipping state, responsive ordering.
+  assert.equal(await p.locator('#agreement-total').innerText(),'$34,200.00 USD');
+  assert.equal(await p.locator('#agreement-first').innerText(),'$30,500.00 USD');
+  assert.equal(await p.locator('#agreement-inland').innerText(),'$700.00');
+  assert.equal(await p.locator('#agreement-ocean').innerText(),'$3,000.00');
+  assert.equal(await p.locator('#agreement-shipping-amount').innerText(),'$3,000.00');
+  assert.equal(await p.locator('#agreement-other-row').isVisible(),false);
+  assert.equal(await p.locator('.shipping-options input,.shipping-options button').count(),0);
+  assert.match(await p.locator('.agreement-shipping').innerText(),/No shipping method or upgrade is selected or charged here/);
+  assert.match(await p.locator('#sample-terms').textContent(),/This is a practice agreement, not a contract\./);
+  const shipping=await p.locator('.agreement-shipping').boundingBox(), price=await p.locator('.agreement-summary').boundingBox(), termsBox=await p.locator('.agreement-terms').boundingBox(), action=await p.locator('.review-action-panel').boundingBox();
+  assert.ok(width>800?price.x>shipping.x&&action.x>termsBox.x:shipping.y<price.y&&price.y<termsBox.y&&termsBox.y<action.y,'agreement layout '+width);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'agreement horizontal overflow '+width);
+  if(process.env.QA_CAPTURE_AGREEMENT==='1')await p.screenshot({path:'tmp-agreement-'+width+'.png',fullPage:true});
+
   assert.equal(await p.locator('#confirm-agreement').isEnabled(),false);
   await p.getByText('I have read and understood this sample agreement.',{exact:true}).click();
   assert.equal(await p.locator('#confirm-agreement').isEnabled(),true);

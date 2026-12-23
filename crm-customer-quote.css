@@ -99,3 +99,65 @@ main{max-width:1440px;padding-top:30px}.quote-heading{margin:0 0 20px}
  #quote.package-print #review-title,#quote.package-print #review-flow>.note,#quote.package-print #review-status,#quote.package-print #review-flow button,#quote.package-print .package-help{display:none!important}
  #quote.package-print .receipt-details>div{break-inside:avoid}
 }
+
+/* Agreement review workspace. Reuses the existing, server-verified amounts and unchanged practice text. */
+@media screen {
+ #quote.agreement-mode .quote-heading,#quote.agreement-mode .quote-grid{max-width:none}
+ #quote.agreement-mode #review-flow{
+  display:grid;grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);
+  grid-template-areas:"heading heading" "shipping summary" "terms action";gap:18px;align-items:start;
+  padding:0;border:0;background:transparent;box-shadow:none;margin-bottom:18px
+ }
+ #quote.agreement-mode .review-heading{grid-area:heading;border-left:4px solid #d39726;background:var(--warn);color:var(--warnText);padding:12px 16px;border-radius:8px}
+ #quote.agreement-mode .review-heading h2{font-size:18px;margin:0 0 3px}
+ #quote.agreement-mode .review-heading .note{color:inherit;margin:0;font-size:14px}
+ #quote.agreement-mode #review-status:empty{display:none}
+ #quote.agreement-mode #review-status{margin:7px 0 0;color:inherit}
+ #quote.agreement-mode #agreement-document{display:contents}
+ #quote.agreement-mode .agreement-card,#quote.agreement-mode .review-action-panel{background:var(--card);border:1px solid var(--line);box-shadow:0 2px 4px #1019270a;border-radius:10px;padding:20px;min-width:0;margin:0}
+ #quote.agreement-mode .agreement-shipping{grid-area:shipping}
+ #quote.agreement-mode .agreement-summary{grid-area:summary;display:block}
+ #quote.agreement-mode .agreement-terms{grid-area:terms}
+ #quote.agreement-mode .review-action-panel{grid-area:action}
+ #quote.agreement-mode .agreement-card h3{font-size:21px;margin:0 0 12px}
+ #quote.agreement-mode .agreement-price{display:block;text-align:left;font-size:clamp(26px,3vw,34px);line-height:1.25;letter-spacing:-.03em;color:var(--text)}
+ #quote.agreement-mode .agreement-summary .note{margin:4px 0 16px}
+ #quote.agreement-mode .agreement-stages>div{display:flex;align-items:start;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+ #quote.agreement-mode .agreement-stages dt{font-size:15px;color:var(--text)}
+ #quote.agreement-mode .agreement-stages dd{font-size:15px;flex-shrink:0}
+ #quote.agreement-mode .agreement-exclusions{border-left:3px solid #d39726;background:var(--warn);color:var(--warnText);padding:12px;border-radius:7px;font-size:14px;margin:10px 0 0}
+ .shipping-quote{display:flex;justify-content:space-between;gap:12px;padding:14px;background:var(--wash);border-radius:8px}
+ .shipping-quote>strong{flex:none;color:var(--blue)}.shipping-quote p,.shipping-options p{margin:4px 0 0;color:var(--muted);font-size:14px}
+ .shipping-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+ .shipping-options>div{border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+ #quote.agreement-mode .agreement-terms h4{font-size:16px;margin:0 0 9px}
+ #quote.agreement-mode .document-heading{margin-bottom:14px}
+ #quote.agreement-mode .document-heading h3{margin:6px 0 8px}
+ #quote.agreement-mode #agreement-vehicle{font-size:15px;font-weight:650;margin-top:4px}
+ #quote.agreement-mode #sample-terms{font-size:16px;line-height:1.75}
+ #quote.agreement-mode .review-action-panel h3{margin:0 0 12px;font-size:20px}
+ #quote.agreement-mode .review-action-panel input[type=text]{background:var(--card);color:var(--text)}
+ #quote.agreement-mode .review-action-panel button{min-height:48px}
+ #quote.agreement-mode #assistance{width:calc((100% - 18px) / 2.8);min-width:340px;margin-left:auto}
+ @media(max-width:800px) {
+  #quote.agreement-mode #review-flow{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "shipping" "summary" "terms" "action";gap:14px}
+  #quote.agreement-mode #assistance{width:100%;min-width:0;margin-left:0}
+  #quote.agreement-mode .agreement-card,#quote.agreement-mode .review-action-panel{padding:16px}
+  #quote.agreement-mode .agreement-price{font-size:30px}
+ }
+ @media(max-width:400px) {
+  .shipping-quote{flex-direction:column;gap:4px}
+  .shipping-options{grid-template-columns:1fr}
+  #quote.agreement-mode .agreement-stages>div{gap:6px}
+  #quote.agreement-mode .agreement-stages dt,#quote.agreement-mode .agreement-stages dd{font-size:14px}
+ }
+}
+@media print{
+ #quote.agreement-mode .review-heading{display:none!important}
+ #quote.agreement-mode .agreement-card{border:0;box-shadow:none;padding:0;margin:12pt 0;break-inside:avoid}
+ #quote.agreement-mode .agreement-summary{display:block;background:white}
+ #quote.agreement-mode .agreement-stages>div{display:flex;justify-content:space-between;border-bottom:1px solid #aaa;padding:5pt 0}
+ #quote.agreement-mode .shipping-options{display:none}
+ #quote.agreement-mode .agreement-shipping{display:none}
+ #quote.agreement-mode .agreement-exclusions{margin:8pt 0}
+}
