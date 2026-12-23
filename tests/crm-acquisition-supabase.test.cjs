@@ -140,6 +140,8 @@ async function main(){
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_signatures.sql');
   assert.throws(()=>sql('-f','supabase/preview-only/crm_qa_verified_handoff.sql'),'explicit deployment guard required');
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_qa_verified_handoff.sql');
+  assert.throws(()=>sql('-f','supabase/preview-only/crm_qa_verified_recipient_handoff.sql'),'explicit recipient guard required');
+  sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_qa_verified_recipient_handoff.sql');
   const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
     (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
      purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at,purchase_method,vehicle_features)
@@ -167,6 +169,11 @@ async function main(){
   const lookup=(c,id=quoteId)=>c.rpc('crm_qa_verified_handoff',{p_quote:id});
   for(const c of [anon,other,recipient,unrelated])assert.ok((await lookup(c)).error,'nonstaff handoff denied');
   assert.equal(ok(await lookup(staff),'staff verified handoff')[0].access_reference,ref);
+  const recipientLookup=(c,email=recipientEmail)=>c.rpc('crm_qa_verified_recipient_handoff',{p_quote:quoteId,p_email:email});
+  for(const c of [anon,other,recipient,unrelated])assert.ok((await recipientLookup(c)).error,'nonstaff recipient handoff denied');
+  assert.equal(ok(await recipientLookup(staff),'matched email')[0].access_reference,ref);
+  assert.deepEqual(ok(await recipientLookup(staff,unrelatedEmail),'wrong email'),[]);
+  assert.deepEqual(ok(await recipientLookup(staff,''),'missing email'),[]);
   assert.deepEqual(ok(await lookup(staff,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'unknown quote'),[]);
   sql('-c',`update public.crm_qa_recipient_quotes set purchase_usd=purchase_usd+1 where access_reference='${ref}'`);
   assert.deepEqual(ok(await lookup(staff),'mismatched projection'),[]);
@@ -240,11 +247,13 @@ async function main(){
   }
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()-interval '1 second' where access_reference='${ref}'`);
   assert.deepEqual(ok(await lookup(staff),'expired handoff'),[]);
+  assert.deepEqual(ok(await recipientLookup(staff),'expired recipient handoff'),[]);
   assert.deepEqual(ok(await get(recipient),'expired link'),[]);
   assert.deepEqual(ok(await signatureRead(recipient),'expired signature'),[]);
   for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'expired receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()+interval '10 minutes',revoked_at=now() where access_reference='${ref}'`);
   assert.deepEqual(ok(await lookup(staff),'revoked handoff'),[]);
+  assert.deepEqual(ok(await recipientLookup(staff),'revoked recipient handoff'),[]);
   assert.deepEqual(ok(await get(recipient),'revoked link'),[]);
   assert.deepEqual(ok(await signatureRead(recipient),'revoked signature'),[]);
   for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'revoked receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
