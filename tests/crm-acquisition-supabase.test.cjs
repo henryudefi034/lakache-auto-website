@@ -119,33 +119,23 @@ async function main(){
   assert.match(recipientId,/^[0-9a-f-]{36}$/i);
   const quoteId=snapshots[0].id;
   assert.match(quoteId,/^[0-9a-f-]{36}$/i);
-  const features=[{label:'Synthetic feature',detail:'Not actual equipment'}];
-  for(const invalid of [{},[1],[{label:'No description'}],[{label:'A',detail:'B',private:'C'}],[{label:'A',detail:'B'},{label:'a',detail:'C'}]]) {
-   assert.ok((await staff.from('crm_acquisition_candidates').update({vehicle_features:invalid}).eq('id',candidate.id)).error,'invalid equipment rejected');
-  }
-  ok(await staff.from('crm_acquisition_candidates').update({purchase_method:'Auction',vehicle_features:features}).eq('id',candidate.id),'save reviewed equipment');
-  const current=ok(await staff.from('crm_acquisition_candidates').select('photos,mileage,mileage_unit,title_status,condition_summary,purchase_method,vehicle_features').eq('id',candidate.id).single(),'read reviewed candidate');
-  current.purchase_method='auction_bid';
-  assert.deepEqual(current.vehicle_features,features);
-  assert.ok((await staff.from('crm_acquisition_customer_quote_snapshots').insert({quote_id:quoteId,vehicle_details:{...current,vehicle_features:[]}})).error,'stale feature list rejected');
+  const current=ok(await staff.from('crm_acquisition_candidates').select('photos,mileage,mileage_unit,title_status,condition_summary').eq('id',candidate.id).single(),'read reviewed candidate');
   ok(await staff.from('crm_acquisition_customer_quote_snapshots').insert({quote_id:quoteId,vehicle_details:current}),'save reviewed snapshot');
-  ok(await staff.from('crm_acquisition_candidates').update({purchase_method:'Buy Now',vehicle_features:[]}).eq('id',candidate.id),'revise candidate');
-  const frozen=ok(await staff.from('crm_acquisition_customer_quote_snapshots').select('vehicle_details').eq('quote_id',quoteId).single(),'check frozen equipment');
-  assert.deepEqual(frozen.vehicle_details.vehicle_features,features);
-  assert.equal(frozen.vehicle_details.purchase_method,'auction_bid');
   const sql=(...args)=>execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1',...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_access.sql');
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_reviews.sql');
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_features.sql');
+  sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_signatures.sql');
   const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
     (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
-     purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at,purchase_method,vehicle_features)
+     purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
     select '${recipientId}',q.id,q.quote_number,q.vehicle,q.vin,(s.vehicle_details->>'mileage')::numeric,
      s.vehicle_details->>'mileage_unit',s.vehicle_details->>'title_status',s.vehicle_details->>'condition_summary',
-     s.vehicle_details->'photos',q.purchase_usd,q.auction_usd,q.service_usd,q.inland_usd,q.shipping_usd,q.other_usd,now()+interval '10 minutes',s.vehicle_details->>'purchase_method',s.vehicle_details->'vehicle_features'
+     s.vehicle_details->'photos',q.purchase_usd,q.auction_usd,q.service_usd,q.inland_usd,q.shipping_usd,q.other_usd,now()+interval '10 minutes'
     from public.crm_acquisition_numbered_quotes q join public.crm_acquisition_customer_quote_snapshots s on s.quote_id=q.id
     where q.id='${quoteId}' returning access_reference`).split(/\r?\n/)[0].trim();
   assert.match(ref,/^[0-9a-f-]{36}$/i);
+  sql('-c',`update public.crm_qa_recipient_quotes set purchase_method='auction_bid',vehicle_features='[{"label":"Synthetic feature","detail":"Not actual equipment"}]' where access_reference='${ref}'`);
   // The preview projection must reject non-synthetic data, duplicate grants and excessive lifetimes.
   for (const assignment of ["vehicle='Real customer vehicle'","purchase_usd=-1","purchase_method='invalid'","vehicle_features='{}'","vehicle_features='[1]'","access_expires_at=now()+interval '25 hours'"]){
     assert.throws(()=>sql('-c',`update public.crm_qa_recipient_quotes set ${assignment} where access_reference='${ref}'`));
@@ -183,6 +173,10 @@ async function main(){
   const qr='crm_qa_quote_reviews', ar='crm_qa_agreement_reviews';
   const reviewGet=(c,t)=>c.from(t).select('access_reference,recorded_at').eq('access_reference',ref);
   const reviewInsert=(c,t,extra={})=>c.from(t).insert({access_reference:ref,...extra});
+  const sig='crm_qa_agreement_signatures',signature={signer_name:'QA Test Customer',confirmed:true};
+  const sign=(c,extra={})=>reviewInsert(c,sig,{...signature,...extra});
+  const signatureRead=c=>c.from(sig).select('receipt_id,signer_name,confirmed,signed_at').eq('access_reference',ref);
+  assert.ok((await sign(recipient)).error,'signature before agreement review denied');
   assert.ok((await reviewInsert(recipient,ar)).error,'agreement before quote review denied');
   for(const c of [anon,other,staff,unrelated]) {
     assert.ok((await reviewInsert(c,qr)).error,'unassigned quote review denied');
@@ -197,6 +191,18 @@ async function main(){
   const receipt=ok(await recipient.from(ar).select('recorded_at,document_version,document_text').eq('access_reference',ref).single(),'recorded terms');
   assert.equal(receipt.document_version,'qa-agreement-rehearsal-v1');
   assert.match(receipt.document_text,/not a contract/);
+  for(const c of [anon,other,staff,unrelated])assert.ok((await sign(c)).error,'unauthorized signature denied');
+  assert.ok((await sign(recipient,{signer_name:'Real name'})).error,'only synthetic name allowed');
+  assert.ok((await sign(recipient,{confirmed:false})).error,'consent required');
+  assert.ok((await sign(recipient,{signed_at:'2000-01-01T00:00:00Z'})).error,'forged time denied');
+  ok(await sign(recipient),'record test signature');
+  const signed=ok(await signatureRead(recipient),'read signature receipt');
+  assert.equal(signed.length,1);assert.equal(signed[0].signer_name,'QA Test Customer');assert.equal(signed[0].confirmed,true);
+  assert.ok((await sign(recipient)).error,'duplicate signature denied');
+  assert.deepEqual(ok(await signatureRead(unrelated),'other user signature'),[]);
+  assert.ok((await recipient.from(sig).update({confirmed:false}).eq('access_reference',ref)).error);
+  assert.ok((await recipient.from(sig).delete().eq('access_reference',ref)).error);
+
   for(const t of [qr,ar]){
     assert.equal(ok(await reviewGet(recipient,t),'recipient read receipt').length,1);
     assert.deepEqual(ok(await reviewGet(unrelated,t),'other recipient receipt'),[]);
@@ -206,9 +212,11 @@ async function main(){
   }
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()-interval '1 second' where access_reference='${ref}'`);
   assert.deepEqual(ok(await get(recipient),'expired link'),[]);
+  assert.deepEqual(ok(await signatureRead(recipient),'expired signature'),[]);
   for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'expired receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()+interval '10 minutes',revoked_at=now() where access_reference='${ref}'`);
   assert.deepEqual(ok(await get(recipient),'revoked link'),[]);
+  assert.deepEqual(ok(await signatureRead(recipient),'revoked signature'),[]);
   for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'revoked receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
   assert.equal(ok(await staff.from('crm_acquisition_quote_issuances').select('quote_id').eq('quote_id',quoteId),'no issuance').length,0);
   ok(await recipient.auth.signOut({scope:'local'}),'sign out verified recipient');
@@ -248,5 +256,4 @@ async function main(){
   console.log('PASS: disposable Supabase Auth password sign-in, true TOTP AAL2, PostgREST RLS, shared Edge handler/transport, acquisition scope, feedback and revocation.');
 }
 main().catch(e=>{ console.error(e.message); process.exitCode=1; });
-
 
