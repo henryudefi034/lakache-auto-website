@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Your quotation | Lakache Auto</title><link rel="stylesheet" href="crm-customer-quote.css?v=20261222-signature-package"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Your quotation | Lakache Auto</title><link rel="stylesheet" href="crm-customer-quote.css?v=20261223-agreement-responsive-v1"></head>
 <body>
 <div class="qa">TEST ENVIRONMENT — No actual offer, agreement or payment.</div>
 <header class="portal-header"><div class="header-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">LA</span><div><strong>LAKACHE AUTO</strong><small>CUSTOMER PORTAL</small></div></div>
@@ -36,22 +36,34 @@
         <section class="panel payment"><h2>How you pay — payment milestones</h2><p>Pay in stages. No sourcing credit is assumed.</p><div id="stages"></div><p id="funding-note" class="funding-note"></p><p class="note">Any other expenses must be allocated before a real quotation can be issued.</p></section>
         <section class="panel destination"><h2>What you arrange separately</h2><p>Destination customs, duties, taxes, port and clearing charges are your responsibility. Local delivery is excluded unless separately agreed.</p></section>
     <section id="review-flow" class="panel" aria-labelledby="review-title">
-      <h2 id="review-title">Your next step</h2><p class="note">Practice only — nothing you confirm here is a binding acceptance, signature or payment authorization.</p>
-      
-      <p id="review-status" role="status" aria-live="polite">Checking your progress…</p>
-      <div id="review-quote" hidden><label class="review-check"><input id="quote-check" type="checkbox"> I have reviewed the vehicle details, pricing, and payment stages.</label><button id="confirm-quote" type="button" disabled>I have reviewed my quotation — proceed to agreement →</button></div>
+      <div class="review-heading"><h2 id="review-title">Your next step</h2><p class="note">Practice only — nothing you confirm here is a binding acceptance, signature or payment authorization.</p><p id="review-status" role="status" aria-live="polite">Checking your progress…</p></div>
       <div id="agreement-document" hidden>
-        <div class="document-heading"><span class="eyebrow">Practice document · QA only</span><h3>Vehicle acquisition &amp; export service agreement</h3><p id="agreement-reference"></p></div>
-        <div class="agreement-summary"><strong id="agreement-vehicle"></strong><span>Total quoted to Lakache Auto</span><strong id="agreement-total"></strong><span>Before purchase or bidding</span><strong id="agreement-first"></strong></div>
-        <h3>Sample agreement terms</h3><div class="sample-terms" id="sample-terms"></div>
-        <p class="note">This is a rehearsal of reviewing and signing. The final approved service agreement and cancellation/refund schedule are not yet available for signature.</p>
+        <section class="agreement-shipping agreement-card" aria-labelledby="agreement-shipping-title">
+          <h3 id="agreement-shipping-title">Shipping arrangements</h3>
+          <div class="shipping-quote"><div><strong>Ocean shipping included in this quotation</strong><p>Shipping method and final availability must be confirmed with your representative.</p></div><strong id="agreement-shipping-amount"></strong></div>
+          <div class="shipping-options"><div><strong>Sealed container</strong><p>Vehicle is secured inside a steel container.</p></div><div><strong>RoRo (roll-on / roll-off)</strong><p>Vehicle is driven onto and off the vessel.</p></div></div>
+          <p class="note">Options are informational only. No shipping method or upgrade is selected or charged here.</p>
+        </section>
+        <section class="agreement-summary agreement-card" aria-label="Agreement payment breakdown">
+          <h3>Total to Lakache Auto</h3><strong id="agreement-total" class="agreement-price"></strong><p id="agreement-price-note" class="note"></p>
+          <dl class="agreement-stages"><div><dt>Step 1: Before purchase or bidding</dt><dd id="agreement-first"></dd></div><div><dt>Step 2: Inland US transportation</dt><dd id="agreement-inland"></dd></div><div><dt>Step 3: Ocean shipping</dt><dd id="agreement-ocean"></dd></div><div id="agreement-other-row" hidden><dt>Other expenses</dt><dd id="agreement-other"></dd></div></dl>
+          <p class="agreement-exclusions">Destination customs, duties, clearing and port charges are not included. Local delivery is excluded unless separately agreed.</p>
+        </section>
+        <section class="agreement-terms agreement-card" aria-labelledby="agreement-terms-title">
+          <div class="document-heading"><span class="eyebrow">Practice document · QA only</span><h3 id="agreement-terms-title">Vehicle acquisition &amp; export service agreement</h3><p id="agreement-reference"></p><p id="agreement-vehicle"></p></div>
+          <h4>Sample agreement terms</h4><div class="sample-terms" id="sample-terms"></div>
+          <p class="note">This is a rehearsal of reviewing and signing. The final approved service agreement and cancellation/refund schedule are not yet available for signature.</p>
+        </section>
       </div>
+      <div class="review-action-panel">
+      <div id="review-quote" hidden><label class="review-check"><input id="quote-check" type="checkbox"> I have reviewed the vehicle details, pricing, and payment stages.</label><button id="confirm-quote" type="button" disabled>I have reviewed my quotation — proceed to agreement →</button></div>
       <div id="review-agreement" hidden><h3>Review the sample agreement</h3><p>Read the sample terms above. If you need help, your representative can explain them.</p><label class="review-check"><input id="agreement-check" type="checkbox"> I have read and understood this sample agreement.</label><button id="confirm-agreement" type="button" disabled>Continue to practice signature →</button></div>
       <div id="review-signature" hidden><h3>Confirm your practice signature</h3><p>For this test, use the fictional name shown below. Do not enter your real name or signature.</p><label for="signature-name">Type QA Test Customer</label><input id="signature-name" type="text" autocomplete="off" maxlength="40" placeholder="QA Test Customer"><label class="review-check"><input id="signature-check" type="checkbox"> I intend to record a test signature on this sample agreement. I understand it is not binding.</label><button id="confirm-signature" type="button" disabled>Record practice signature →</button></div>
       <div id="review-done" hidden><div class="receipt-heading"><span aria-hidden="true">✓</span><div><h3>Practice signature complete</h3><p>Your test signature has been recorded.</p></div></div><dl id="signature-receipt" class="receipt-details"></dl><p id="review-receipt"></p><p class="note">No real agreement has been signed. No payment is due and no vehicle purchase or bid is authorized.</p><button id="print-package" type="button" class="secondary">Print / Save complete practice package PDF</button><p class="note package-help">Includes your quotation, sample agreement and practice signature receipt in one document.</p></div>
       <button id="back-quote" type="button" class="secondary" hidden>← View quotation details</button>
       <button id="return-agreement" type="button" class="secondary" hidden>Return to agreement →</button>
       <button id="print-bottom" type="button" class="secondary">Print / Save full quotation PDF</button>
+      </div>
     </section>
     <section id="assistance" class="panel assistance" tabindex="-1"><h2>Need assistance?</h2><div class="support-person"><div class="support-avatar" aria-hidden="true" id="support-avatar">LA</div><div><strong id="support-name">Your Lakache Auto representative</strong><p>We are ready to help with your quotation.</p></div></div><div id="support-actions" class="support-actions"></div><p id="support-unavailable" class="note">Contact your representative using the contact details you already have. Direct contact links are not configured yet.</p><p id="access-expiry"></p><button id="recheck" class="secondary">Check access again</button></section>
       </div>
@@ -66,7 +78,7 @@
 </dialog>
 </main>
 <footer>Lakache Auto · Vehicle acquisition &amp; export services</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script><script src="crm-customer-quote-config.js" defer></script><script src="crm-customer-quote.js?v=20261222-signature-package" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script><script src="crm-customer-quote-config.js" defer></script><script src="crm-customer-quote.js?v=20261223-agreement-responsive-v1" defer></script>
 </body></html>
 
 
