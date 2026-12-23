@@ -18,34 +18,65 @@
  let terms=legacyTerms,version=legacyVersion;
  const reviewFields={quote:'access_reference,recorded_at',agreement:'access_reference,recorded_at,document_version,document_text',signature:'access_reference,receipt_id,signer_name,confirmed,signed_at'};
  by('sample-terms').textContent=terms;
- function block(message,showForm=false){serial++;shown=false;clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;renderSupport(null);by('progress-nav').hidden=true;by('print-header').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','quote-meta','total','subtotal','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
+ function block(message,showForm=false){serial++;shown=false;closeSupport();clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;renderSupport(null);by('progress-nav').hidden=true;by('print-header').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','quote-meta','total','subtotal','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  // Approved representative contacts come from the verified quote, never from auth metadata.
  const localSupport=(localPage&&localDb)?(cfg?.support||{}):{}, phoneFormat=/^\+[1-9][0-9]{7,14}$/;
  function helpLink(parent,label,href,kind=''){const a=el('a',label);a.href=href;a.className='support-link '+kind;a.rel='noopener noreferrer';parent.append(a);return a;}
+ let supportKey=null, supportEmail='';
+ const supportMessages={
+   'Email support':'Hello Lakache Auto, I need assistance with my quotation.',
+   'Ask a question':'Hello Lakache Auto, I have a question about my vehicle quotation.',
+   'Request video walkthrough':'Hello Lakache Auto, I would like to request a video walkthrough of my quoted vehicle.'
+ };
+ function closeSupport(){by('support-composer').hidden=true;for(const id of ['support-recipient','support-subject','support-message'])by(id).value='';by('support-mail-app').removeAttribute('href');by('support-feedback').textContent='';}
+ function updateSupportDraft(){
+   if(!shown||!supportEmail||by('support-composer').hidden)return;
+   by('support-mail-app').href='mailto:'+supportEmail+'?subject='+encodeURIComponent(by('support-subject').value.replace(/[\r\n]/g,' '))+'&body='+encodeURIComponent(by('support-message').value);
+ }
+ function openSupport(label){
+   if(!shown||!supportEmail)return;
+   by('support-composer').hidden=false;by('support-composer-heading').textContent=label;by('support-recipient').value=supportEmail;
+   by('support-subject').value=label+' — '+by('quote-number').textContent;by('support-message').value=supportMessages[label]+'\n\nQuotation: '+by('quote-number').textContent+'\n\n';
+   by('support-feedback').textContent='';updateSupportDraft();by('support-composer-heading').focus();by('support-composer').scrollIntoView({block:'nearest'});
+ }
+ function supportButton(target,label){const b=el('button',label);b.type='button';b.className='support-link';b.addEventListener('click',()=>openSupport(label));target.append(b);}
+ async function copySupport(kind){
+   if(!shown||!supportEmail||by('support-composer').hidden)return;
+   const email=supportEmail;const draft=kind==='address'?email:'To: '+email+'\nSubject: '+by('support-subject').value+'\n\n'+by('support-message').value;
+   try{await navigator.clipboard.writeText(draft);if(shown&&supportEmail===email&&!by('support-composer').hidden)by('support-feedback').textContent=kind==='address'?'Email address copied.':'Email draft copied. Paste it into your email application.';}
+   catch{if(shown&&supportEmail===email&&!by('support-composer').hidden){by(kind==='address'?'support-recipient':'support-message').select();by('support-feedback').textContent='Clipboard unavailable. Select and copy the text manually.';}}
+ }
  function renderSupport(assigned){
    const support=assigned&&typeof assigned==='object'?assigned:localSupport;
    const name=typeof support.name==='string'&&support.name.trim()===support.name&&support.name.length<=60?support.name:'';
    const phone=typeof support.phone==='string'&&phoneFormat.test(support.phone)?support.phone:'';
    const whatsapp=typeof support.whatsapp==='string'&&phoneFormat.test(support.whatsapp)?support.whatsapp:'';
    const email=typeof support.email==='string'&&support.email.length<=80&&/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(support.email)?support.email:'';
+   const key=JSON.stringify([name,phone,whatsapp,email]);if(key===supportKey)return;supportKey=key;supportEmail=email;closeSupport();
    by('support-name').textContent=name?name+' · Lakache Auto':'Your Lakache Auto representative';
    by('support-avatar').textContent=name?name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase():'LA';
    by('header-phone').textContent=phone?'Call '+phone:'';
    for(const id of ['support-actions','access-support'])by(id).replaceChildren();
-   const targets=[by('support-actions'),...(localPage&&localDb?[by('access-support')]:[])];
-   for(const target of targets){if(phone){helpLink(target,'Call '+phone,'tel:'+phone);helpLink(target,'Text support','sms:'+phone);}if(whatsapp)helpLink(target,'WhatsApp chat','https://wa.me/'+whatsapp.slice(1),'whatsapp');if(email)helpLink(target,'Email support','mailto:'+email);}
+   const target=by('support-actions');
+   if(phone){helpLink(target,'Call '+phone,'tel:'+phone);helpLink(target,'Text support','sms:'+phone);}if(whatsapp)helpLink(target,'WhatsApp chat','https://wa.me/'+whatsapp.slice(1),'whatsapp');if(email)supportButton(target,'Email support');
+   if(localPage&&localDb&&email)helpLink(by('access-support'),'Email support','mailto:'+email);
    by('support-unavailable').hidden=!!(phone||whatsapp||email);
    const print=by('support-print');print.hidden=!(name&&(phone||whatsapp||email));print.textContent=print.hidden?'':['Representative: '+name,phone?'Phone: '+phone:'',whatsapp?'WhatsApp: '+whatsapp:'',email?'Email: '+email:''].filter(Boolean).join(' · ');
-   for(const [label,message] of [['Ask a question','Hello Lakache Auto, I have a question about my vehicle quotation.'],['Request video walkthrough','Hello Lakache Auto, I would like to request a video walkthrough of my quoted vehicle.']]){
-     const href=whatsapp?'https://wa.me/'+whatsapp.slice(1)+'?text='+encodeURIComponent(message):email?'mailto:'+email+'?subject='+encodeURIComponent(label)+'&body='+encodeURIComponent(message):phone?'sms:'+phone+'?body='+encodeURIComponent(message):'';
-     if(href)helpLink(by('support-actions'),label,href);
+   for(const label of ['Ask a question','Request video walkthrough']){
+     if(email){supportButton(target,label);continue;}
+     const message=supportMessages[label],href=whatsapp?'https://wa.me/'+whatsapp.slice(1)+'?text='+encodeURIComponent(message):phone?'sms:'+phone+'?body='+encodeURIComponent(message):'';
+     if(href)helpLink(target,label,href);
    }
  }
+ by('support-close').addEventListener('click',()=>{closeSupport();by('assistance').focus();});
+ by('support-copy-address').addEventListener('click',()=>copySupport('address'));
+ by('support-copy-message').addEventListener('click',()=>copySupport('message'));
+ for(const id of ['support-subject','support-message'])by(id).addEventListener('input',updateSupportDraft);
  renderSupport(null);
  function helpFocus(){const section=shown?by('assistance'):by('access-help');section.scrollIntoView({block:'start'});section.focus({preventScroll:true});}
  by('help-header').addEventListener('click',helpFocus);
- by('walkthrough-gallery').addEventListener('click',()=>{helpFocus();});
+ by('walkthrough-gallery').addEventListener('click',()=>{helpFocus();if(shown&&supportEmail)openSupport('Request video walkthrough');});
  // Printing is an authenticated action; no public PDF endpoint is created.
  function printQuote(){if(shown&&!by('quote').hidden){by('quote').classList.remove('package-print');window.print();}}
  function printPackage(){if(!shown||by('quote').hidden||reviewStep!==4||by('review-done').hidden)return;by('quote').classList.add('package-print');try{window.print();}catch(e){by('quote').classList.remove('package-print');throw e;}}
@@ -125,7 +156,7 @@
      const {data,error}=await client.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',link).maybeSingle();
      if(call!==serial)return;
      if(error||!data){block(channel==='sms'?'This quotation is not available to this mobile number, or viewing access has ended. Contact your representative.':'This quotation is not available to this email address, or viewing access has ended. Contact your representative.');return;}
-     renderSupport(null);render(data);if(typeof client.rpc==='function'){try{const rep=await client.rpc('crm_qa_customer_representative',{p_reference:link});if(call!==serial||!shown)return;renderSupport(rep.error?null:rep.data);}catch{if(call!==serial||!shown)return;renderSupport(null);}}await loadReviews(call);
+     if(!shown)renderSupport(null);render(data);if(typeof client.rpc==='function'){try{const rep=await client.rpc('crm_qa_customer_representative',{p_reference:link});if(call!==serial||!shown)return;renderSupport(rep.error?null:rep.data);}catch{if(call!==serial||!shown)return;renderSupport(null);}}await loadReviews(call);
    }catch{if(call===serial)block('Quotation access is unavailable. Contact your representative.');}
  }
  if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
