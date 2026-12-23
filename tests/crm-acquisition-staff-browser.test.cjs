@@ -16,7 +16,7 @@ const rows={
   crm_acquisition_numbered_quotes:[{id:'quote-test',inquiry_id:'inquiry-one',buyer_id:'buyer-one',quote_number:'LAQ-2026-0123456789ABCDEF',source_estimate_id:'draft-one',candidate_id:'candidate-one',vehicle:'Synthetic Highlander — QA ONLY',vin:'00000000000000000',purchase_usd:'10000',auction_usd:'500',inland_usd:'250',service_usd:'1500',shipping_usd:'1200',other_usd:'0',lakache_total_usd:'13450.00',validity_hours:48,ngn_per_usd:null,fx_date:null,indicative_total_ngn:null,prepared_at:'2026-12-21T00:00:00Z'}],
   crm_admins:[{user_id:'staff-test'}],crm_activities:[]
 };
-const sdk='const rows='+JSON.stringify(rows)+';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},rpc:async(name,args)=>name==="crm_acquisition_prepare_quote"&&args.p_source==="draft-one"&&args.p_inquiry==="inquiry-one"&&args.p_buyer==="buyer-one"&&args.p_candidate==="candidate-one"?({data:"LAQ-2026-0123456789ABCDEF"}):({error:{}}),from(table){const q={insert(value){if(table!=="crm_acquisition_customer_quote_snapshots")return Promise.resolve({error:{}});rows[table]=[{...value,reviewed_at:"2026-12-21T00:00:00Z"}];rows.crm_acquisition_candidates[0].mileage=9999;rows.crm_acquisition_candidates[0].purchase_method="Buy Now";rows.crm_acquisition_candidates[0].vehicle_features=[];return Promise.resolve({data:null})},select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
+const sdk='const rows='+JSON.stringify(rows)+';let lookupCount=0;window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:"staff-test",email:"staff@example.test",user_metadata:{full_name:"Synthetic Admin"}}}}),mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),enroll:async()=>({data:{id:"synthetic-factor",totp:{secret:"SYNTHETICSETUPKEY"}}}),challengeAndVerify:async({code})=>code==="123456"?({data:{}}):({error:{}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:"aal2"}})},onAuthStateChange(){},signOut:async()=>({error:null})},rpc:async(name,args)=>name==="crm_qa_verified_handoff"&&args.p_quote==="quote-test"?({data:++lookupCount===1?[]:[{access_reference:"11111111-2222-4333-8444-555555555555",access_expires_at:new Date(Date.now()+600000).toISOString()}]}):name==="crm_acquisition_prepare_quote"&&args.p_source==="draft-one"&&args.p_inquiry==="inquiry-one"&&args.p_buyer==="buyer-one"&&args.p_candidate==="candidate-one"?({data:"LAQ-2026-0123456789ABCDEF"}):({error:{}}),from(table){const q={insert(value){if(table!=="crm_acquisition_customer_quote_snapshots")return Promise.resolve({error:{}});rows[table]=[{...value,reviewed_at:"2026-12-21T00:00:00Z"}];rows.crm_acquisition_candidates[0].mileage=9999;rows.crm_acquisition_candidates[0].purchase_method="Buy Now";rows.crm_acquisition_candidates[0].vehicle_features=[];return Promise.resolve({data:null})},select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:rows[table]?.[0]||null}),then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject)}};return q}}}};';
 const fixtureConfig='window.LAKACHE_CRM_CONFIG={url:"https://syntheticonly.supabase.co",publishableKey:"sb_publishable_synthetic_only",staffMfaEnrollmentEnabled:true,acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,customerQuotePreviewEnabled:true,acquisitionOrigin:"https://crm-preview.example.test",acquisitionProjectUrl:"https://syntheticonly.supabase.co"};';
 const files=new Set(['crm.html','crm.css','crm-acquisition.css','crm-acquisition.js','crm.js']);
 async function overlap(page){
@@ -183,15 +183,17 @@ async function noOverflow(page,width){
       await customer.getByRole('button',{name:'Back to numbered quotation'}).click();
       await modal.getByText('Issuance disabled. The 48-hour validity period has not started.',{exact:true}).waitFor();
       const sharing=modal.locator('.record').filter({has:page.getByRole('heading',{name:'Quotation sharing rehearsal — QA only'})});
-      const refInput=sharing.getByRole('textbox',{name:'Authorized test access reference'});
+      const verify=sharing.getByRole('button',{name:'Verify authorized test access'});
       const confirm=sharing.getByRole('checkbox');
       const mail=sharing.getByRole('link',{name:'Open test email draft'});
       const wa=sharing.getByRole('link',{name:'Open test WhatsApp draft'});
-      await refInput.fill('invalid');
-      await confirm.check();
+      assert.equal(await confirm.isEnabled(),false);
+      await verify.click();
+      await sharing.getByText('No verified test access is available.',{exact:false}).waitFor();
       assert.equal(await mail.isVisible(),false);
       assert.equal(await sharing.getByRole('textbox',{name:'Test sharing message'}).isVisible(),false);
-      await refInput.fill('11111111-2222-4333-8444-555555555555');
+      await verify.click();
+      await sharing.getByText('Matching test access verified.',{exact:false}).waitFor();
       assert.equal(await confirm.isChecked(),false);
       await confirm.check();
       await mail.waitFor();
@@ -203,7 +205,7 @@ async function noOverflow(page,width){
       assert.ok(!(draft.includes('PRIVATE_SENTINEL')));
       assert.equal(new URL(await mail.getAttribute('href')).searchParams.get('body'),draft);
       assert.equal(new URL(await wa.getAttribute('href')).searchParams.get('text'),draft);
-      await refInput.fill('22222222-2222-4333-8444-555555555555');
+      await confirm.uncheck();
       assert.equal(await mail.isVisible(),false);
       assert(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'sharing rehearsal overflows at '+width);
       await modal.getByRole('button',{name:'Back to transaction history'}).click();

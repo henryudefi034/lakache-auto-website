@@ -90,8 +90,8 @@ async function main(){
   const x=await other.from('crm_acquisition_requests').insert({inquiry_id:inquiry.id});
   assert.ok(x.error,'non-member AAL2 direct write denied');
   ok(await staff.from('crm_acquisition_requests').insert({inquiry_id:inquiry.id,preferred_make:'Toyota',preferred_model:'Highlander'}),'create request');
-  const candidate=ok(await staff.from('crm_acquisition_candidates').insert({inquiry_id:inquiry.id,vehicle:'Synthetic 2024 Highlander',source:'Dealership',listing_url:'https://example.test/private',title_status:'Unknown',condition_summary:'Synthetic',acquisition_estimate:10000,private_note:'PRIVATE_SENTINEL'}).select('id').single(),'create candidate');
-  const draft=ok(await staff.from('crm_acquisition_quote_drafts').insert({inquiry_id:inquiry.id,candidate_id:candidate.id,vehicle:'Synthetic 2024 Highlander',vin:'',purchase_usd:10000,auction_usd:500,inland_usd:200,service_usd:1500,shipping_usd:1300,other_usd:0}).select('id').single(),'save quote estimate');
+  const candidate=ok(await staff.from('crm_acquisition_candidates').insert({inquiry_id:inquiry.id,vehicle:'Synthetic 2024 Highlander — QA ONLY',vin:'00000000000000000',source:'Dealership',listing_url:'https://example.test/private',title_status:'Unknown',condition_summary:'Synthetic',acquisition_estimate:10000,private_note:'PRIVATE_SENTINEL'}).select('id').single(),'create candidate');
+  const draft=ok(await staff.from('crm_acquisition_quote_drafts').insert({inquiry_id:inquiry.id,candidate_id:candidate.id,vehicle:'Synthetic 2024 Highlander — QA ONLY',vin:'00000000000000000',purchase_usd:10000,auction_usd:500,inland_usd:200,service_usd:1500,shipping_usd:1300,other_usd:0}).select('id').single(),'save quote estimate');
   const args={p_source:draft.id,p_inquiry:inquiry.id,p_buyer:buyer.id,p_candidate:candidate.id};
   for(const caller of [anon,other])assert.ok((await caller.rpc('crm_acquisition_prepare_quote',args)).error,'reservation denied');
   const number=ok(await staff.rpc('crm_acquisition_prepare_quote',args),'reserve quote number');
@@ -138,6 +138,8 @@ async function main(){
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_reviews.sql');
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_features.sql');
   sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_customer_quote_signatures.sql');
+  assert.throws(()=>sql('-f','supabase/preview-only/crm_qa_verified_handoff.sql'),'explicit deployment guard required');
+  sql('-c',"set crm.preview_recipient_access='synthetic-preview-only'",'-f','supabase/preview-only/crm_qa_verified_handoff.sql');
   const ref=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
     (recipient_id,quote_id,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,
      purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at,purchase_method,vehicle_features)
@@ -162,6 +164,20 @@ async function main(){
   let assigned;
   for(let i=0;i<10;i++){assigned=await get(recipient);if(!assigned.error)break;await new Promise(r=>setTimeout(r,500))}
   const projection=ok(assigned,'read assigned quotation');
+  const lookup=(c,id=quoteId)=>c.rpc('crm_qa_verified_handoff',{p_quote:id});
+  for(const c of [anon,other,recipient,unrelated])assert.ok((await lookup(c)).error,'nonstaff handoff denied');
+  assert.equal(ok(await lookup(staff),'staff verified handoff')[0].access_reference,ref);
+  assert.deepEqual(ok(await lookup(staff,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'unknown quote'),[]);
+  sql('-c',`update public.crm_qa_recipient_quotes set purchase_usd=purchase_usd+1 where access_reference='${ref}'`);
+  assert.deepEqual(ok(await lookup(staff),'mismatched projection'),[]);
+  sql('-c',`update public.crm_qa_recipient_quotes set purchase_usd=purchase_usd-1 where access_reference='${ref}'`);
+  const secondRef=sql('-At','-c',`insert into public.crm_qa_recipient_quotes
+   (recipient_id,quote_id,quote_number,vehicle,vin,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at)
+   select '${unrelatedUser.id}',quote_id,quote_number,vehicle,vin,photos,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at
+   from public.crm_qa_recipient_quotes where access_reference='${ref}' returning access_reference`).split(/\r?\n/)[0].trim();
+  assert.deepEqual(ok(await lookup(staff),'ambiguous recipient grants'),[]);
+  sql('-c',`update public.crm_qa_recipient_quotes set revoked_at=now() where access_reference='${secondRef}'`);
+  assert.equal(ok(await lookup(staff),'unique grant restored')[0].access_reference,ref);
   assert.equal(projection.length,1);
   assert.equal(projection[0].quote_number,number);
   assert.equal(projection[0].purchase_method,'auction_bid');
@@ -223,10 +239,12 @@ async function main(){
     assert.ok((await recipient.from(t).delete().eq('access_reference',ref)).error);
   }
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()-interval '1 second' where access_reference='${ref}'`);
+  assert.deepEqual(ok(await lookup(staff),'expired handoff'),[]);
   assert.deepEqual(ok(await get(recipient),'expired link'),[]);
   assert.deepEqual(ok(await signatureRead(recipient),'expired signature'),[]);
   for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'expired receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
   sql('-c',`update public.crm_qa_recipient_quotes set access_expires_at=now()+interval '10 minutes',revoked_at=now() where access_reference='${ref}'`);
+  assert.deepEqual(ok(await lookup(staff),'revoked handoff'),[]);
   assert.deepEqual(ok(await get(recipient),'revoked link'),[]);
   assert.deepEqual(ok(await signatureRead(recipient),'revoked signature'),[]);
   for(const t of [qr,ar]){assert.deepEqual(ok(await reviewGet(recipient,t),'revoked receipt'),[]);assert.ok((await reviewInsert(recipient,t)).error);}
