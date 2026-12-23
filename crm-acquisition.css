@@ -126,3 +126,5 @@
 .acquisition-dialog .qa-handoff-actions button{min-height:44px}
 .acquisition-dialog .qa-handoff-actions a:focus-visible{outline:3px solid #4685cd;outline-offset:2px}
 @media(max-width:600px){.acquisition-dialog .qa-handoff-actions>*{width:100%}}
+
+.acquisition-dialog .qa-handoff-panel [hidden]{display:none!important}

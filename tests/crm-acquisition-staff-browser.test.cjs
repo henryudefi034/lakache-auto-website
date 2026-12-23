@@ -190,6 +190,7 @@ async function noOverflow(page,width){
       await refInput.fill('invalid');
       await confirm.check();
       assert.equal(await mail.isVisible(),false);
+      assert.equal(await sharing.getByRole('textbox',{name:'Test sharing message'}).isVisible(),false);
       await refInput.fill('11111111-2222-4333-8444-555555555555');
       assert.equal(await confirm.isChecked(),false);
       await confirm.check();

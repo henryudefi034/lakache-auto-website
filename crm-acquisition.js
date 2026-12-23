@@ -119,7 +119,7 @@ function qaHandoffDraft(copy,reference){
  return {subject,message,email:'mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message),whatsapp:'https://wa.me/?text='+encodeURIComponent(message)};
 }
 function qaHandoffPanel(copy,snapshot,checks){
- const section=node('section',undefined,'record');
+ const section=node('section',undefined,'record qa-handoff-panel');
  section.append(node('h4','Quotation sharing rehearsal — QA only'),node('p','Prepare a test email or WhatsApp message for an operator-provisioned recipient. This does not issue the quotation, grant access, start validity, send a message or record a signature.'));
  if(!snapshot||!checks.every(c=>c.ok)){
   section.append(node('p','Save the reviewed vehicle presentation and resolve all pre-issuance checks first.','review-check-pending'));return section;
