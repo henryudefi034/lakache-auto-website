@@ -106,11 +106,47 @@ function supportCard(r){
  if(typeof r.customer_email==='string'&&/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(r.customer_email)){const reply=el('a','Reply by email');reply.href='mailto:'+r.customer_email+'?subject='+encodeURIComponent('Re: '+r.quote_number);controls.append(reply);const copy=el('button','Copy email','outline');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(r.customer_email);$('support-inbox-status').textContent='Email address copied.';}catch{$('support-inbox-status').textContent='Select and copy the verified email address.';}};controls.append(copy);}
  card.append(heading,meta,body,customer,notification,el('small','Request: '+r.id),controls);return card;
 }
+function communicationHistory(rows){
+ const panel=el('details',undefined,'panel');
+ panel.style.cssText='overflow-wrap:anywhere;margin-bottom:16px';
+ const summary=el('summary','Communication history'+(rows?' ('+rows.length+')':''));
+ summary.style.cssText='cursor:pointer;font-weight:700;padding:10px 0';
+ panel.append(summary);
+ if(!rows){panel.append(el('p','History unavailable. Refresh to try again.'));return panel;}
+ if(!rows.length){panel.append(el('p','No recent activity on your assigned quotations.'));return panel;}
+ const names={whatsapp:'WhatsApp · Practice signature',email:'Practice PDF · Customer email',email_owner:'Practice PDF · Office copy',support:'Support request · Staff email'};
+ const labels={accepted:'Accepted by provider',blocked:'Blocked',queued:'Queued',processing:'Processing',unknown:'Needs review',sent:'Sent',delivered:'Delivered',read:'Read',failed:'Failed'};
+ const stamp=t=>new Date(t).toLocaleString();
+ panel.append(el('p','Latest 100 notifications for assigned quotations. Refresh for updates. Provider acceptance does not confirm delivery.'));
+ for(const row of rows){
+  const item=el('article');item.style.cssText='border-top:1px solid #8995a566;padding:14px 0';
+  const status=el('strong',labels[row.state]||'Unknown');
+  status.style.cssText='display:inline-block;padding:4px 8px;border-radius:6px;background:'+
+   (['read','delivered'].includes(row.state)?'#dcfce7;color:#14532d':row.state==='failed'?'#fee2e2;color:#991b1b':'#e8eef6;color:#173953');
+  const title=el('div');title.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px';
+  title.append(el('strong',names[row.channel]||'Notification'),status);
+  item.append(title,el('p',row.quote_number+' · '+row.vehicle),el('small','Created '+stamp(row.created_at)+' · Updated '+stamp(row.updated_at)));
+  if(row.events?.length){
+   const list=el('ul');
+   for(const event of row.events)list.append(el('li',(labels[event.state]||'Unknown')+' · '+stamp(event.at)));
+   item.append(list);
+  }
+  item.append(el('div',(row.channel==='support'?'Request ':'Receipt ')+row.reference));panel.append(item);
+ }
+ return panel;
+}
 async function loadSupportInbox(){
  if(!supportPreview||!admin||!$('support-inbox').open)return;
- const token=++supportInboxEpoch;$('support-inbox-list').replaceChildren();$('support-inbox-status').textContent='Loading messages…';
- try{const {data,error}=await client.rpc('crm_qa_list_support');if(token!==supportInboxEpoch||!admin||!$('support-inbox').open)return;if(error||!Array.isArray(data))throw Error();$('support-inbox-status').textContent=data.length?data.length+' recent requests':'No messages assigned to you.';for(const r of data)$('support-inbox-list').append(supportCard(r));}
- catch{if(token===supportInboxEpoch)$('support-inbox-status').textContent='Messages unavailable. Complete staff MFA verification and try again.';}
+ const token=++supportInboxEpoch,list=$('support-inbox-list'),status=$('support-inbox-status');
+ const expanded=list.querySelector('details')?.open;
+ list.replaceChildren();status.textContent='Loading messages…';
+ const [requests,history]=await Promise.allSettled(['crm_qa_list_support','crm_qa_communication_history'].map(name=>client.rpc(name)));
+ if(token!==supportInboxEpoch||!admin||!$('support-inbox').open)return;
+ const rows=r=>r.status==='fulfilled'&&!r.value.error&&Array.isArray(r.value.data)?r.value.data:null;
+ const data=rows(requests),panel=communicationHistory(rows(history));
+ panel.open=!!expanded;list.append(panel);
+ status.textContent=!data?'Messages unavailable. Check MFA and refresh.':data.length?data.length+' recent requests':'No messages assigned to you.';
+ for(const r of data||[])list.append(supportCard(r));
 }
 $('support-inbox-open').hidden=!supportPreview;$('support-inbox-open').onclick=()=>{if(!admin||!supportPreview)return;$('support-inbox').showModal();loadSupportInbox();};
 $('support-inbox-refresh').onclick=loadSupportInbox;$('support-inbox-close').onclick=clearSupportInbox;$('support-inbox').addEventListener('close',()=>{supportInboxEpoch++;$('support-inbox-list').replaceChildren();$('support-inbox-status').textContent='';});
