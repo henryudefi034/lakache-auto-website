@@ -18,7 +18,7 @@
  let terms=legacyTerms,version=legacyVersion;
  const reviewFields={quote:'access_reference,recorded_at',agreement:'access_reference,recorded_at,document_version,document_text',signature:'access_reference,receipt_id,signer_name,confirmed,signed_at'};
  by('sample-terms').textContent=terms;
- function block(message,showForm=false){serial++;shown=false;closeSupport();clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;renderSupport(null);by('progress-nav').hidden=true;by('print-header').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','quote-meta','total','subtotal','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
+ function block(message,showForm=false){if(preview)by("wa-choice")?.remove();serial++;shown=false;closeSupport();clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;renderSupport(null);by('progress-nav').hidden=true;by('print-header').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','quote-meta','total','subtotal','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  // Approved representative contacts come from the verified quote, never from auth metadata.
  const localSupport=(localPage&&localDb)?(cfg?.support||{}):{}, phoneFormat=/^\+[1-9][0-9]{7,14}$/;
@@ -170,6 +170,46 @@
    by('access').hidden=true;by('quote').hidden=false;shown=true;by('signout').hidden=false;by('progress-nav').hidden=false;by('print-header').hidden=false;
    clearTimeout(timer);timer=setTimeout(()=>block('Your viewing access has ended. Contact your representative.'),Math.min(expiry-Date.now(),2147483647));
  }
+ function waPreference(view){
+   if(!preview || !shown || view!==serial)return;
+   const root=el('div');root.id='wa-choice';
+   const heading=el('h2','WhatsApp updates (optional)');
+   const help=el('p','Email works without WhatsApp. You can withdraw here or reply STOP. Messages already sent cannot be recalled.');
+   const label=el('label');label.className='review-check';
+   const check=el('input');check.type='checkbox';
+   const description=el('span');
+   label.append(check,description);
+   const save=el('button','Save preference');save.type='button';save.className='secondary';
+   const status=el('p');status.setAttribute('role','status');
+   root.append(heading,label,help,save,status);
+   by('wa-choice')?.remove();
+   by('assistance').insertBefore(root,by('assistance').firstElementChild);
+   let prior=false,busy=false,failed=false;
+   function sync(){
+     check.disabled=busy||failed;
+     save.disabled=busy||(!failed&&check.checked===prior);
+     save.textContent=failed?'Check preference again':prior&&!check.checked?'Withdraw consent':'Save preference';
+   }
+   async function update(action){
+     if(busy||!shown||view!==serial)return;
+     busy=true;sync();status.textContent=action==='status'?'Checking preference…':'Saving…';
+     try{
+       const {data,error}=await client.rpc('crm_qa_wa_preference',{p_reference:link,p_action:action,p_version:'wa-qa-v1'});
+       if(!shown||view!==serial||!root.isConnected)return;
+       if(error)throw error;
+       if(data===null){root.remove();return;}
+       if(typeof data.enabled!=='boolean'||!/^\d{4}$/.test(data.last4))throw Error();
+       failed=false;prior=check.checked=data.enabled;
+       description.textContent='Send me WhatsApp messages from Lakache Auto when I sign practice agreements. Test number ending in '+data.last4+'.';
+       status.textContent=(action==='status'?'':'Saved. ')+(prior?'WhatsApp is on for future practice signatures.':'WhatsApp is off.');
+     }catch{
+       failed=true;status.textContent='Could not confirm your preference. Check again or contact sales@lakacheautos.com to opt out.';
+     }finally{busy=false;sync();}
+   }
+   check.addEventListener('change',()=>{sync();status.textContent=check.checked===prior?(prior?'WhatsApp is on.':'WhatsApp is off.'):'Unsaved change. Use the button below the checkbox to confirm.';});
+   save.addEventListener('click',()=>update(failed?'status':check.checked?'grant':'withdraw'));
+   update('status');
+ }
  function signatureReady(){return by('signature-name').value.trim()==='QA Test Customer'&&by('signature-check').checked;}
  // On wide screens the agreement uses two independently stacked columns.
  // Preserve the original document order for mobile, quotation reference and printing.
@@ -213,7 +253,7 @@
      const {data,error}=await client.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',link).maybeSingle();
      if(call!==serial)return;
      if(error||!data){block(channel==='sms'?'This quotation is not available to this mobile number, or viewing access has ended. Contact your representative.':'This quotation is not available to this email address, or viewing access has ended. Contact your representative.');return;}
-     if(!shown)renderSupport(null);render(data);if(typeof client.rpc==='function'){try{const rep=await client.rpc('crm_qa_customer_representative',{p_reference:link});if(call!==serial||!shown)return;renderSupport(rep.error?null:rep.data);}catch{if(call!==serial||!shown)return;renderSupport(null);}}await loadReviews(call);
+     if(!shown)renderSupport(null);render(data);waPreference(call);if(typeof client.rpc==='function'){try{const rep=await client.rpc('crm_qa_customer_representative',{p_reference:link});if(call!==serial||!shown)return;renderSupport(rep.error?null:rep.data);}catch{if(call!==serial||!shown)return;renderSupport(null);}}await loadReviews(call);
    }catch{if(call===serial)block('Quotation access is unavailable. Contact your representative.');}
  }
  if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
