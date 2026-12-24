@@ -30,8 +30,27 @@
    'Request video walkthrough':'Hello Lakache Auto, I would like to request a video walkthrough of my quoted vehicle.'
  };
  function closeSupport(){supportEpoch++;supportKind='';supportRequestKey=null;supportPending=null;by('support-send').hidden=true;by('support-send').disabled=false;by('support-send').textContent='Send message';by('support-submit-status').textContent='';for(const id of ['support-subject','support-message'])by(id).readOnly=false;by('support-composer').hidden=true;for(const id of ['support-recipient','support-subject','support-message'])by(id).value='';by('support-mail-app').removeAttribute('href');by('support-feedback').textContent='';}
+ function fitSupportFields(){
+   if(by('support-composer').hidden)return;
+   for(const id of ['support-recipient','support-subject']){
+     const field=by(id);
+     if(!field.style)continue;
+     field.style.height='auto';
+     field.style.height=(field.scrollHeight+field.offsetHeight-field.clientHeight)+'px';
+   }
+ }
+ if(typeof ResizeObserver==='function'){
+   let previousWidth=-1;
+   new ResizeObserver(([entry])=>{
+     if(entry.contentRect.width!==previousWidth){previousWidth=entry.contentRect.width;fitSupportFields();}
+   }).observe(by('support-composer'));
+ }
+ by('support-subject').addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault()});
  function updateSupportDraft(){
    if(!shown||!supportEmail||by('support-composer').hidden)return;
+   const subjectField=by('support-subject');
+   if(/[\r\n]/.test(subjectField.value))subjectField.value=subjectField.value.replace(/[\r\n]+/g,' ');
+   fitSupportFields();
    by('support-mail-app').href='mailto:'+supportEmail+'?subject='+encodeURIComponent(by('support-subject').value.replace(/[\r\n]/g,' '))+'&body='+encodeURIComponent(by('support-message').value);
  }
  function openSupport(label){
