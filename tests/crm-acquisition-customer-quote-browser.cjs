@@ -6,7 +6,7 @@ const files={'crm-customer-quote.html':'text/html','crm-customer-quote.css':'tex
 const photo=readFileSync('tests/crm-acquisition-staff-browser.test.cjs','utf8').match(/data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}/)[0];
 const fixture={shipping_method:'shared_container',access_reference:ref,quote_number:'LAQ-SYNTHETIC',vehicle:'Synthetic 2025 Toyota Highlander XLE',vin:'TESTVIN',mileage:4810,mileage_unit:'mi',title_status:'Synthetic — not verified',condition_summary:'Synthetic example only',photos:[photo,photo],purchase_method:'auction_bid',vehicle_features:[{label:'Synthetic feature: parking assistance',detail:'Sample description — not verified equipment.'}],purchase_usd:28000,auction_usd:500,service_usd:2000,inland_usd:700,shipping_usd:3000,other_usd:0,total_usd:34200,access_expires_at:new Date(Date.now()+3600000).toISOString()};
 const termsV2="1. Parties & Scope of Service\nThis is a practice agreement, not a contract. Lakache Auto and QA Test Customer are participating in a synthetic vehicle acquisition and export rehearsal only.\n\n2. Vehicle Specification & Approved Bid Limit\nThe quotation is synthetic and not issued. No vehicle is reserved or purchased. The vehicle price and costs shown are practice figures, not authority to buy or bid.\n\n3. Payment Stages & Cleared USD Wire Policy\nNo money is due. A real purchase requires an issued quotation, an approved agreement and cleared required funds. Payment stages are illustrations only.\n\n4. Ocean Shipping & Transportation\nContainer shipping is the standard. The shipping method and amount shown are staff-prepared practice figures. Customers cannot select or change shipping here. Any real material changes must be communicated before proceeding. No shipping is booked.\n\n5. Cancellation, Failed Bid & Refund Schedule\nFinal cancellation and refund terms must be provided in the real agreement before commitment. No cancellation fee or refund is payable in this rehearsal.\n\n6. Import Eligibility & Age-Limit Compliance\nDestination vehicle eligibility and import obligations must be reviewed before a real purchase. No eligibility determination is made by this rehearsal.\n\n7. Export Title, Bill of Lading & Destination Port Charges\nNo export or shipping documents exist for this rehearsal. Destination customs, duties, clearing and port charges are excluded from the quoted practice costs.\n\n8. Governing Law, Disputes & Electronic Notice\nThe real governing law, dispute and notice provisions require approval. This rehearsal creates no legal obligations.\n\n9. Electronic Signature & Acknowledgment\nTyping QA Test Customer and confirming records a test signature and receipt for this exact practice text. It is not a real signature, binding acceptance, purchase or payment authorization.";
-const script='const expectedTerms='+JSON.stringify(termsV2)+';const quote='+JSON.stringify(fixture)+';window.calls=[];window.revoked=false;window.receipts={};window.supabase={createClient(url,key,config){window.calls.push(["client",url,config.auth]);let user=null;const allowed=v=>!window.revoked&&(user?.email==="buyer@example.test"||user?.phone==="+12025550102")&&v===quote.access_reference;return {auth:{async signInWithOtp(x){window.calls.push(["send",x]);return {data:{},error:null}},async verifyOtp(x){window.calls.push(["verify",x]);if(x.token!=="123456")return {error:{}};user={id:"synthetic",email:x.email,phone:x.phone};return {data:{user},error:null}},async getUser(){return {data:{user},error:null}},async signOut(){user=null;return {error:null}}},from(table){return {select(fields){window.calls.push(["select",table,fields]);return {eq(k,v){window.calls.push(["eq",k,v]);return {async maybeSingle(){return {data:allowed(v)?(table==="crm_qa_recipient_quotes"?quote:window.receipts[table]||null):null,error:null}}}}}},async insert(data){window.calls.push(["insert",table,data]);if(!allowed(data.access_reference)||window.receipts[table])return {error:{}};if(table==="crm_qa_agreement_reviews"&&!window.receipts.crm_qa_quote_reviews)return {error:{}};if(table==="crm_qa_agreement_signatures"&&(!window.receipts.crm_qa_agreement_reviews||data.signer_name!=="QA Test Customer"||data.confirmed!==true))return {error:{}};window.receipts[table]={access_reference:data.access_reference,recorded_at:new Date().toISOString()};if(table==="crm_qa_agreement_reviews"){window.receipts[table].document_version="qa-agreement-rehearsal-v2";window.receipts[table].document_text=expectedTerms;}if(table==="crm_qa_agreement_signatures")Object.assign(window.receipts[table],{receipt_id:"qa-receipt",signer_name:data.signer_name,confirmed:data.confirmed,signed_at:new Date().toISOString()});return {error:null}}}}}}};';
+const script='const expectedTerms='+JSON.stringify(termsV2)+';const quote='+JSON.stringify(fixture)+';window.calls=[];window.revoked=false;window.receipts={};window.supabase={createClient(url,key,config){window.calls.push(["client",url,config.auth]);let user=null;const allowed=v=>!window.revoked&&(user?.email==="buyer@example.test"||user?.phone==="+12025550102")&&v===quote.access_reference;return {async rpc(name,args){window.calls.push(["rpc",name,args]);if(name==="crm_qa_customer_representative")return {data:allowed(args.p_reference)?(url.startsWith("http://127")?{name:"QA Representative",phone:"+12025550101",whatsapp:"+12025550101",email:"support@example.test"}:{name:"QA Representative",email:"sales@lakacheautos.com"}):null,error:null};if(name==="crm_qa_submit_support"){if(!allowed(args.p_reference))return {error:{}};if(window.failSupport){window.failSupport=false;return {error:{}};}return {data:{status:"recorded",id:"4b5516c4-e0d2-453e-bfc3-83876f4401a0"},error:null};}return {error:{}};},auth:{async signInWithOtp(x){window.calls.push(["send",x]);return {data:{},error:null}},async verifyOtp(x){window.calls.push(["verify",x]);if(x.token!=="123456")return {error:{}};user={id:"synthetic",email:x.email,phone:x.phone};return {data:{user},error:null}},async getUser(){return {data:{user},error:null}},async signOut(){user=null;return {error:null}}},from(table){return {select(fields){window.calls.push(["select",table,fields]);return {eq(k,v){window.calls.push(["eq",k,v]);return {async maybeSingle(){return {data:allowed(v)?(table==="crm_qa_recipient_quotes"?quote:window.receipts[table]||null):null,error:null}}}}}},async insert(data){window.calls.push(["insert",table,data]);if(!allowed(data.access_reference)||window.receipts[table])return {error:{}};if(table==="crm_qa_agreement_reviews"&&!window.receipts.crm_qa_quote_reviews)return {error:{}};if(table==="crm_qa_agreement_signatures"&&(!window.receipts.crm_qa_agreement_reviews||data.signer_name!=="QA Test Customer"||data.confirmed!==true))return {error:{}};window.receipts[table]={access_reference:data.access_reference,recorded_at:new Date().toISOString()};if(table==="crm_qa_agreement_reviews"){window.receipts[table].document_version="qa-agreement-rehearsal-v2";window.receipts[table].document_text=expectedTerms;}if(table==="crm_qa_agreement_signatures")Object.assign(window.receipts[table],{receipt_id:"qa-receipt",signer_name:data.signer_name,confirmed:data.confirmed,signed_at:new Date().toISOString()});return {error:null}}}}}}};';
 module.exports=async function(browser){
  for(const width of [320,390,1440]){
   const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===390?'dark':'light',serviceWorkers:'block'});
@@ -70,7 +70,14 @@ module.exports=async function(browser){
   await p.evaluate(()=>{window.print=()=>window.printInvoked=true;});
   await p.locator('#print-bottom').click();assert.equal(await p.evaluate(()=>window.printInvoked),true);
   assert.equal(await p.locator('#support-actions a[href="tel:+12025550101"]').count(),1);
-  assert.equal(await p.locator('#support-actions a[href^="https://wa.me/12025550101"]').count(),3);
+  assert.equal(await p.locator('#support-actions a[href^="https://wa.me/12025550101"]').count(),1,'only a single general WhatsApp link');
+  assert.equal(await p.locator('#support-actions button').count(),3,'all three email-support actions open the composer');
+  await p.getByRole('button',{name:'Ask a question',exact:true}).click();
+  assert(await p.locator('#support-composer').isVisible());
+  assert.equal(await p.locator('#support-recipient').inputValue(),'support@example.test');
+  assert.equal(await p.locator('#support-send').isVisible(),false,'direct delivery is preview-only');
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'support composer overflow '+width);
+  await p.locator('#support-close').click();
   await p.locator('#confirm-quote').click();
   await p.getByRole('heading',{name:'Review the sample agreement'}).waitFor();
   // Agreement redesign: server amounts, clear informational shipping state, responsive ordering.
@@ -147,7 +154,8 @@ module.exports=async function(browser){
  }
  // Validate the exact hosted preview pair with all requests intercepted; never contact production.
  const hosted='https://crm-preview.lakacheautos.com', previewDb='https://wxaktlpviyzwxhfqsexq.supabase.co';
- const ctx=await browser.newContext({serviceWorkers:'block'});
+ for(const width of [320,390,1440]){
+ const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
  const p=await ctx.newPage();let config={enabled:true,mode:'preview',url:'https://nfjehygfkschbfnhigab.supabase.co',publishableKey:'sb_publishable_synthetic'};
  let origin=hosted;
  await ctx.route('**/*',async route=>{
@@ -163,8 +171,28 @@ module.exports=async function(browser){
  config.publishableKey='sb_publishable_synthetic';origin='https://not-the-preview.example.test';await navigate();assert.equal(await p.locator('#email-form').isVisible(),false);
  origin=hosted;await navigate();await p.locator('#email-form').waitFor();
  assert.equal((await p.evaluate(()=>window.calls))[0][1],previewDb);
+ await p.locator('#email').fill('buyer@example.test');await p.getByRole('button',{name:'Send my code'}).click();
+ await p.locator('#code').fill('123456');await p.getByRole('button',{name:'View my quotation'}).click();
+ await p.getByRole('heading',{name:fixture.vehicle}).waitFor();
+ await p.getByRole('button',{name:'Ask a question',exact:true}).click();
+ assert.equal(await p.locator('#support-recipient').inputValue(),'sales@lakacheautos.com');
+ assert(await p.locator('#support-send').isVisible());
+ await p.locator('#support-message').fill('Synthetic mobile support question');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'hosted composer overflow '+width);
+ await p.evaluate(()=>{window.failSupport=true});
+ await p.locator('#support-send').click();await p.getByText('We could not confirm submission.',{exact:false}).waitFor();
+ await p.locator('#support-send').click();await p.getByText('Message received. Your request reference:',{exact:false}).waitFor();
+ const requests=(await p.evaluate(()=>window.calls)).filter(c=>c[0]==='rpc'&&c[1]==='crm_qa_submit_support');
+ assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(requests[0][2].p_kind,'question');assert.equal(await p.locator('#support-send').isEnabled(),false);
+ await p.locator('#support-close').click();
+ await p.locator('#support-actions').getByRole('button',{name:'Request video walkthrough',exact:true}).click();assert(await p.locator('#support-send').isEnabled());
+ await p.evaluate(()=>{window.revoked=true;window.dispatchEvent(new Event('focus'))});
+ await p.getByText('This quotation is not available to this email address, or viewing access has ended.').waitFor();
+ assert.equal(await p.locator('#support-composer').isVisible(),false);assert.equal(await p.locator('#support-message').inputValue(),'');
  await ctx.close();
+ }
  console.log('PASS: isolated quotation access UI at 320/390/1440 px, light/dark, mocked email-code flow, reviewed photo gallery, staged totals, denied access and content clearing.');
 };
+
 
 
