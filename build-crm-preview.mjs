@@ -1,4 +1,5 @@
 // Temporary hosting build. Never deploy this branch to production.
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 const out='crm-preview-dist';
 const origin='https://crm-preview.lakacheautos.com';
@@ -18,7 +19,11 @@ for(const f of ['crm.html','vehicle-recommendations.html']){
  fs.writeFileSync(p,html);
 }
 fs.writeFileSync(out+'/preview-banner.css','.preview-warning{box-sizing:border-box;background:#fff3cd;color:#614500;text-align:center;font:600 14px/1.4 system-ui;padding:12px 16px;position:relative;z-index:2}');
-fs.writeFileSync(out+'/_headers','/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n');
+// Authorize only the exact inline scripts shipped in the preview staff page.
+const staffHtml=fs.readFileSync(out+'/crm.html','utf8').replace(/\r\n?/g,'\n');
+const hashes=Array.from(staffHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi),m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
+const policy="default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js "+hashes.join(' ')+"; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: "+url+"; connect-src 'self' "+url+" "+url.replace('https:', 'wss:')+"; upgrade-insecure-requests";
+fs.writeFileSync(out+'/_headers','/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Strict-Transport-Security: max-age=86400\n  Content-Security-Policy: '+policy+'\n');
 fs.writeFileSync(out+'/_redirects','/ /crm.html 302\n');
 fs.writeFileSync(out+'/robots.txt','User-agent: *\nDisallow: /\n');
 console.log('Isolated CRM preview build: '+files.length+' application files');
