@@ -830,7 +830,7 @@ function openWireAccounting(client){
  const title=node('h2','Finance and accounting — staging');title.id='qa-finance-title';
  const status=node('p','Checking owner MFA and the practice finance ledger…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const area=node('section');area.id='qa-finance-content';area.style.overflowWrap='anywhere';area.style.minWidth='0';
- let busy=false;
+ let busy=false,importState=null;
  const close=button('Close finance',()=>dialog.close(),'crm-view-action');
  const refresh=button('Refresh finance ledger',()=>run(),'crm-view-action');
  dialog.append(title,node('p','STAGING ONLY — Synthetic, non-binding invoices and simulated bank credits. No actual money, revenue recognition, accounting posting, customer message or purchase authorization.'),close,refresh,status,area);document.body.append(dialog);
@@ -849,9 +849,22 @@ function openWireAccounting(client){
    const d=check(await client.rpc('crm_qa_wire_accounting',{p_action:action,...args}));
    if(!dialog.isConnected)return;
    if(d?.practice!==true||d.authorization!==false||d.snapshot?.practice!==true||d.snapshot?.authorization!==false||d.snapshot?.schema_version!==1)throw Error();
+   const imp=check(await client.rpc('crm_qa_wire_accounting_import',{p_action:'read'}));if(!dialog.isConnected)return;if(imp?.practice!==true||imp?.authorization!==false||imp?.external_posted!==false)throw Error();importState=imp.state;
    render(d,action==='batch');
    status.textContent=action==='export'?'Practice export batch prepared. Nothing has been posted or sent.':action==='batch'?'Historical immutable practice snapshot. Refresh to review the current ledger.':'Owner finance ledger loaded. No actual funds or revenue recorded.';
   }catch{if(dialog.isConnected){area.replaceChildren();status.textContent='Finance unavailable. Active owner MFA is required; refresh to check for changed records or a stale export. No export or payment is assumed.';}}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ async function importBatch(d,historical){
+  if(busy||!d.batch)return;busy=true;refresh.disabled=true;for(const b of area.querySelectorAll('button,input'))b.disabled=true;
+  status.textContent='Rehearsing duplicate-safe accounting intake…';
+  try{
+   const imp=check(await client.rpc('crm_qa_wire_accounting_import',{p_action:'import',p_batch:d.batch.id,p_attested:true}));
+   if(!dialog.isConnected)return;
+   if(imp?.practice!==true||imp?.authorization!==false||imp?.external_posted!==false||!imp.run)throw Error();
+   importState=imp.state;render(d,historical);
+   status.textContent=imp.run.replayed?'Batch already rehearsed — no duplicate receipts added.':'Practice import complete: '+imp.run.new_receipts+' new receipt(s), '+imp.run.existing_receipts+' existing receipt(s) skipped. No external posting.';
+  }catch{if(dialog.isConnected){render(d,historical);status.textContent='Practice import unavailable. Refresh and verify current receipt evidence. No external posting.';}}
   finally{busy=false;refresh.disabled=false;}
  }
  function render(d,historical){
@@ -877,12 +890,15 @@ function openWireAccounting(client){
    choice.onchange=()=>{preview.value=accountingCsv(s,choice.value,d.batch.id);};
    const download=button('Download practice CSV',()=>{const blob=new Blob(['\ufeff',accountingCsv(s,choice.value,d.batch.id)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=node('a');a.href=url;a.download='LAKACHE-QA-'+choice.value+'-'+d.batch.id+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Practice CSV download requested. No external accounting posting.';},'crm-primary-action');
    exports.append(choice,preview,download);
+   const intake=box();intake.append(node('h4','Rehearse accounting import'),node('p','Internal staging receipt intake only. Reuses the immutable export and skips already imported receipt IDs, including overlapping batches. No ledger posting, bank integration, or external accounting provider.'));
+   const importLabel=node('label'),importCheck=node('input');importCheck.type='checkbox';importLabel.append(importCheck,document.createTextNode(' I reviewed this batch and authorize a synthetic import rehearsal only.'));
+   const importButton=button('Run practice accounting import',()=>importBatch(d,historical),'crm-primary-action');importButton.disabled=true;importCheck.onchange=()=>{importButton.disabled=!importCheck.checked||!s.receipt_count;};intake.append(importLabel,importButton);exports.append(intake);
   } else if(!historical){
    const label=node('label'),attest=node('input');attest.type='checkbox';label.append(attest,document.createTextNode(' I reviewed this synthetic snapshot; matched cash only, no posting to live accounts.'));
    const prepare=button('Prepare audited practice export',()=>run('export',{p_fingerprint:d.fingerprint,p_attested:true}),'crm-primary-action');prepare.disabled=true;
    attest.onchange=()=>{prepare.disabled=!attest.checked||s.invoices.length===0;};exports.append(label,prepare);
   }
-  area.append(exports);
+  area.append(exports);if(importState){const imports=box();imports.append(node('h3','Internal accounting intake — practice'),node('p',importState.receipt_count+' unique matched receipts · '+usd(importState.cash_usd)+' simulated total · '+importState.run_count+' audited batches'),node('p','Not actual accounts or revenue. No QuickBooks posting.'));area.append(imports);}
   if(d.history?.length){const history=box();history.append(node('h3','Recent practice export batches'));for(const b of d.history){const row=box();row.append(node('strong','Practice batch '+b.id),node('p',fmtDate(b.created_at)+' · '+b.invoice_count+' invoice(s) · '+usd(b.matched_usd)+' matched'),button('Open saved practice batch',()=>run('batch',{p_batch:b.id}),'crm-view-action'));history.append(row);}area.append(history);}
  }
  run();
