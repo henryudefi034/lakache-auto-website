@@ -804,7 +804,97 @@ async function setupMfa(client){
   }));area.append(start);
  });
 }
+
+// Private finance dashboard; exact preview host and project only. No accounting provider or live bank calls.
+function wireAccountingEnabled(){
+ return location.origin==='https://crm-preview.lakacheautos.com' && config.url==='https://wxaktlpviyzwxhfqsexq.supabase.co' && qaHandoffEnabled();
+}
+function practiceCsv(rows){
+ const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ return rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}
+function accountingCsv(snapshot,kind,batchId){
+ const common=['practice_only','division','currency','batch_id'];
+ const start=['YES','Lakache Auto','USD',batchId],money=v=>Number(v??0).toFixed(2);
+ if(kind==='receipts')return practiceCsv([common.concat(['receipt_number','invoice_number','quotation_number','inquiry_reference','milestone','bank_credit_date','bank_credit_reference','matched_cash_usd','reviewed_at']),
+ ...snapshot.reports.filter(r=>r.decision==='matched'&&r.receipt_number).map(r=>start.concat([r.receipt_number,r.invoice_number,r.quote_number,r.inquiry_reference,r.stage,r.bank_date,r.bank_ref,money(r.bank_amount),r.reviewed_at]))]);
+ if(kind==='receivables')return practiceCsv([common.concat(['invoice_number','quotation_number','inquiry_reference','vehicle','prepared_at','signature_current','state','vehicle_purchase_usd','seller_fees_usd','service_fee_usd','inland_usd','shipping_usd','invoice_total_usd','bank_matched_usd','outstanding_usd','acquisition_expected_usd','acquisition_matched_usd','inland_matched_usd','shipping_matched_usd','pending_reported_usd','rejected_reported_usd']),
+ ...snapshot.invoices.map(i=>start.concat([i.invoice_number,i.quote_number,i.inquiry_reference,i.vehicle,i.created_at,i.signature_current,i.state,money(i.purchase_usd),money(i.seller_usd),money(i.service_usd),money(i.inland_usd),money(i.shipping_usd),money(i.total_usd),money(i.matched_usd),money(i.outstanding_usd),money(i.acquisition_usd),money(i.acquisition_matched_usd),money(i.inland_matched_usd),money(i.shipping_matched_usd),money(i.pending_usd),money(i.rejected_usd)]))]);
+ if(kind==='exceptions')return practiceCsv([common.concat(['transfer_reference','invoice_number','quotation_number','inquiry_reference','milestone','transfer_date','reported_usd','status','reason','reported_at','reviewed_at','matched_cash_usd']),
+ ...snapshot.reports.filter(r=>r.decision!=='matched').map(r=>start.concat([r.transfer_ref,r.invoice_number,r.quote_number,r.inquiry_reference,r.stage,r.transfer_date,money(r.amount_usd),r.decision,r.reason,r.reported_at,r.reviewed_at,'0.00']))]);
+ throw Error('Invalid export kind');
+}
+function openWireAccounting(client){
+ if(!wireAccountingEnabled()||document.getElementById('qa-finance-dialog'))return;
+ const dialog=node('dialog',undefined,'acquisition-dialog');dialog.id='qa-finance-dialog';dialog.setAttribute('aria-labelledby','qa-finance-title');
+ const title=node('h2','Finance and accounting — staging');title.id='qa-finance-title';
+ const status=node('p','Checking owner MFA and the practice finance ledger…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const area=node('section');area.id='qa-finance-content';area.style.overflowWrap='anywhere';area.style.minWidth='0';
+ let busy=false;
+ const close=button('Close finance',()=>dialog.close(),'crm-view-action');
+ const refresh=button('Refresh finance ledger',()=>run(),'crm-view-action');
+ dialog.append(title,node('p','STAGING ONLY — Synthetic, non-binding invoices and simulated bank credits. No actual money, revenue recognition, accounting posting, customer message or purchase authorization.'),close,refresh,status,area);document.body.append(dialog);
+ dialog.addEventListener('close',()=>{area.replaceChildren();dialog.remove()},{once:true});dialog.showModal();
+ const usd=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v??0));
+ const stage={acquisition:'Vehicle acquisition and service',inland_transport:'Inland transportation',export_shipping:'Export shipping'};
+ const reason={not_received:'Credit not received',amount_mismatch:'Amount mismatch',duplicate_reference:'Duplicate reference',other_discrepancy:'Other discrepancy'};
+ const fmtDate=v=>v?new Date(v).toLocaleString():'Not reviewed';
+ function box(){const b=node('section',undefined,'record');b.style.minWidth='0';b.style.overflowWrap='anywhere';return b;}
+ function grid(){const g=node('div');g.style.display='grid';g.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%, 215px),1fr))';g.style.gap='12px';return g;}
+ function metric(g,label,value,desc){const b=box(),strong=node('strong',value);strong.style.fontSize='1.35rem';b.append(node('p',label),strong,node('p',desc));g.append(b);}
+ async function run(action='read',args={}){
+  if(busy)return;busy=true;refresh.disabled=true;for(const b of area.querySelectorAll('button,input'))b.disabled=true;
+  status.textContent='Checking finance ledger…';
+  try{
+   const d=check(await client.rpc('crm_qa_wire_accounting',{p_action:action,...args}));
+   if(!dialog.isConnected)return;
+   if(d?.practice!==true||d.authorization!==false||d.snapshot?.practice!==true||d.snapshot?.authorization!==false||d.snapshot?.schema_version!==1)throw Error();
+   render(d,action==='batch');
+   status.textContent=action==='export'?'Practice export batch prepared. Nothing has been posted or sent.':action==='batch'?'Historical immutable practice snapshot. Refresh to review the current ledger.':'Owner finance ledger loaded. No actual funds or revenue recorded.';
+  }catch{if(dialog.isConnected){area.replaceChildren();status.textContent='Finance unavailable. Active owner MFA is required; refresh to check for changed records or a stale export. No export or payment is assumed.';}}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ function render(d,historical){
+  area.replaceChildren();const s=d.snapshot,t=s.totals;
+  const metrics=grid();metric(metrics,'Practice invoice total',usd(t.invoice_usd),t.invoice_count+' synthetic invoice(s)');metric(metrics,'Independently matched cash',usd(t.matched_usd),s.receipt_count+' simulated receipt(s)');metric(metrics,'Outstanding practice balance',usd(t.outstanding_usd),'Not actual accounts receivable');metric(metrics,'Awaiting owner bank review',usd(t.pending_usd),t.pending_count+' pending report(s) — excluded from matched');metric(metrics,'Rejected transfer reports',usd(t.rejected_usd),t.rejected_count+' discrepancy report(s) — no receipt');metric(metrics,'Signature review hold',String(t.held_count),'Do not progress held quotations');
+  area.append(metrics,node('p','Only the wire invoice ledger is counted. Older operational practice payments, hypothetical vehicle costs and service fees are not cash or revenue. Never post synthetic records to production books.'));
+  const queue=box();queue.append(node('h3','Manual owner reconciliation queue'));
+  const pending=s.reports.filter(r=>r.decision==='pending'),rejected=s.reports.filter(r=>r.decision==='rejected');
+  if(!pending.length)queue.append(node('p','No transfers awaiting bank confirmation.'));
+  for(const r of pending){const b=box();b.append(node('strong',r.transfer_ref),node('p',usd(r.amount_usd)+' · '+stage[r.stage]),node('p','Inquiry '+r.inquiry_reference+' · '+r.quote_number),node('p','Open this inquiry → Recommendations → Transaction history → Review numbered quotation. Match the independently observed simulated bank credit there. No receipt until exact owner match.'));queue.append(b);}
+  for(const r of rejected){const b=box();b.append(node('strong','Not confirmed — '+(reason[r.reason]||'Discrepancy')),node('p',r.transfer_ref+' · '+usd(r.amount_usd)),node('p','Inquiry '+r.inquiry_reference+' · '+r.quote_number));queue.append(b);}
+  area.append(queue);
+  const invoices=box();invoices.append(node('h3','Invoice reconciliation'));
+  if(!s.invoices.length)invoices.append(node('p','No practice invoices prepared.'));
+  for(const i of s.invoices){const b=box();b.append(node('strong',i.invoice_number),node('p',i.vehicle),node('p','Inquiry '+i.inquiry_reference+' · '+i.quote_number),node('p',i.signature_current?(i.state==='fully_matched'?'Fully practice matched':i.state==='partial'?'Partially practice matched':'Unmatched'):'Signature review hold — do not progress'),node('p','Invoice '+usd(i.total_usd)+' · Matched '+usd(i.matched_usd)+' · Outstanding '+usd(i.outstanding_usd)),node('p','Acquisition '+usd(i.acquisition_matched_usd)+' / '+usd(i.acquisition_usd)),node('p','Inland transport '+usd(i.inland_matched_usd)+' / '+usd(i.inland_usd)),node('p','Shipping '+usd(i.shipping_matched_usd)+' / '+usd(i.shipping_usd)));invoices.append(b);}
+  area.append(invoices);
+  const exports=box();exports.append(node('h3','Accounting export'),node('p','Review-only CSVs for Lakache Auto. Separate matched receipts, invoice balances, and exceptions. Stable invoice and receipt IDs support duplicate checking; a new batch is a complete snapshot, not incremental postings. Never import multiple overlapping batches as new transactions. No QuickBooks connection or posting.'));
+  if(d.batch){
+   exports.append(node('strong','Practice batch '+d.batch.id),node('p','Prepared '+fmtDate(d.batch.created_at)),node('p','Fingerprint '+d.fingerprint));
+   const choice=node('select');choice.setAttribute('aria-label','Accounting CSV type');
+   for(const [v,l] of [['receipts','Matched cash receipts — only confirmed'],['receivables','Practice invoice balances — not issued'],['exceptions','Pending and rejected reports — not cash']]){const o=node('option',l);o.value=v;choice.append(o);}
+   const preview=node('textarea');preview.readOnly=true;preview.rows=6;preview.setAttribute('aria-label','Accounting CSV preview');preview.style.width='100%';preview.style.boxSizing='border-box';preview.style.fontFamily='monospace';preview.style.fontSize='12px';preview.style.whiteSpace='pre';preview.value=accountingCsv(s,choice.value,d.batch.id);
+   choice.onchange=()=>{preview.value=accountingCsv(s,choice.value,d.batch.id);};
+   const download=button('Download practice CSV',()=>{const blob=new Blob(['\ufeff',accountingCsv(s,choice.value,d.batch.id)],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=node('a');a.href=url;a.download='LAKACHE-QA-'+choice.value+'-'+d.batch.id+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Practice CSV download requested. No external accounting posting.';},'crm-primary-action');
+   exports.append(choice,preview,download);
+  } else if(!historical){
+   const label=node('label'),attest=node('input');attest.type='checkbox';label.append(attest,document.createTextNode(' I reviewed this synthetic snapshot; matched cash only, no posting to live accounts.'));
+   const prepare=button('Prepare audited practice export',()=>run('export',{p_fingerprint:d.fingerprint,p_attested:true}),'crm-primary-action');prepare.disabled=true;
+   attest.onchange=()=>{prepare.disabled=!attest.checked||s.invoices.length===0;};exports.append(label,prepare);
+  }
+  area.append(exports);
+  if(d.history?.length){const history=box();history.append(node('h3','Recent practice export batches'));for(const b of d.history){const row=box();row.append(node('strong','Practice batch '+b.id),node('p',fmtDate(b.created_at)+' · '+b.invoice_count+' invoice(s) · '+usd(b.matched_usd)+' matched'),button('Open saved practice batch',()=>run('batch',{p_batch:b.id}),'crm-view-action'));history.append(row);}area.append(history);}
+ }
+ run();
+}
+function installWireAccounting(client){
+ if(!wireAccountingEnabled()||document.getElementById('qa-finance-action'))return;
+ const header=document.getElementById('workspace-secondary')||document.querySelector('.header-actions');if(!header)return;
+ const action=button('Finance & accounting',()=>openWireAccounting(client),'outline app-action');action.id='qa-finance-action';header.prepend(action);
+}
+
 function installMfaSetup(client){
+ installWireAccounting(client);
  if(!mfaSetupEnabled()||document.getElementById('crm-mfa-setup-action'))return;
  const header=document.getElementById('workspace-secondary')||document.querySelector('.header-actions');if(!header)return;
  const action=button('Set up MFA',()=>setupMfa(client),'outline app-action');action.id='crm-mfa-setup-action';header.prepend(action);
