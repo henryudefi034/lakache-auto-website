@@ -276,7 +276,7 @@ function operationsRehearsal(client,quoteId){
   body.replaceChildren();
   if(!data.eligible){body.append(node('p',data.reason||'A confirmed practice signature is required.'));return;}
   const summary=node('div',undefined,'record');
-  summary.append(node('h4','Reconciliation summary'),node('p','Expected '+money(data.totals.expected)+' · Reported '+money(data.totals.reported)),node('p','Practice verified '+money(data.totals.verified)+' · Remaining '+money(data.totals.remaining)),node('p','Excess '+money(data.totals.excess)));
+  summary.append(node('h4','Current owner-confirmed wire ledger'),node('p','Expected '+money(data.totals.expected)+' · Reported '+money(data.totals.reported)),node('p','Independently matched '+money(data.totals.verified)+' · Remaining '+money(data.totals.remaining)),node('p','Excess '+money(data.totals.excess))); if(data.legacy_event_count)summary.append(node('p',data.legacy_event_count+' historical rehearsal milestone(s) are preserved separately; they do not authorize progression under the current wire ledger.')); if(data.reconciliation_hold)summary.append(node('strong','Financial reconciliation / correction HOLD — no acquisition, transport, shipping or delivery progression.'));
   if(data.pending)summary.append(node('strong','Payment review pending — progression blocked.'));
   if(data.excess)summary.append(node('strong','Payment excess — reconciliation required before progression.'));
   if(data.held)summary.append(node('strong','Cancellation hold — procurement and shipment progression blocked.'));
@@ -292,7 +292,7 @@ function operationsRehearsal(client,quoteId){
   }
   body.append(timeline,node('p','This timeline does not authorize funds collection, bidding, purchases, transportation, delivery, or refunds. Refund review records a review requirement only.'));
  }
- section.append(node('h4','Staging transaction operations — practice only'),node('p','Rehearse acquisition, transport, shipment and delivery after milestone balances are reviewed, or record a cancellation hold.'),button('Refresh practice transaction',()=>run(),'crm-view-action'),status,body);
+ section.append(node('h4','Staging transaction operations — practice only'),node('p','Rehearse acquisition, transport, shipment and delivery only after the current owner-confirmed wire milestone balances are satisfied and financial holds are cleared. Prior practice payment records do not authorize progression.'),button('Refresh practice transaction',()=>run(),'crm-view-action'),status,body);
  return {section,refresh:()=>run()};
 }
 
@@ -890,7 +890,7 @@ function openWireAccounting(client){
   area.append(queue);
 
   if(!historical){
-   const rc=box();rc.append(node('h3','Transaction reconciliation exceptions'),node('p','Owner only — record independently reviewed synthetic discrepancies. An unresolved case holds new transfer reporting and bank matching, but never changes existing matched cash or receipts. No refund or reversal is executed.'));
+   const rc=box();rc.append(node('h3','Transaction reconciliation exceptions'),node('p','Owner only — record independently reviewed synthetic discrepancies. An unresolved case holds new transfer reporting, bank matching and operational progression, but never changes existing matched cash or receipts. No refund or reversal is executed.'));
    const body=node('div'),notice=node('p','Loading exception register…');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');rc.append(notice,body);area.append(rc);
    const categories={short_credit:'Short credit',overpayment:'Overpayment',bank_fee:'Bank fee',currency_mismatch:'Currency mismatch',duplicate_credit:'Duplicate bank credit',reversal:'Bank reversal',refund_request:'Refund request',cancellation:'Cancellation',other:'Other discrepancy'};
    function field(parent,label,control){const wrap=node('label');wrap.style.display='grid';wrap.style.gap='5px';wrap.style.marginBottom='10px';control.style.maxWidth='100%';control.style.minWidth='0';control.style.boxSizing='border-box';wrap.append(node('strong',label),control);parent.append(wrap);return control;}
@@ -915,11 +915,37 @@ function openWireAccounting(client){
       body.append(b);
      }
      if(!d.cases.length)body.append(node('p','No exceptions recorded.'));
-     notice.textContent=success||'Owner reconciliation register loaded.';
+     notice.textContent=success||'Owner reconciliation register loaded.'; if(params.p_action!=='read')correct();
     }catch(err){if(rc.isConnected){notice.textContent='Reconciliation request unavailable or invalid. Check required amount, review attestation, QA evidence, duplicate case or owner MFA. No ledger changes assumed.';controls.forEach(x=>x.disabled=false);}}
     finally{recBusy=false;}
    }
-   reconcile();
+
+   const corrections=box(); corrections.append(node('h3','Owner correction and refund review'),node('p','Practice only. Start with an open reversal or refund-request exception on an independently matched receipt. Review approval is not a bank refund, payment reversal or accounting posting. Original PDF receipts and confirmed cash remain unchanged.'));
+   const cstatus=node('p','Loading correction review…'),cbody=node('div');cstatus.setAttribute('role','status');cstatus.setAttribute('aria-live','polite');
+   corrections.append(button('Refresh correction review',()=>correct(),'crm-view-action'),cstatus,cbody);area.append(corrections);
+   const corRef=()=>{const ctl=node('input');ctl.type='text';ctl.maxLength=47;ctl.placeholder='QA-COR-…';ctl.autocomplete='off';ctl.value='QA-COR-'+crypto.randomUUID().slice(0,8).toUpperCase();return ctl;};
+   const kindLabel=v=>v==='refund_request'?'Refund request':'Bank reversal';
+   const statusLabel=v=>({proposed:'Proposed — financial HOLD',approved_review_only:'Approved for review only — financial HOLD remains',declined:'Declined — exception still needs review',withdrawn:'Review withdrawn — exception still needs review'}[v]||v);
+   let corBusy=false;
+   async function correct(params={p_action:'read'},success=''){
+    if(corBusy||!corrections.isConnected)return;corBusy=true; const ctls=[...corrections.querySelectorAll('button,input,select')];ctls.forEach(x=>x.disabled=true);cstatus.textContent='Checking correction review…';
+    try{const d=check(await client.rpc('crm_qa_wire_correction',params));if(!corrections.isConnected)return;if(d?.practice!==true||d.authorization!==false||d.ledger_changed!==false||d.settlement_executed!==false||!Array.isArray(d.proposals)||!Array.isArray(d.candidates))throw Error();
+     cbody.replaceChildren();
+     if(d.candidates.length){const f=box();f.append(node('h4','Propose a correction review'));const choice=field(f,'Open exception / original receipt',select(d.candidates.map(c=>[c.case_id,kindLabel(c.kind)+' · '+c.transfer+' · '+usd(c.amount)])));const amount=node('input');amount.type='number';amount.step='0.01';amount.min='0.01';amount.required=true;field(f,'Proposed review amount (USD)',amount);const limit=()=>{const c=d.candidates.find(x=>x.case_id===choice.value);amount.max=String(c.amount);amount.value='';amount.placeholder='Maximum '+usd(c.amount);};choice.addEventListener('change',limit);limit();const ref=field(f,'Independent synthetic evidence reference',corRef());const att=confirmBox(f,'I reviewed the original bank match and evidence. This records a review only, not a transfer or a ledger correction.');const requestKey=key();
+      f.append(button('Create correction proposal',()=>{if(!att.checked||!amount.checkValidity()||!amount.value){cstatus.textContent='Enter a valid amount and confirm review first.';return;}correct({p_action:'propose',p_case:choice.value,p_amount:Number(amount.value),p_evidence:ref.value,p_key:requestKey,p_attested:true},'Correction review proposed. Financial hold retained. No funds moved.');},'crm-primary-action'));cbody.append(f);
+     }else cbody.append(node('p','No eligible open reversal or refund-request exceptions. Open one against a matched receipt above and refresh this review.'));
+     for(const p of d.proposals){const b=box();b.append(node('h4',kindLabel(p.kind)),node('strong',statusLabel(p.status)),node('p','Original receipt: '+p.receipt),node('p','Proposed review amount: '+usd(p.amount)),node('p','Evidence '+p.evidence+' · '+fmtDate(p.proposed_at)));
+      for(const e of p.events)b.append(node('p',statusLabel(e.decision)+' · '+e.evidence+' · '+fmtDate(e.at)));
+      if(p.status==='proposed'||p.status==='approved_review_only'){const ev=field(b,'New independent review reference',corRef()),att=confirmBox(b,'I independently reviewed this proposal. No actual bank movement or accounting settlement has occurred.');const k1=key(),k2=key();const act=(p_action,p_key)=>{if(!att.checked){cstatus.textContent='Confirm the independent review first.';return;}correct({p_action,p_proposal:p.id,p_evidence:ev.value,p_key,p_attested:true},'Review decision recorded. No funds moved or ledger changed; any unresolved exception remains on hold.');};
+       if(p.status==='proposed'){b.append(button('Approve review only',()=>act('approve_review',k1),'crm-primary-action'),button('Decline proposal',()=>act('decline',k2),'crm-view-action'));}else b.append(button('Withdraw review — no settlement',()=>act('withdraw',k1),'crm-view-action'));}
+      cbody.append(b);}
+     if(!d.proposals.length)cbody.append(node('p','No correction proposals recorded.'));
+     cstatus.textContent=success||'Owner correction review loaded.';
+     if(params.p_action!=='read')reconcile();
+    }catch(err){if(corrections.isConnected)cstatus.textContent='Request unavailable or rejected. Check owner MFA, matched receipt, open case, review amount and evidence. No change assumed.';}
+    finally{corBusy=false;for(const ctl of corrections.querySelectorAll('button,input,select'))ctl.disabled=false;}
+   }
+   reconcile();correct();
   }
   const invoices=box();invoices.append(node('h3','Invoice reconciliation'));
   if(!s.invoices.length)invoices.append(node('p','No practice invoices prepared.'));
