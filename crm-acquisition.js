@@ -887,6 +887,39 @@ function openWireAccounting(client){
   for(const r of pending){const b=box();b.append(node('strong',r.transfer_ref),node('p',usd(r.amount_usd)+' · '+stage[r.stage]),node('p','Inquiry '+r.inquiry_reference+' · '+r.quote_number),node('p','Open this inquiry → Recommendations → Transaction history → Review numbered quotation. Match the independently observed simulated bank credit there. No receipt until exact owner match.'));queue.append(b);}
   for(const r of rejected){const b=box();b.append(node('strong','Not confirmed — '+(reason[r.reason]||'Discrepancy')),node('p',r.transfer_ref+' · '+usd(r.amount_usd)),node('p','Inquiry '+r.inquiry_reference+' · '+r.quote_number));queue.append(b);}
   area.append(queue);
+
+  if(!historical){
+   const rc=box();rc.append(node('h3','Transaction reconciliation exceptions'),node('p','Owner only — record independently reviewed synthetic discrepancies. An unresolved case holds new transfer reporting and bank matching, but never changes existing matched cash or receipts. No refund or reversal is executed.'));
+   const body=node('div'),notice=node('p','Loading exception register…');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');rc.append(notice,body);area.append(rc);
+   const categories={short_credit:'Short credit',overpayment:'Overpayment',bank_fee:'Bank fee',currency_mismatch:'Currency mismatch',duplicate_credit:'Duplicate bank credit',reversal:'Bank reversal',refund_request:'Refund request',cancellation:'Cancellation',other:'Other discrepancy'};
+   function field(parent,label,control){const wrap=node('label');wrap.style.display='grid';wrap.style.gap='5px';wrap.style.marginBottom='10px';control.style.maxWidth='100%';control.style.minWidth='0';control.style.boxSizing='border-box';wrap.append(node('strong',label),control);parent.append(wrap);return control;}
+   function select(items){const ctl=node('select');for(const [v,l] of items){const o=node('option',l);o.value=v;ctl.append(o);}return ctl;}
+   function evidence(){const i=node('input');i.type='text';i.placeholder='QA-EXC-…';i.maxLength=47;i.autocomplete='off';i.value='QA-EXC-'+crypto.randomUUID().slice(0,8).toUpperCase();return i;}
+   function confirmBox(parent,label){const ctl=node('input');ctl.type='checkbox';const wrap=node('label');wrap.style.display='flex';wrap.style.alignItems='flex-start';wrap.style.gap='10px';wrap.style.margin='12px 0';wrap.append(ctl,node('span',label));parent.append(wrap);return ctl;}
+   let recBusy=false;
+   const key=()=>crypto.randomUUID();
+   async function reconcile(params={p_action:'read'},success=''){
+    if(recBusy||!rc.isConnected)return;recBusy=true;
+    const controls=[...body.querySelectorAll('button,input,select')];controls.forEach(x=>x.disabled=true);notice.textContent='Checking owner reconciliation register…';
+    try{const d=check(await client.rpc('crm_qa_wire_reconciliation',params));if(!rc.isConnected)return;if(d?.practice!==true||d.authorization!==false||d.ledger_changed!==false||!Array.isArray(d.cases)||!Array.isArray(d.reports))throw Error();
+     body.replaceChildren();
+     const hold=node('strong',d.hold_count?d.hold_count+' invoice(s) on reconciliation hold — DO NOT confirm new transfers':'No unresolved reconciliation holds');hold.style.color=d.hold_count?'#a31515':'#146334';hold.style.display='block';hold.style.marginBottom='12px';body.append(hold);
+     if(d.reports.length){const form=box();form.append(node('h4','Open a practice exception'));const report=field(form,'Transfer report',select(d.reports.map(r=>[r.id,r.reference+' — '+usd(r.amount)+' ('+r.decision+')'])));const category=field(form,'Exception type',select(Object.entries(categories)));const amount=node('input');amount.type='number';amount.min='0';amount.max='999999999';amount.step='0.01';amount.placeholder='Optional for non-amount issues';field(form,'Observed credit / fee amount (not posted)',amount);const currency=field(form,'Observed currency',select(['USD','CAD','GBP','EUR','NGN','OTHER'].map(v=>[v,v])));const ref=field(form,'Synthetic evidence reference',evidence());const att=confirmBox(form,'I independently reviewed the synthetic evidence. I understand this opens a hold, not a payment or refund.');let requestKey=key();
+      form.append(button('Open reconciliation case',()=>{if(!att.checked){notice.textContent='Confirm independent review first.';return;}if(amount.value!==''&&!amount.checkValidity()){notice.textContent='Enter a valid observed amount.';return;}reconcile({p_action:'open',p_report:report.value,p_category:category.value,p_observed:amount.value===''?null:Number(amount.value),p_currency:currency.value,p_evidence:ref.value,p_key:requestKey,p_attested:true},'Case recorded. New reporting and matching held. No ledger change.');},'crm-primary-action'));body.append(form);}
+     for(const c of d.cases){const b=box();b.append(node('h4',categories[c.category]||c.category),node('strong',c.status==='closed_no_change'?'Closed — no ledger change':c.status==='escalated'?'Escalated — HOLD remains':'Open — HOLD'),node('p',c.reference),node('p',c.transfer_ref+' · reported '+usd(c.reported)+' · matched '+usd(c.bank_matched)),node('p','Observed: '+(c.observed==null?'Not amount-specific':c.currency+' '+Number(c.observed).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}))),node('p','Evidence '+c.evidence+' · '+fmtDate(c.opened_at)));
+      for(const e of c.events)b.append(node('p',(e.disposition==='escalated'?'Escalated':'Closed without change')+' · '+e.evidence+' · '+fmtDate(e.at)));
+      if(c.status!=='closed_no_change'){const ev=field(b,'New review evidence reference',evidence()),att=confirmBox(b,'I reviewed the evidence. Closing is permitted only if no ledger correction, refund or reversal is required. Escalation keeps the hold.');let escalationKey=key(),closeKey=key();
+       const act=(p_disposition,p_key)=>{if(!att.checked){notice.textContent='Confirm independent review first.';return;}reconcile({p_action:'resolve',p_case:c.id,p_disposition,p_key,p_evidence:ev.value,p_attested:true},p_disposition==='escalated'?'Escalated. Hold retained; no ledger change.':'Closed without ledger change. Other unresolved cases may still hold the invoice.');};
+       if(c.status==='open')b.append(button('Escalate — keep hold',()=>act('escalated',escalationKey),'crm-view-action'));b.append(button('Close — no correction required',()=>act('closed_no_change',closeKey),'crm-view-action'));}
+      body.append(b);
+     }
+     if(!d.cases.length)body.append(node('p','No exceptions recorded.'));
+     notice.textContent=success||'Owner reconciliation register loaded.';
+    }catch(err){if(rc.isConnected){notice.textContent='Reconciliation request unavailable or invalid. Check required amount, review attestation, QA evidence, duplicate case or owner MFA. No ledger changes assumed.';controls.forEach(x=>x.disabled=false);}}
+    finally{recBusy=false;}
+   }
+   reconcile();
+  }
   const invoices=box();invoices.append(node('h3','Invoice reconciliation'));
   if(!s.invoices.length)invoices.append(node('p','No practice invoices prepared.'));
   for(const i of s.invoices){const b=box();b.append(node('strong',i.invoice_number),node('p',i.vehicle),node('p','Inquiry '+i.inquiry_reference+' · '+i.quote_number),node('p',i.signature_current?(i.state==='fully_matched'?'Fully practice matched':i.state==='partial'?'Partially practice matched':'Unmatched'):'Signature review hold — do not progress'),node('p','Invoice '+usd(i.total_usd)+' · Matched '+usd(i.matched_usd)+' · Outstanding '+usd(i.outstanding_usd)),node('p','Acquisition '+usd(i.acquisition_matched_usd)+' / '+usd(i.acquisition_usd)),node('p','Inland transport '+usd(i.inland_matched_usd)+' / '+usd(i.inland_usd)),node('p','Shipping '+usd(i.shipping_matched_usd)+' / '+usd(i.shipping_usd)));invoices.append(b);}
