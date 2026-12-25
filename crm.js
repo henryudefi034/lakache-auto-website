@@ -38,7 +38,51 @@ function followupKind(i){if(!i.follow_up_at||!isOpen(i))return 'none';const d=ne
 function isDue(i){return ['overdue','today'].includes(followupKind(i))}
 function followupLabel(i){const kind=followupKind(i);return kind==='overdue'?'Overdue':kind==='today'?'Due today':kind==='upcoming'?'Upcoming':''}
 function matchesView(i){const b=buyers.find(x=>x.id===i.buyer_id);return view==='all'||view==='new'&&i.status==='new'||view==='due'&&isDue(i)||view==='unverified'&&b&&b.verification_status!=='verified'}
-function exportFollowups(){if(!admin)return;const rows=inquiries.filter(i=>isOpen(i)&&i.follow_up_at).map(i=>{const b=buyers.find(x=>x.id===i.buyer_id);return [i.id,reference(i),i.vehicle_interest||'',statusName(i.status),followupLabel(i),new Date(i.follow_up_at).toLocaleDateString(),b?.full_name||'',b?.email||'',b?.phone||'',statusName(b?.verification_status),ownerName(i.assigned_to)]});const escapeCsv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['Inquiry ID','Reference','Vehicle','Stage','Follow-up category','Follow-up date','Buyer','Email','Phone','Buyer verification','Assigned staff'],...rows].map(row=>row.map(escapeCsv).join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='lakache-followups-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Exported '+rows.length+' follow-up records. Keep this file private.')}
+let scopeVersion=0, checking=false, locked=false, baseline=null;
+function scopeKey(list,people){
+ return JSON.stringify([list.map(i=>[i.id,i.buyer_id,i.assigned_to]).sort(),people.map(b=>b.id).sort()]);
+}
+function maskStaff(){document.documentElement.style.opacity='0';document.documentElement.inert=true}
+function resetStaff(){
+ if(locked)return;
+ locked=true;scopeVersion++;maskStaff();
+ location.reload();
+}
+async function verifyScope(download=false){
+ if(!admin||!dashboardLoaded||locked||document.hidden)return;
+ if(checking){if(download)notice('Access check in progress. Please retry.');return}
+ checking=true;
+ const version=scopeVersion,uid=currentUserId;
+ const deadline=setTimeout(resetStaff,15000);
+ try{
+  const [auth,b,i]=await Promise.all([
+   client.auth.getUser(),
+   client.from('crm_buyers').select(download?'*':'id').order('created_at',{ascending:false}).limit(500),
+   client.from('crm_inquiries').select(download?'*':'id,buyer_id,assigned_to').order('created_at',{ascending:false}).limit(500)
+  ]);
+  if(locked||document.hidden)return;
+  if(auth.error||auth.data?.user?.id!==uid||uid!==currentUserId||!admin||b.error||i.error||
+     !Array.isArray(b.data)||!Array.isArray(i.data)||version!==scopeVersion||
+     scopeKey(i.data,b.data)!==baseline)return resetStaff();
+  document.documentElement.style.opacity='';document.documentElement.inert=false;
+  if(download)saveFollowups(i.data,b.data);
+ }catch{resetStaff()}
+ finally{clearTimeout(deadline);checking=false}
+}
+function exportFollowups(){return verifyScope(true)}
+document.addEventListener('visibilitychange',()=>{
+ if(!admin)return;
+ if(document.hidden){scopeVersion++;maskStaff()}
+ else if(!dashboardLoaded||checking)resetStaff();
+ else verifyScope();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted&&admin)resetStaff()});
+window.addEventListener('pagehide',()=>{if(admin)maskStaff()});
+client.auth.onAuthStateChange((event,session)=>{
+ if(admin&&(event==='SIGNED_OUT'||(session?.user?.id&&session.user.id!==currentUserId)))resetStaff();
+});
+setInterval(()=>verifyScope(),30000);
+function saveFollowups(inquiries,buyers){const rows=inquiries.filter(i=>isOpen(i)&&i.follow_up_at).map(i=>{const b=buyers.find(x=>x.id===i.buyer_id);return [i.id,reference(i),i.vehicle_interest||'',statusName(i.status),followupLabel(i),new Date(i.follow_up_at).toLocaleDateString(),b?.full_name||'',b?.email||'',b?.phone||'',statusName(b?.verification_status),ownerName(i.assigned_to)]});const escapeCsv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['Inquiry ID','Reference','Vehicle','Stage','Follow-up category','Follow-up date','Buyer','Email','Phone','Buyer verification','Assigned staff'],...rows].map(row=>row.map(escapeCsv).join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='lakache-followups-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Exported '+rows.length+' follow-up records. Keep this file private.')}
 
 let selectedBuyer=null,profileRequest=0,profileTab='overview';
 function setProfileTab(tab){profileTab=tab;const root=$('buyer-profile');root.dataset.tab=tab;root.querySelectorAll('[data-profile-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.profileTab===tab)))}
@@ -88,7 +132,10 @@ $('buyers').replaceChildren();$('buyer-table-body')?.replaceChildren();for(const
 $('inquiries').replaceChildren();for(const i of inquiries){const buyer=buyers.find(b=>b.id===i.buyer_id);if((ownerView==='mine'&&i.assigned_to!==currentUserId||ownerView==='unassigned'&&i.assigned_to)||!matchesView(i)||pipelineStatus!=='all'&&i.status!==pipelineStatus||followupView!=='all'&&followupKind(i)!==followupView)continue;if(q&&![i.vehicle_interest,i.status,statusName(i.status),reference(i),i.message,buyer?.full_name].some(s=>String(s||'').toLowerCase().includes(q)))continue;const card=el('div',undefined,'record');const heading=el('div',undefined,'inquiry-heading');heading.append(el('strong',i.vehicle_interest||'General inquiry'),el('span',statusName(i.status),'status-chip status-'+(statusNames[i.status]?i.status:'unknown')));card.append(heading);if(reference(i))card.append(el('small','Reference: '+reference(i)));const meta=el('div',undefined,'inquiry-meta');for(const [label,value] of [['Buyer',buyer?.full_name||'Unlinked buyer'],['Verification',statusName(buyer?.verification_status)],['Assigned staff',ownerName(i.assigned_to)],['Follow-up',i.follow_up_at?new Date(i.follow_up_at).toLocaleDateString():'Not scheduled']]){const row=el('div');row.append(el('small',label),el('span',value));meta.append(row)}card.append(meta);const kind=followupKind(i);if(kind!=='none'){const badge=el('span',followupLabel(i),'followup-badge '+kind);card.append(badge)}const btn=el('button','Edit','outline');btn.onclick=()=>editor('inquiry',i);card.append(btn);if(reference(i))card.append(referenceCopy(i));if(i.buyer_id&&window.LakacheAcquisition?.enabled()){const action=el('button','Recommendations','crm-primary-action acq-inquiry-action');action.onclick=()=>window.LakacheAcquisition.open(client,i,reference(i));card.append(action)}$('inquiries').append(card)}if(!$('inquiries').childElementCount)$('inquiries').append(el('p','No matching inquiries.'))}
 $('owner-filter').onchange=e=>{ownerView=e.target.value;render()};$('export-followups').onclick=exportFollowups;$('filter').oninput=render;$('buyer-filter').oninput=render;$('pipeline-status').onchange=e=>{pipelineStatus=e.target.value;render()};$('followup-filter').onchange=e=>{followupView=e.target.value;render()};
 document.querySelectorAll('.queue-filter').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});$('refresh').onclick=load;
-async function load(){const [b,i,s]=await Promise.all([client.from('crm_buyers').select('*').order('created_at',{ascending:false}).limit(500),client.from('crm_inquiries').select('*').order('created_at',{ascending:false}).limit(500),client.from('crm_admins').select('user_id').order('user_id')]);if(b.error||i.error||s.error){$('workspace-status').dataset.loaded='false';$('workspace-status').textContent='Refresh failed';notice('Unable to load CRM records: '+(b.error||i.error||s.error).message);return}buyers=b.data;inquiries=i.data;staff=s.data;if(location.origin==='https://crm-preview.lakacheautos.com'&&typeof client.rpc==='function'){try{const directory=await client.rpc('crm_qa_representative_directory');if(!directory.error&&Array.isArray(directory.data)){const merged=new Map(staff.map(x=>[x.user_id,x]));for(const x of directory.data)if(typeof x.user_id==='string'&&typeof x.display_name==='string'&&x.display_name.length<=60)merged.set(x.user_id,x);staff=[...merged.values()];}}catch{}}dashboardLoaded=true;$('workspace-status').dataset.loaded='true';$('workspace-status').textContent='Updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});render();if($('app').dataset.workspace==='buyer-profile')await renderBuyerProfile()}
+async function load(){const [b,i,s]=await Promise.all([client.from('crm_buyers').select('*').order('created_at',{ascending:false}).limit(500),client.from('crm_inquiries').select('*').order('created_at',{ascending:false}).limit(500),client.from('crm_admins').select('user_id').order('user_id')]);if(b.error||i.error||s.error){if(dashboardLoaded)return resetStaff();$('workspace-status').dataset.loaded='false';$('workspace-status').textContent='Refresh failed';notice('Unable to load CRM records: '+(b.error||i.error||s.error).message);return}const nextScope=scopeKey(i.data,b.data);
+if(baseline!==null&&baseline!==nextScope)return resetStaff();
+baseline=nextScope;
+buyers=b.data;inquiries=i.data;staff=s.data;if(location.origin==='https://crm-preview.lakacheautos.com'&&typeof client.rpc==='function'){try{const directory=await client.rpc('crm_qa_representative_directory');if(!directory.error&&Array.isArray(directory.data)){const merged=new Map(staff.map(x=>[x.user_id,x]));for(const x of directory.data)if(typeof x.user_id==='string'&&typeof x.display_name==='string'&&x.display_name.length<=60)merged.set(x.user_id,x);staff=[...merged.values()];}}catch{}}dashboardLoaded=true;$('workspace-status').dataset.loaded='true';$('workspace-status').textContent='Updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});render();if($('app').dataset.workspace==='buyer-profile')await renderBuyerProfile()}
 // Separate preview-only customer message inbox; staff authorization is enforced by the RPC.
 const supportPreview=location.origin==='https://crm-preview.lakacheautos.com'&&config.url==='https://wxaktlpviyzwxhfqsexq.supabase.co';
 let supportInboxEpoch=0;
