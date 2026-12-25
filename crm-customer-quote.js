@@ -275,6 +275,20 @@
     by('wire-status').textContent='Practice PDF download requested. This does not confirm a real payment.';
    }catch{if(call===serial&&shown)by('wire-status').textContent='Practice PDF unavailable. Refresh payment status and try again.';}finally{control.disabled=false;}
  }
+ async function renderWireEmail(d,container){
+   const id=serial;let panel=container.querySelector('[data-wire-email]');if(panel)panel.remove();
+   panel=el('article');panel.className='wire-record';panel.setAttribute('data-wire-email','true');
+   const h=el('strong','Practice receipt email');const msg=el('p','Checking delivery preferences…');msg.setAttribute('role','status');panel.append(h,msg);container.prepend(panel);
+   const statuses={queued:'Queued',processing:'Processing',accepted:'Accepted by email provider — check your inbox',failed:'Failed — contact support',unknown:'Unknown — contact support',cancelled:'Cancelled'};
+   async function run(action='read',number=null){if(id!==serial||!shown||reviewStep!==4||!panel.isConnected)return;for(const b of panel.querySelectorAll('button'))b.disabled=true;
+     try{const r=await client.rpc('crm_qa_wire_receipt_email_customer',{p_reference:link,p_action:action,p_receipt:number});if(id!==serial||!shown||!panel.isConnected)return;if(r.error||r.data?.practice!==true||r.data.authorization!==false)throw Error();
+       panel.replaceChildren(h,msg);if(!r.data.eligible){msg.textContent='Email delivery is not available for this practice quotation. Download verified PDFs below.';return;}
+       msg.textContent='Email is optional and limited to your verified controlled test inbox. No real payment is confirmed. '+(r.data.future_email?'Automatic email for future matched practice receipts is enabled.':'Automatic email for future receipts is off.');
+       const b=el('button',r.data.future_email?'Turn off future receipt emails':'Enable future practice receipt emails');b.type='button';b.className='secondary';b.onclick=()=>run(r.data.future_email?'disable':'enable');panel.append(b);
+       for(const receipt of d.reports.filter(x=>x.decision==='matched'&&x.receipt_number)){const st=r.data.receipts.find(x=>x.receipt_number===receipt.receipt_number);panel.append(el('p',wireMoney(receipt.bank_amount)+' practice receipt — '+(st?statuses[st.state]||'Unavailable':'Not emailed')));if(!st){const send=el('button','Email this '+wireMoney(receipt.bank_amount)+' practice receipt');send.type='button';send.className='secondary';send.onclick=()=>run('request',receipt.receipt_number);panel.append(send);}}
+     }catch{if(id===serial&&panel.isConnected){panel.replaceChildren(h,msg);msg.textContent='Receipt email status unavailable. Refresh practice payment status before retrying.';}}
+   }await run();
+ }
  function renderWire(d){
    if(!d||d.practice!==true||d.authorization!==false)throw Error('payment portal unavailable');
    by('customer-wire-portal').hidden=false;wireState=d;
@@ -292,6 +306,7 @@
       if(r.decision==='matched'&&r.receipt_number){row.append(el('p','Practice receipt: '+r.receipt_number),el('p','Matched '+wireMoney(r.bank_amount)+' · '+r.bank_date));const download=el('button','Download practice receipt PDF');download.type='button';download.className='secondary';download.addEventListener('click',()=>downloadWireDoc(r.receipt_number,download));row.append(download);}
       reports.append(row);}
    if(!d.reports.length)reports.append(el('p','No transfer reports yet.'));
+   void renderWireEmail(d,reports);
    if(d.held)by('wire-status').textContent='Payment reporting is on hold. Contact your representative. No payment is due.';
    else if(d.acknowledged_reference)by('wire-status').textContent='Report recorded: '+d.acknowledged_reference+'. Check its current status below. This is not payment confirmation.';
    else by('wire-status').textContent='Practice payment status loaded. No actual money is due.';
