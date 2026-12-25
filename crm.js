@@ -226,8 +226,36 @@ async function loadSupportInbox(){
 $('support-inbox-open').hidden=!supportPreview;$('support-inbox-open').onclick=()=>{if(!admin||!supportPreview)return;$('support-inbox').showModal();loadSupportInbox();};
 $('support-inbox-refresh').onclick=loadSupportInbox;$('support-inbox-close').onclick=clearSupportInbox;$('support-inbox').addEventListener('close',()=>{supportInboxEpoch++;$('support-inbox-list').replaceChildren();$('support-inbox-status').textContent='';});
 client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearSupportInbox();});
+async function promptStaffMfa(){
+ const mfa=client.auth.mfa;
+ const level=await mfa.getAuthenticatorAssuranceLevel();
+ if(level.error||!level.data)throw Error('MFA unavailable');
+ if(level.data.currentLevel==='aal2')return false;
+ const factors=await mfa.listFactors();
+ if(factors.error||!factors.data)throw Error('MFA unavailable');
+ const factor=factors.data.totp.find(f=>f.status==='verified');
+ if(!factor)return false; // Preserve first-time enrollment. RLS still requires AAL2.
+ show('app',false);show('auth',true);show('login',false);show('forgot-password',false);
+ $('login').reset();
+ const form=el('form'),label=el('label','Six-digit authenticator code'),code=el('input');
+ code.type='text';code.inputMode='numeric';code.autocomplete='one-time-code';code.pattern='[0-9]{6}';code.maxLength=6;code.required=true;
+ const submit=el('button','Verify MFA'),cancel=el('button','Sign out'),msg=el('p','Enter the current code from your authenticator app.');
+ msg.setAttribute('role','status');cancel.type='button';submit.type='submit';cancel.onclick=endStaffSession;
+ label.append(code);form.append(msg,label,submit,cancel);$('auth').append(form);code.focus();
+ form.onsubmit=async e=>{
+  e.preventDefault();if(submit.disabled)return;
+  submit.disabled=true;msg.textContent='Verifying…';
+  try{
+   const result=await mfa.challengeAndVerify({factorId:factor.id,code:code.value});
+   if(result.error)throw Error('Rejected');
+   location.reload();
+  }catch{msg.textContent='Verification failed. Try a fresh code.';submit.disabled=false;code.focus()}
+  finally{code.value=''}
+ };
+ return true;
+}
 async function state(){if(recovering)return;const {data:{user},error}=await client.auth.getUser();if(error||!user){admin=false;show('auth',true);show('app',false);show('logout',false);return}if(previewScope){
- try{if(!(await staffCheck()).enabled)return endStaffSession()}
+ try{if(!(await staffCheck()).enabled)return endStaffSession();if(await promptStaffMfa())return}
  catch{show('app',false);notice('Staff access could not be checked. Reload to retry.');return}
 }
 const res=await client.from('crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(res.error||!res.data){admin=false;await client.auth.signOut();show('auth',true);show('app',false);show('logout',false);notice('Access denied. This account is not an approved Lakache Auto administrator.');return}admin=true;dashboardLoaded=false;$('workspace-status').dataset.loaded='false';$('workspace-status').textContent='Loading records';currentUserId=user.id;window.LakacheAcquisition?.installMfaSetup(client);const name=String(user.user_metadata?.full_name||user.user_metadata?.name||(user.email?.toLowerCase()==='henryu@lakacheautos.com'?'Henry Udefi':user.email)||'Administrator').trim();$('profile-name').textContent=name;$('profile-name').title=user.email||'';document.querySelector('.profile .avatar').textContent=name.includes('@')?name.slice(0,2).toUpperCase():name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();document.querySelector('.profile small').textContent='Administrator · Signed in';show('auth',false);show('app',true);show('logout',true);await load()}
