@@ -262,10 +262,16 @@ $('cc-back').addEventListener('click',()=>{if(inFlight)return;panel.hidden=true;
 $('destination_country').addEventListener('change',updateRequired);$('contactpref').addEventListener('change',updateRequired);
 $('cc-clear').addEventListener('click',()=>{if(inFlight)return;form.reset();priorFingerprint='';priorId='';resetChallenge();updateRequired();status.textContent='';});
 function buildPayload(data,route,submissionId,verificationToken){
- const requested=[data.year,data.make,data.model,data.trim].filter(Boolean).join(' ');
+ const acquisition=Object.fromEntries(['make','model','year','trim','budget','condition','city'].map(k=>[k,(data[k==='city'?'location':k]||'').trim()]));
+ const requested=[acquisition.year,acquisition.make,acquisition.model,acquisition.trim].filter(Boolean).join(' ');
+ if(route!=='listed'){
+   if(!acquisition.make||!acquisition.model)throw Error('Enter the vehicle make and model.');
+   if(acquisition.year){const m=acquisition.year.match(/^([0-9]{4})( *[-–—] *([0-9]{4}))?$/);if(!m||+m[1]<1900||+(m[3]||m[1])>2100||+m[1]>+(m[3]||m[1]))throw Error('Enter a model year or a range such as 2024–2026.');}
+   if(acquisition.budget&&(!/^([0-9]{1,9}|[0-9]{1,3}(,[0-9]{3}){1,2})(\.[0-9]{1,2})?$/.test(acquisition.budget)||Number(acquisition.budget.replaceAll(',',''))<=0||Number(acquisition.budget.replaceAll(',',''))>999999999))throw Error('Enter a positive USD budget, e.g. 25,000, or leave it blank.');
+ }
  const details=[data.message,'Inquiry route: '+route,'City / region: '+(data.location||'Not provided'),'Shipping arrangements: '+(data.shipping||'Not provided'),'Buying timeline: '+(data.timeline||'Not provided'),'Preferred contact: '+(data.contactpref||'Not provided')];
  if(route!=='listed')details.push('Vehicle requested: '+requested,'Budget USD: '+(data.budget||'Not provided'),'Condition: '+(data.condition||'Not provided'));
- return {name:data.name.trim(),email:data.email.trim(),phone:data.phone?.trim()||'',destination_country:data.destination_country==='Other'?data.other_country.trim():data.destination_country,buyer_type:data.buyer_type,vehicle_interest:route==='listed'?(data.inquiry_vehicle||''):requested,message:details.join('\n'),submission_id:submissionId,turnstile_token:verificationToken};
+ return {name:data.name.trim(),email:data.email.trim(),phone:data.phone?.trim()||'',destination_country:data.destination_country==='Other'?data.other_country.trim():data.destination_country,buyer_type:data.buyer_type,vehicle_interest:route==='listed'?(data.inquiry_vehicle||''):requested,message:details.join('\n'),submission_id:submissionId,turnstile_token:verificationToken,...(route==='listed'?{}:{acquisition})};
 }
 $('cc-sample').addEventListener('click',()=>{
  if(inFlight||!['request','listed','international'].includes(current))return;
@@ -295,7 +301,7 @@ form.addEventListener('submit',async event=>{
    result=await response.json();
    if(!response.ok||!result.ok)throw Error(result.error||'Unable to verify staging submission.');
  }finally{resetChallenge();}
- status.textContent='Staging CRM confirmed '+(result.duplicate?'existing test inquiry':'test inquiry')+'. Reference: '+result.reference+'. No email or WhatsApp was sent.';
+ status.textContent='Staging CRM confirmed '+(result.duplicate?'existing test inquiry':'test inquiry')+'. Reference: '+result.reference+'. '+(current==='listed'?'':result.acquisition_present?'Vehicle preferences saved in CRM. ':'Vehicle preferences awaiting staff review. ')+'No email or WhatsApp was sent.';
 
  }catch(error){status.className='cc-status error';status.textContent=error.message||'Unable to validate practice inquiry.';}
  finally{inFlight=false;$('submit-label').disabled=false;}
