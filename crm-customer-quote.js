@@ -265,12 +265,23 @@
    wireState=null;if(!by('customer-wire-portal'))return;by('customer-wire-portal').hidden=true;by('wire-content').hidden=true;by('wire-status').textContent='';
    by('wire-invoice').replaceChildren();by('wire-stages').replaceChildren();by('wire-reports').replaceChildren();by('wire-stage').replaceChildren();by('wire-report-form').reset();
  }
+ async function downloadWireDoc(number,control){
+   if(!preview||!shown||reviewStep!==4||wireBusy)return;
+   const call=serial;control.disabled=true;by('wire-status').textContent='Preparing your secure practice PDF…';
+   try{const r=await client.rpc('crm_qa_customer_wire_document',{p_reference:link,p_document:number});
+    if(call!==serial||!shown||reviewStep!==4)return;
+    const v=r.data;if(r.error||v?.practice!==true||v.authorization!==false||v.number!==number||!/^[A-Z0-9-]+\.pdf$/.test(v.filename))throw Error();
+    const bytes=Uint8Array.from(atob(v.base64.replace(/\s/g,'')),x=>x.charCodeAt(0));const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');if(digest!==v.sha256)throw Error();if(call!==serial||!shown||reviewStep!==4)return;const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=v.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    by('wire-status').textContent='Practice PDF download requested. This does not confirm a real payment.';
+   }catch{if(call===serial&&shown)by('wire-status').textContent='Practice PDF unavailable. Refresh payment status and try again.';}finally{control.disabled=false;}
+ }
  function renderWire(d){
    if(!d||d.practice!==true||d.authorization!==false)throw Error('payment portal unavailable');
    by('customer-wire-portal').hidden=false;wireState=d;
    if(!d.invoice){by('wire-content').hidden=true;by('wire-status').textContent='A practice invoice has not been prepared. No payment is due.';return;}
    by('wire-content').hidden=false;const inv=d.invoice,summary=by('wire-invoice');summary.replaceChildren();
    for(const [label,val] of [['Practice invoice',inv.number],['Quotation',inv.quote_number],['Vehicle',inv.vehicle],['Vehicle cost',wireMoney(inv.purchase)],['Seller fees',wireMoney(inv.seller)],['Service fee',wireMoney(inv.service)],['Inland transport',wireMoney(inv.inland)],['Shipping',wireMoney(inv.shipping)],['Total practice invoice',wireMoney(inv.total)],['Independently matched',wireMoney(inv.matched)],['Outstanding practice balance',wireMoney(inv.outstanding)]])item(summary,label,val);
+   const invoiceDownload=by('wire-invoice-download');invoiceDownload.onclick=()=>downloadWireDoc(inv.number,invoiceDownload);
    const milestone=by('wire-stages'),select=by('wire-stage'),prev=select.value;milestone.replaceChildren();select.replaceChildren();
    for(const s of d.stages){const card=el('article');card.className='wire-record';card.append(el('strong',wireLabels[s.stage]),el('p','Expected '+wireMoney(s.expected)+' · Matched '+wireMoney(s.matched)),el('p','Outstanding '+wireMoney(s.remaining)+' · Awaiting review '+wireMoney(s.pending)));milestone.append(card);
      if(Number(s.reportable)>0){const opt=el('option',wireLabels[s.stage]);opt.value=s.stage;select.append(opt);}}
@@ -278,7 +289,7 @@
    by('wire-report-form').hidden=d.held||!select.options.length;
    const reports=by('wire-reports');reports.replaceChildren();
    for(const r of d.reports){const row=el('article');row.className='wire-record';row.append(el('strong',wireLabels[r.stage]+' — '+wireMoney(r.amount)),el('p',r.reference+' · '+r.date));const badge=el('strong',r.decision==='matched'?'Practice payment matched by owner':r.decision==='rejected'?'Not confirmed — contact your representative':'Report received — awaiting bank confirmation');badge.className='wire-badge '+r.decision;row.append(badge);
-      if(r.decision==='matched'&&r.receipt_number){row.append(el('p','Practice receipt: '+r.receipt_number),el('p','Matched '+wireMoney(r.bank_amount)+' · '+r.bank_date));}
+      if(r.decision==='matched'&&r.receipt_number){row.append(el('p','Practice receipt: '+r.receipt_number),el('p','Matched '+wireMoney(r.bank_amount)+' · '+r.bank_date));const download=el('button','Download practice receipt PDF');download.type='button';download.className='secondary';download.addEventListener('click',()=>downloadWireDoc(r.receipt_number,download));row.append(download);}
       reports.append(row);}
    if(!d.reports.length)reports.append(el('p','No transfer reports yet.'));
    if(d.held)by('wire-status').textContent='Payment reporting is on hold. Contact your representative. No payment is due.';
