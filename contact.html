@@ -222,7 +222,7 @@ $('cc-verify').addEventListener('click',()=>{
  loading=true;
  const show=()=>{
    try{
-     widget=window.turnstile.render($('cc-turnstile'),{sitekey:'0x4AAAAAAHBDdb05JtnNOEUx',size:'flexible',action:'contact_center_staging','response-field':false,
+     widget=window.turnstile.render($('cc-turnstile'),{sitekey:'0x4AAAAAAHBDdb05JtnNOEUx',size:($('cc-turnstile').clientWidth<300||window.matchMedia('(pointer: coarse)').matches)?'compact':'flexible',action:'contact_center_staging','response-field':false,
       callback:v=>{token=v;status.className='cc-status';status.textContent='Security check complete. You can submit the synthetic inquiry.';},
       'expired-callback':()=>{token='';status.textContent='Security check expired. Start a fresh check.';},
       'error-callback':()=>{token='';status.className='cc-status error';status.textContent='Security check unavailable. Retry the security check.';}});
