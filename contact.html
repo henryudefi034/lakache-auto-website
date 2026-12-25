@@ -211,7 +211,7 @@ function buildPayload(data,route,submissionId,verificationToken){
  const requested=[data.year,data.make,data.model,data.trim].filter(Boolean).join(' ');
  const details=[data.message,'Inquiry route: '+route,'City / region: '+(data.location||'Not provided'),'Shipping arrangements: '+(data.shipping||'Not provided'),'Buying timeline: '+(data.timeline||'Not provided'),'Preferred contact: '+(data.contactpref||'Not provided')];
  if(route!=='listed')details.push('Vehicle requested: '+requested,'Budget USD: '+(data.budget||'Not provided'),'Condition: '+(data.condition||'Not provided'));
- return {name:data.name.trim(),email:data.email.trim(),phone:data.phone?.trim()||'',destination_country:data.destination_country==='Other'?data.other_country.trim():data.destination_country,buyer_type:data.buyer_type,vehicle_interest:route==='listed'?data.vehicle_interest:requested,message:details.join('\n'),submission_id:submissionId,turnstile_token:verificationToken};
+ return {name:data.name.trim(),email:data.email.trim(),phone:data.phone?.trim()||'',destination_country:data.destination_country==='Other'?data.other_country.trim():data.destination_country,buyer_type:data.buyer_type,vehicle_interest:route==='listed'?(data.inquiry_vehicle||''):requested,message:details.join('\n'),submission_id:submissionId,turnstile_token:verificationToken};
 }
 $('cc-sample').addEventListener('click',()=>{
  if(!['request','listed','international'].includes(current))return;
