@@ -190,3 +190,26 @@ button.support-link{background:white;cursor:pointer;font:inherit;font-weight:700
 #support-submit-status{overflow-wrap:anywhere}
 @media(max-width:720px){.support-copy-row{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:480px){.support-copy-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Staging payment portal — intentionally light, including when device prefers dark. */
+#customer-wire-portal{color-scheme:light;color:#16212b;background:#fff;border:1px solid #d5dce4;border-radius:12px;padding:16px;margin:20px 0;min-width:0;overflow-wrap:anywhere}
+#customer-wire-portal h3,#customer-wire-portal h4{color:#16212b;margin:0 0 10px}
+#customer-wire-portal h4{font-size:18px;margin-top:18px}
+#customer-wire-portal p{margin:6px 0 10px;font-size:15px;color:#41505e}
+#customer-wire-portal .wire-notice{background:#fff3cc;border-left:4px solid #d39726;padding:10px;color:#643f00;font-weight:700}
+#wire-status{font-weight:700;color:#154e82!important}
+.wire-summary{font-size:15px;margin:0}
+.wire-summary>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;padding:8px 0;border-bottom:1px solid #d5dce4}
+.wire-summary dt{color:#41505e}.wire-summary dd{text-align:left;min-width:0;overflow-wrap:anywhere}
+.wire-summary>div:last-child{background:#eef5fa;padding:10px;font-weight:750}
+.wire-record{padding:12px;border:1px solid #d5dce4;border-radius:8px;margin:8px 0;min-width:0;background:#f8fafc}
+.wire-record strong,.wire-record p{overflow-wrap:anywhere}
+.wire-badge{display:block;border-left:4px solid #d39726;padding:7px 9px;background:#fff3cc;color:#643f00;font-size:15px}
+.wire-badge.matched{background:#e8f4eb;color:#155c30;border-color:#20723e}.wire-badge.rejected{background:#fceaea;color:#9b1c1c;border-color:#b91c1c}
+#wire-report-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:18px 0;padding-top:14px;border-top:1px solid #d5dce4}
+#wire-report-form input:not([type=checkbox]),#wire-stage{width:100%;min-width:0;min-height:50px;font:inherit;color:#16212b;background:#fff;border:1px solid #aab4bd;border-radius:8px;padding:10px}
+#wire-report-form .review-check{margin:8px 0;color:#16212b;font-size:15px;align-items:flex-start}
+#customer-wire-portal button{width:100%;min-height:48px;max-width:none!important}
+#customer-wire-portal button.secondary{background:#fff;color:#154e82;border-color:#aab4bd}
+@media(max-width:420px){#customer-wire-portal{padding:12px}.wire-summary>div{display:block}.wire-summary dd{margin-top:3px}.wire-record{padding:10px}}
+@media print{#customer-wire-portal{display:none!important}}
