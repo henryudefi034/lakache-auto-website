@@ -176,6 +176,56 @@ function paymentRehearsal(row){
  form.addEventListener('submit',e=>e.preventDefault());form.addEventListener('input',update);section.append(form,result);update();return section;
 }
 
+function persistentPaymentRehearsal(client,quoteId){
+ const section=node('section',undefined,'record');section.id='qa-persistent-payment';
+ const title=node('h4','Staging payment ledger — practice only');
+ const notice=node('p','Record synthetic payment reports and review them separately. These are private QA records, not bank transactions. No payment requests, refunds, bidding or purchase authorization.');
+ const status=node('p','Loading practice payment ledger…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const body=node('div');const labels={acquisition:'Before vehicle acquisition',inland_transport:'Before inland transport',export_shipping:'Before international shipping'};
+ const money=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v));
+ let busy=false,reportRetry=null;
+ const valid=s=>/^\d{1,9}(\.\d{1,2})?$/.test(s)&&Number(s)>0&&Number(s)<=999999999;
+ async function run(action,args={}){
+   if(busy)return;busy=true;for(const b of section.querySelectorAll('button,input,select'))b.disabled=true;status.textContent='Checking staging ledger…';
+   try{const result=check(await client.rpc('crm_qa_payment_rehearsal',{p_quote:quoteId,p_action:action,...args}));if(!section.isConnected)return;
+     if(result?.practice!==true||result.authorization!==false)throw Error('Unexpected response');
+     if(action==='report')reportRetry=null;
+     render(result);status.textContent=action==='read'?'Practice ledger loaded.':action==='report'?'Synthetic report recorded; not cleared.':'Practice review recorded.';
+   }catch(e){if(section.isConnected)status.textContent='Practice ledger unavailable or request rejected. Reload to check existing records before retrying. No funds or authorization assumed.';}
+   finally{busy=false;for(const b of section.querySelectorAll('button,input,select'))b.disabled=false;}
+ }
+ function render(data){
+   body.replaceChildren();
+   if(!data.eligible){body.append(node('p',data.reason||'A confirmed practice signature is required.'));return;}
+   const totals=node('div',undefined,'record');
+   totals.append(node('h4','Milestone balances'));
+   for(const s of data.stages){const row=node('div',undefined,'record');row.append(node('strong',labels[s.stage]||s.stage),node('p','Expected '+money(s.expected)+' | Reported '+money(s.reported)),node('p','Practice cleared '+money(s.cleared)+' | Remaining '+money(s.remaining)+(Number(s.excess)>0?' | Excess '+money(s.excess)+' — reconcile before use':'')));totals.append(row);}
+   body.append(totals);
+   const form=node('form');form.append(node('h4','Record a synthetic payment report'));
+   const label=node('label','Milestone'),stage=node('select');stage.required=true;
+   for(const s of data.stages.filter(s=>Number(s.expected)>0)){const opt=node('option',labels[s.stage]);opt.value=s.stage;stage.append(opt);}label.append(stage);form.append(label);
+   const amount=input(form,['practice_amount','Practice reported amount (USD)','money',true]);
+   amount.max='999999999';amount.min='0.01';amount.placeholder='0.00';
+   const submit=button('Record practice payment',()=>{const v=amount.value.trim();if(!valid(v)){status.textContent='Enter a positive practice USD amount, up to two decimals.';return;}
+     const fingerprint=stage.value+':'+v;if(!reportRetry||reportRetry.fingerprint!==fingerprint)reportRetry={fingerprint,id:crypto.randomUUID()};
+     run('report',{p_report:reportRetry.id,p_stage:stage.value,p_amount:v});
+   },'crm-primary-action');
+   form.addEventListener('submit',e=>{e.preventDefault();submit.click()});form.append(submit);body.append(form);
+   const records=node('div');records.append(node('h4','Practice payment history'));
+   if(!data.reports.length)records.append(node('p','No synthetic payment reports recorded.'));
+   for(const p of data.reports){const rec=node('section',undefined,'record');rec.append(node('strong',labels[p.stage]),node('p','QA reference '+p.id.slice(0,8).toUpperCase()+' · '+new Date(p.reported_at).toLocaleString()),node('p','Reported '+money(p.amount)+' · '+(p.decision==='pending'?'Awaiting review':p.decision==='verified'?'Practice verified '+money(p.verified):'Practice rejected'))); 
+     if(data.can_review&&p.decision==='pending'){
+       const reviewForm=node('form');const verified=input(reviewForm,['practice_verified','Practice verified amount (USD)','money',true],String(p.amount));verified.min='0.01';verified.max=String(p.amount);
+       const approve=button('Verify practice amount',()=>{const v=verified.value.trim();if(!valid(v)||Number(v)>Number(p.amount)){status.textContent='Verified amount must be positive and cannot exceed the reported amount.';return;}run('review',{p_report:p.id,p_amount:v,p_decision:'verified'});},'crm-primary-action');
+       const reject=button('Reject practice report',()=>run('review',{p_report:p.id,p_amount:0,p_decision:'rejected'}),'crm-view-action');
+       reviewForm.addEventListener('submit',e=>{e.preventDefault();approve.click()});reviewForm.append(approve,reject);rec.append(reviewForm);
+     }records.append(rec);
+   }body.append(records,node('p','Payment, bidding, procurement and refunds are disabled. Cleared values are practice only.'));
+ }
+ section.append(title,notice,button('Refresh practice ledger',()=>run('read'),'crm-view-action'),status,body);
+ queueMicrotask(()=>{if(section.isConnected)run('read');});return section;
+}
+
 function prepareQuoteWorkingCopy(row,candidate,inquiry){
  if(!row||!candidate||!inquiry||!inquiry.buyer_id||['won','lost','closed'].includes(inquiry.status))throw Error('An active buyer-linked inquiry is required.');
  if(!row.id||row.inquiry_id!==inquiry.id||row.candidate_id!==candidate.id||row.vehicle!==candidate.vehicle||(row.vin||'')!==(candidate.vin||''))throw Error('Save a fresh estimate for the current candidate before preparing a working copy.');
@@ -514,6 +564,7 @@ async function open(client,inquiry,reference){
    if(customerQuotePreviewEnabled())panel.append(button('Preview customer quotation',()=>previewCustomerQuote(quoteId,copy,vehicle,snapshot,raw),'crm-primary-action'));
    panel.append(card,stages,readiness);
    if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(qaHandoffPanel(copy,snapshot,checks,client,quoteId));
+   if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(persistentPaymentRehearsal(client,quoteId));
    if(/QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(paymentRehearsal(paymentPlanSource));
    panel.append(button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
   }catch{if(panel.isConnected)status.textContent='Numbered quotation review unavailable. Reopen the inquiry and check the current buyer, saved snapshot and access.'}
