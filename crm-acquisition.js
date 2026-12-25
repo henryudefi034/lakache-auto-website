@@ -830,10 +830,10 @@ function openWireAccounting(client){
  const title=node('h2','Finance and accounting — staging');title.id='qa-finance-title';
  const status=node('p','Checking owner MFA and the practice finance ledger…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const area=node('section');area.id='qa-finance-content';area.style.overflowWrap='anywhere';area.style.minWidth='0';
- let busy=false,importState=null,financeDocs=null;
+ let busy=false,importState=null,financeDocs=null,handoff=null;
  const close=button('Close finance',()=>dialog.close(),'crm-view-action');
  const refresh=button('Refresh finance ledger',()=>run(),'crm-view-action');
- dialog.append(title,node('p','STAGING ONLY — Synthetic, non-binding invoices and simulated bank credits. No actual money, revenue recognition, accounting posting, customer message or purchase authorization.'),close,refresh,status,area);document.body.append(dialog);
+ dialog.append(title,node('p','STAGING ONLY — Synthetic, non-binding invoices and simulated bank credits. No actual money, revenue recognition, external accounting posting or purchase authorization. Receipt emails are controlled test messages only.'),close,refresh,status,area);document.body.append(dialog);
  dialog.addEventListener('close',()=>{area.replaceChildren();dialog.remove()},{once:true});dialog.showModal();
  const usd=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v??0));
  const stage={acquisition:'Vehicle acquisition and service',inland_transport:'Inland transportation',export_shipping:'Export shipping'};
@@ -850,7 +850,8 @@ function openWireAccounting(client){
    if(!dialog.isConnected)return;
    if(d?.practice!==true||d.authorization!==false||d.snapshot?.practice!==true||d.snapshot?.authorization!==false||d.snapshot?.schema_version!==1)throw Error();
    const imp=check(await client.rpc('crm_qa_wire_accounting_import',{p_action:'read'}));if(!dialog.isConnected)return;if(imp?.practice!==true||imp?.authorization!==false||imp?.external_posted!==false)throw Error();importState=imp.state;
-   financeDocs=null;
+   financeDocs=null;handoff=null;
+   if(action!=='batch'){try{const h=check(await client.rpc('crm_qa_wire_finance_handoff'));if(h?.practice===true&&h.authorization===false&&h.external_posted===false&&h.mapping_approved===false)handoff=h;}catch{}}
    if(action!=='batch'){try{const fd=check(await client.rpc('crm_qa_wire_finance_documents',{p_action:'read'}));if(fd?.practice===true&&fd.authorization===false&&JSON.stringify(fd.totals)===JSON.stringify(d.snapshot.totals))financeDocs=fd;}catch{}}
    if(!dialog.isConnected)return;
    render(d,action==='batch');
@@ -897,9 +898,16 @@ function openWireAccounting(client){
     const groups=box();groups.append(node('h4','Confirmed cash by milestone'));for(const m of fd.milestones)groups.append(node('p',(stage[m.stage]||m.stage)+' · '+usd(m.confirmed_usd)+' · '+m.receipt_count+' receipt(s)'));reporting.append(groups);
     const exportBtn=button('Download financial summary CSV',()=>{const rows=[['STAGING ONLY','USD','No actual funds or accounting posting'],['Category','Period or milestone','Confirmed amount','Receipt count'],...fd.months.map(x=>['Month',x.period,x.confirmed_usd,x.receipt_count]),...fd.milestones.map(x=>['Milestone',x.stage,x.confirmed_usd,x.receipt_count]),['Total','Invoice',fd.totals.invoice_usd,''],['Total','Confirmed',fd.totals.matched_usd,fd.receipt_count],['Total','Outstanding',fd.totals.outstanding_usd,''],['Exception','Pending',fd.totals.pending_usd,fd.totals.pending_count],['Exception','Rejected',fd.totals.rejected_usd,fd.totals.rejected_count]];const csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='LAKACHE-QA-financial-summary.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);},'crm-view-action');reporting.append(exportBtn);
     const documents=box();documents.append(node('h4','Secure practice PDFs'),node('p','Receipts are generated once only after an owner-confirmed simulated bank credit. Portal availability is not email or WhatsApp delivery.'));
-    for(const doc of fd.documents){const row=box();row.append(node('strong',(doc.type==='receipt'?'Receipt':'Invoice')+' · '+usd(doc.amount)),node('p',doc.number));if(doc.type==='receipt')row.append(node('p','Customer portal ready · external delivery not sent'));const btn=button('Download '+doc.type+' PDF',()=>downloadFinance(doc.number,btn),'crm-primary-action');row.append(btn);documents.append(row);}reporting.append(documents);
+    for(const doc of fd.documents){const row=box();row.append(node('strong',(doc.type==='receipt'?'Receipt':'Invoice')+' · '+usd(doc.amount)),node('p',doc.number));if(doc.type==='receipt')row.append(node('p','Customer portal ready · see email delivery status below'));const btn=button('Download '+doc.type+' PDF',()=>downloadFinance(doc.number,btn),'crm-primary-action');row.append(btn);documents.append(row);}reporting.append(documents);
    }area.append(reporting);}
 
+  if(!historical){const h=box();h.append(node('h3','Receipt delivery and accounting handoff'),node('p','Only verified, owner-matched practice receipts are eligible for consent-based email. Provider accepted does not mean delivered. WhatsApp payment receipt delivery is not enabled.'));
+   if(!handoff)h.append(node('p','Handoff is unavailable. Refresh and review the ledger.'));
+   else{const h0=handoff;for(const e of h0.email){const r=box();r.append(node('strong',e.receipt_number),node('p','Email: '+({accepted:'Accepted by provider — inbox delivery unverified',queued:'Queued',processing:'Processing',unknown:'Unknown — manual review required',failed:'Failed — manual review required',cancelled:'Cancelled'}[e.state]||'Unavailable')));h.append(r);}if(!h0.email.length)h.append(node('p','No receipt emails queued.'));
+   h.append(node('h4','Review-only accounting journal'),node('p','Illustrative clearing and customer-funds review mapping; verify with your accountant before real postings.'),node('p','Debits '+usd(h0.debits)+' · Credits '+usd(h0.credits)+' · Matched not yet imported '+usd(h0.not_imported)));
+   for(const r of h0.journal){const b=box();b.append(node('strong',r.receipt),node('p',r.date+' · '+usd(r.amount)),node('p','Debit '+r.debit_code+' · Credit '+r.credit_code));h.append(b);}
+   h.append(button('Download review-only journal CSV',()=>{const rows=[['STAGING ONLY - NOT APPROVED FOR POSTING'],['Receipt','Invoice','Bank credit date','Milestone','Account code','Debit USD','Credit USD'],...h0.journal.flatMap(r=>[[r.receipt,r.invoice,r.date,r.stage,r.debit_code,r.amount,0],[r.receipt,r.invoice,r.date,r.stage,r.credit_code,0,r.amount]])];const csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='LAKACHE-QA-review-only-journal.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);},'crm-view-action'));}
+   area.append(h);}
   const exports=box();exports.append(node('h3','Accounting export'),node('p','Review-only CSVs for Lakache Auto. Separate matched receipts, invoice balances, and exceptions. Stable invoice and receipt IDs support duplicate checking; a new batch is a complete snapshot, not incremental postings. Never import multiple overlapping batches as new transactions. No QuickBooks connection or posting.'));
   if(d.batch){
    exports.append(node('strong','Practice batch '+d.batch.id),node('p','Prepared '+fmtDate(d.batch.created_at)),node('p','Fingerprint '+d.fingerprint));
