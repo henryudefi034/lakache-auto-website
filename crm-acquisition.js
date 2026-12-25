@@ -176,6 +176,83 @@ function paymentRehearsal(row){
  form.addEventListener('submit',e=>e.preventDefault());form.addEventListener('input',update);section.append(form,result);update();return section;
 }
 
+
+function wireInvoicePractice(client,quoteId){
+ const section=node('section',undefined,'record');section.id='qa-wire-invoice';
+ const status=node('p','Loading invoice rehearsal…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const body=node('div');let busy=false,retry=null;
+ const labels={acquisition:'Vehicle acquisition and service',inland_transport:'Inland transportation',export_shipping:'Export shipping'};
+ const reasons={not_received:'Credit not received',amount_mismatch:'Amount mismatch',duplicate_reference:'Duplicate reference',other_discrepancy:'Other discrepancy'};
+ const money=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v));
+ const day=()=>new Date().toISOString().slice(0,10);
+ function txt(tag,value){const n=node(tag,value);n.style.overflowWrap='anywhere';return n;}
+ const valid=v=>/^\d{1,9}(\.\d{1,2})?$/.test(v)&&Number(v)>0;
+ function print(docTitle,lines){
+  const w=window.open('about:blank','_blank');if(!w){status.textContent='Allow a print window and retry.';return;}w.opener=null;
+  const d=w.document;d.title='Lakache Auto — '+docTitle;
+  const style=d.createElement('style');style.textContent=':root{color-scheme:light only}*{box-sizing:border-box}body{background:#fff;color:#17202a;font:16px/1.5 system-ui,sans-serif;margin:0}main{max-width:760px;margin:20px auto;padding:28px}h1{border-bottom:3px solid #c81d24;padding-bottom:12px;font-size:30px}h2{font-size:22px}p{overflow-wrap:anywhere;margin:12px 0}.notice{background:#fff4e0;padding:12px;font-weight:bold;border-left:4px solid #b36b00}@media print{main{padding:0;margin:0}button{display:none}}';d.head.append(style);
+  const main=d.createElement('main');const append=(tag,text,cls)=>{const e=d.createElement(tag);e.textContent=text;if(cls)e.className=cls;main.append(e);};
+  append('h1','LAKACHE AUTO');append('h2',docTitle);append('p','STAGING PRACTICE ONLY — NON-BINDING. NO PAYMENT DUE.','notice');
+  for(const line of lines)append('p',line);
+  const b=d.createElement('button');b.textContent='Print / Save as PDF';b.addEventListener('click',()=>w.print());main.append(b);d.body.append(main);
+ }
+ async function run(action='read',id=null,data={}){
+  if(busy)return;busy=true;for(const b of section.querySelectorAll('button,input,select'))b.disabled=true;status.textContent='Checking staging finance record…';
+  try{
+   const result=check(await client.rpc('crm_qa_wire_practice',{p_quote:quoteId,p_action:action,p_id:id,p_data:data}));
+   if(!section.isConnected)return;if(result?.practice!==true||result.authorization!==false)throw Error('Unexpected response');
+   if(action==='report')retry=null;render(result);
+   status.textContent=action==='read'?'Wire invoice rehearsal loaded.':action==='invoice'?'Practice invoice created. No payment requested.':action==='report'?'Transfer report saved — awaiting independent bank confirmation.':action==='match'?'Practice bank match recorded. Receipt preview available. No message sent.':'Discrepancy recorded. No payment confirmed or receipt created.';
+  }catch(e){if(section.isConnected)status.textContent='Request not accepted. Check exact amount, dates, unique QA references, available balance and access. No payment confirmation assumed; refresh before retrying.';}
+  finally{busy=false;for(const b of section.querySelectorAll('button,input,select'))b.disabled=false;}
+ }
+ function render(data){
+  body.replaceChildren();
+  if(!data.eligible){body.append(node('p',data.reason||'A confirmed practice signature is required.'));return;}
+  if(!data.invoice){body.append(node('p','No numbered practice invoice for this quote.'));if(data.can_review)body.append(button('Prepare practice invoice',()=>run('invoice'),'crm-primary-action'));return;}
+  const inv=data.invoice;const summary=node('div',undefined,'record');
+  const matched=data.stages.reduce((n,s)=>n+Number(s.matched),0),remaining=data.stages.reduce((n,s)=>n+Number(s.remaining),0),pending=data.stages.reduce((n,s)=>n+Number(s.pending),0);
+  summary.append(node('h4','Practice invoice'),txt('strong',inv.number),txt('p',inv.vehicle),txt('p','Quotation: '+inv.quote_number),node('p','Vehicle '+money(inv.purchase)+' · Seller fees '+money(inv.seller)),node('p','Service fee '+money(inv.service)+' · Inland '+money(inv.inland)+' · Shipping '+money(inv.shipping)),node('p','Total '+money(inv.total)+' · Independently practice matched '+money(matched)),node('strong','Outstanding '+money(remaining)),node('p',pending?pending+' reported transfer(s) awaiting review.':remaining===0?'Practice invoice fully matched.':'No pending bank review.'));
+  const invoiceLines=['Invoice: '+inv.number,'Quotation: '+inv.quote_number,'Vehicle: '+inv.vehicle,'Prepared: '+new Date(inv.created_at).toLocaleDateString(),'Vehicle purchase: '+money(inv.purchase),'Seller fees: '+money(inv.seller),'Lakache service fee: '+money(inv.service),'Inland transportation: '+money(inv.inland),'Export shipping: '+money(inv.shipping),'Total USD: '+money(inv.total),'Independently practice matched: '+money(matched),'Outstanding: '+money(remaining),'Destination customs and clearing excluded. This practice invoice contains no bank transfer instructions.'];
+  summary.append(button('Preview / print practice invoice',()=>print('Practice invoice',invoiceLines),'crm-view-action'));
+  body.append(summary);
+  for(const s of data.stages){const rec=node('div',undefined,'record');rec.append(node('strong',labels[s.stage]),node('p','Expected '+money(s.expected)+' · Reported '+money(s.reported)),node('p','Bank matched '+money(s.matched)+' · Remaining '+money(s.remaining)));body.append(rec);}
+  const form=node('form');form.append(node('h4','Record a reported wire transfer'));
+  const stageLabel=node('label','Wire payment milestone'),stage=node('select');
+  for(const s of data.stages.filter(v=>Number(v.expected)>0)){const opt=node('option',labels[s.stage]);opt.value=s.stage;stage.append(opt);}stageLabel.append(stage);form.append(stageLabel);
+  const amount=input(form,['wire_amount','Reported wire amount (USD)','money',true]);amount.min='0.01';
+  const reference=input(form,['wire_ref','Synthetic sender transfer reference','text',true,48]);reference.placeholder='QA-WIRE-1234';
+  const date=input(form,['wire_date','Reported transfer date','date',true],day());date.max=day();
+  const submit=button('Record reported wire',()=>{const v=amount.value.trim(),ref=reference.value.trim().toUpperCase();if(!valid(v)||!/^QA-WIRE-[A-Z0-9-]{4,40}$/.test(ref)||!date.value){status.textContent='Use a positive amount, date and QA-WIRE- reference. Do not enter a real transfer reference.';return;}
+   const values={stage:stage.value,amount:v,reference:ref,date:date.value};const key=JSON.stringify(values);if(!retry||retry.key!==key)retry={key,id:crypto.randomUUID()};run('report',retry.id,values);
+  },'crm-primary-action');form.addEventListener('submit',e=>{e.preventDefault();submit.click()});form.append(submit);body.append(form,node('h4','Reported transfers and bank review'));
+  if(!data.reports.length)body.append(node('p','No reported transfers.'));
+  for(const p of data.reports){
+   const rec=node('section',undefined,'record');
+   rec.append(txt('strong',p.reference),node('p',labels[p.stage]+' · '+money(p.amount)+' · '+p.date),node('strong',p.decision==='pending'?'Awaiting bank confirmation':p.decision==='matched'?'Practice bank matched':'Not confirmed — '+(reasons[p.reason]||'Discrepancy')));
+   if(p.decision==='matched'&&p.receipt_number){
+    rec.append(txt('p','Receipt: '+p.receipt_number),node('p','Bank match date: '+p.bank_date+' · '+money(p.bank_amount)));
+    const receiptLines=['Receipt: '+p.receipt_number,'Invoice: '+inv.number,'Quotation: '+inv.quote_number,'Vehicle: '+inv.vehicle,'Payment milestone: '+labels[p.stage],'Simulated independently matched amount: '+money(p.bank_amount),'Practice match date: '+p.bank_date,'No real bank transaction. This is not a valid commercial receipt.'];
+    rec.append(button('Preview / print practice receipt',()=>print('Practice payment receipt',receiptLines),'crm-view-action'));
+    rec.append(node('p','Practice customer confirmation text — not sent: We have matched your simulated wire transfer of '+money(p.bank_amount)+' against invoice '+inv.number+'. Practice receipt '+p.receipt_number+'. No actual payment was received.'));
+   } else if(p.decision==='pending'&&data.can_review){
+    const review=node('form');review.append(node('h4','Independent bank match — owner only'),node('p','Use synthetic values only. The sender report is not proof of credit.'));
+    const bankAmt=input(review,['bank_amount','Independently observed bank credit (USD)','money',true]);bankAmt.min='0.01';
+    const bankRef=input(review,['bank_reference','Unique synthetic bank transaction reference','text',true,48]);bankRef.placeholder='QA-BANK-1234';
+    const bankDate=input(review,['bank_date','Bank credit date','date',true]);bankDate.max=day();
+    const label=node('label');const confirmed=node('input');confirmed.type='checkbox';label.append(confirmed,document.createTextNode(' I independently checked the simulated bank credit, recipient, currency, exact amount and reference.'));review.append(label);
+    const verify=button('Confirm practice bank match',()=>{const a=bankAmt.value.trim(),ref=bankRef.value.trim().toUpperCase();if(!confirmed.checked||!valid(a)||Number(a)!==Number(p.amount)||!/^QA-BANK-[A-Z0-9-]{4,40}$/.test(ref)||!bankDate.value){status.textContent='Independent confirmation, exact amount, credit date and QA-BANK- reference are required. No receipt generated.';return;}run('match',p.id,{amount:a,reference:ref,date:bankDate.value,bank_checked:true});},'crm-primary-action');
+    review.append(verify);
+    const whyLabel=node('label','Discrepancy reason'),why=node('select');for(const [k,v] of Object.entries(reasons)){const o=node('option',v);o.value=k;why.append(o)}whyLabel.append(why);review.append(whyLabel,button('Reject practice wire report',()=>run('reject',p.id,{reason:why.value}),'crm-view-action'));
+    review.addEventListener('submit',e=>e.preventDefault());rec.append(review);
+   }else if(p.decision==='pending')rec.append(node('p','Owner review required before confirmation.'));
+   body.append(rec);
+  }
+ }
+ section.append(node('h4','Staging wire invoices and bank reconciliation'),node('p','Separate finance rehearsal. Prior operational practice payments are not counted here. Do not enter bank details or real transaction data. Reported wires never count as confirmed until the owner independently matches a simulated bank credit. No real payment request, receipt delivery or funds authorization.'),button('Refresh wire invoice',()=>run(),'crm-view-action'),status,body);
+ queueMicrotask(()=>{if(section.isConnected)run()});return section;
+}
+
 function operationsRehearsal(client,quoteId){
  const section=node('section',undefined,'record');section.id='qa-operations-rehearsal';
  const status=node('p','Loading practice transaction…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
@@ -607,6 +684,7 @@ async function open(client,inquiry,reference){
    panel.append(card,stages,readiness);
    if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(qaHandoffPanel(copy,snapshot,checks,client,quoteId));
    if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(persistentPaymentRehearsal(client,quoteId));
+   if(qaHandoffEnabled()&&/ — QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(wireInvoicePractice(client,quoteId));
    if(/QA ONLY$/.test(copy.vehicle)&&/^0{17}$/.test(copy.vin))panel.append(paymentRehearsal(paymentPlanSource));
    panel.append(button('Print internal numbered review / Save as PDF',()=>{try{printQuoteWorkingCopy(copy)}catch(e){msg.textContent=e.message}},'crm-primary-action'));
   }catch{if(panel.isConnected)status.textContent='Numbered quotation review unavailable. Reopen the inquiry and check the current buyer, saved snapshot and access.'}
