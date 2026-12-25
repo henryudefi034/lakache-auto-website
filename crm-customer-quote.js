@@ -306,8 +306,8 @@
       if(r.decision==='matched'&&r.receipt_number){row.append(el('p','Practice receipt: '+r.receipt_number),el('p','Matched '+wireMoney(r.bank_amount)+' · '+r.bank_date));const download=el('button','Download practice receipt PDF');download.type='button';download.className='secondary';download.addEventListener('click',()=>downloadWireDoc(r.receipt_number,download));row.append(download);}
       reports.append(row);}
    if(!d.reports.length)reports.append(el('p','No transfer reports yet.'));
-   void renderWireEmail(d,reports);
-   if(d.held)by('wire-status').textContent='Payment reporting is on hold. Contact your representative. No payment is due.';
+   if(!d.reconciliation_hold)void renderWireEmail(d,reports);else reports.prepend(el('p','Receipt email requests are paused during reconciliation review. Existing practice PDFs remain available.'));
+   if(d.held)by('wire-status').textContent=d.reconciliation_hold?'Payment reconciliation is under review. New transfer reports are paused. Contact your representative; no payment is due.':'Payment reporting is on hold. Contact your representative. No payment is due.';
    else if(d.acknowledged_reference)by('wire-status').textContent='Report recorded: '+d.acknowledged_reference+'. Check its current status below. This is not payment confirmation.';
    else by('wire-status').textContent='Practice payment status loaded. No actual money is due.';
  }
