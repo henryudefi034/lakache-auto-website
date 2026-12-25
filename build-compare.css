@@ -1,0 +1,5 @@
+/* Interactive handle: scoped to before-and-after comparisons on build pages. */
+[data-compare] { user-select: none; -webkit-user-select: none; }
+[data-compare] img { -webkit-user-drag: none; }
+[data-compare] [data-compare-handle] { pointer-events: auto; touch-action: none; cursor: ew-resize; min-width: 44px; min-height: 44px; }
+[data-compare] [data-compare-handle]:active { cursor: grabbing; }
