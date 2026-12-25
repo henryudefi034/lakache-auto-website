@@ -1,0 +1,25 @@
+do $$ declare ref uuid; recipient uuid; rep uuid; inquiry uuid; j jsonb; begin
+ select q.access_reference,q.recipient_id,i.assigned_to,i.id into ref,recipient,rep,inquiry from public.crm_qa_recipient_quotes q join public.crm_acquisition_numbered_quotes n on n.id=q.quote_id join public.crm_inquiries i on i.id=n.inquiry_id where q.access_reference='17958b68-3831-467f-8532-bd55f5675191' and q.access_expires_at>now();
+ if ref is null or rep is null then raise exception 'Missing live synthetic fixture';end if;
+ insert into crm_qa_private.representative_profiles(staff_id,display_name,phone,whatsapp,email,approved) values(rep,'QA Representative','+12025550101','+12025550101','support@example.test',false);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',recipient,'aal','aal1','is_anonymous',false,'role','authenticated')::text,true);
+ if public.crm_qa_customer_representative(ref) is not null then raise exception 'Unapproved profile leaked';end if;
+ update crm_qa_private.representative_profiles set approved=true where staff_id=rep;
+ j=public.crm_qa_customer_representative(ref);
+ if j is null or j->>'name'<>'QA Representative' or j->>'phone'<>'+12025550101' or j ? 'staff_id' then raise exception 'Wrong customer profile';end if;
+ if public.crm_qa_customer_representative(gen_random_uuid()) is not null or exists(select 1 from public.crm_qa_representative_directory()) then raise exception 'Unexpected customer access';end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',rep,'aal','aal1','is_anonymous',false,'role','authenticated')::text,true);
+ if public.crm_qa_customer_representative(ref) is not null or exists(select 1 from public.crm_qa_representative_directory()) then raise exception 'Wrong recipient or non MFA staff access';end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',rep,'aal','aal2','is_anonymous',false,'role','authenticated')::text,true);
+ if not exists(select 1 from public.crm_qa_representative_directory() d where d.user_id=rep and d.display_name='QA Representative') then raise exception 'MFA staff directory failed';end if;
+ update public.crm_inquiries set assigned_to=null where id=inquiry;
+ if crm_qa_private.representative_for_reference(ref) is not null then raise exception 'Unassigned leaked contact';end if;
+ update public.crm_inquiries set assigned_to=rep where id=inquiry;
+ create temporary table qa_rep_snapshot_probe(receipt_id uuid,channel text,snapshot jsonb) on commit drop;
+ create trigger probe before insert on qa_rep_snapshot_probe for each row execute function crm_qa_private.snapshot_delivery_representative();
+ insert into qa_rep_snapshot_probe values('912a6742-8446-48e4-a2ec-5a59c34f8c4c','email','{"document_version":"qa-agreement-rehearsal-v2","representative":{"name":"forged"}}'),('912a6742-8446-48e4-a2ec-5a59c34f8c4c','email_owner','{"document_version":"qa-agreement-rehearsal-v2"}');
+ if (select count(*) from qa_rep_snapshot_probe where snapshot->'representative'=j)<>2 then raise exception 'Snapshot mismatch';end if;
+ if has_table_privilege('authenticated','crm_qa_private.representative_profiles','SELECT') or has_function_privilege('anon','public.crm_qa_customer_representative(uuid)','EXECUTE') or has_function_privilege('authenticated','crm_qa_private.representative_for_reference(uuid)','EXECUTE') then raise exception 'Privilege leak';end if;
+ if (select count(*) from crm_qa_private.signed_delivery_outbox where state='accepted')<>4 then raise exception 'Old delivery states changed';end if;
+end $$;
+select 'Representative approval, access, MFA, assignment, snapshot and archive checks passed' as result;

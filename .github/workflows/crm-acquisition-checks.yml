@@ -1,0 +1,151 @@
+name: CRM acquisition isolated checks
+on:
+  pull_request:
+    paths:
+      - 'crm*'
+      - 'vehicle-recommendations*'
+      - 'supabase/**'
+      - 'tests/crm-acquisition*'
+      - '.github/workflows/crm-acquisition-checks.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: crm_acquisition_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_acquisition_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: crm_acquisition_test
+      PGUSER: postgres
+      PGPASSWORD: disposable-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Static and mocked checks
+        run: node --test tests/crm-acquisition.test.cjs tests/crm-acquisition-gateway.test.mjs tests/crm-acquisition-quote.test.cjs
+      - name: Initialize disposable SQL fixture
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-auth-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/crm-staging-bootstrap.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261220_crm_acquisition.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261221145839_crm_acquisition_quote_drafts.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261221150633_crm_quote_exclude_destination_clearing.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261221195641_crm_acquisition_numbered_quotes.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261221195648_crm_acquisition_payment_review.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222005019_crm_acquisition_quote_preparation.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222020352_crm_customer_quote_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222120000_crm_acquisition_vehicle_features.sql
+      - name: Validate read-only release preflight against disposable schema
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -At -f supabase/crm-acquisition-preflight.sql | node -e 'const assert=require("node:assert/strict");const x=JSON.parse(require("node:fs").readFileSync(0,"utf8"));assert.ok(x.rls.some(t=>t.table_name==="crm_acquisition_requests"&&t.rls_enabled));assert.ok(x.effective_table_grants.some(t=>t.table_name==="crm_acquisition_requests"&&t.role_name==="anon"&&!t.can_select&&!t.can_select_any_column));assert.ok(x.pilot_function_permissions.some(t=>t.function_name==="crm_acquisition_share"&&t.role_name==="anon"&&!t.can_execute));assert.ok(Array.isArray(x.trigger_inventory));assert.ok(x.column_default_presence.length>0);console.log("Read-only preflight metadata verified");'
+      - name: Check database authorization and scope
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/crm-acquisition-db.test.sql
+  isolated-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Start local-only Supabase stack
+        env:
+          SUPABASE_ACCESS_TOKEN: ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/crm-supabase"
+          cd "$RUNNER_TEMP/crm-supabase"
+          supabase init
+          # Enable real TOTP only in the disposable runner stack; never change hosted Auth.
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          p = pathlib.Path("supabase/config.toml")
+          s = p.read_text()
+          pattern = r"(?m)^\[auth\.mfa\.totp\][ \t]*\n[^\[]*"
+          section = "[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n\n"
+          # Replace the generated TOTP section, preserving all other sections.
+          if re.search(pattern, s):
+              s = re.sub(pattern, section, s, count=1)
+          else:
+              s += "\n" + section
+          cfg = tomllib.loads(s)
+          assert cfg["auth"]["mfa"]["totp"]["enroll_enabled"] is True
+          assert cfg["auth"]["mfa"]["totp"]["verify_enabled"] is True
+          # Use a code-only template inside the disposable stack. No outbound SMTP.
+          assert cfg["inbucket"]["enabled"] is True
+          assert cfg["inbucket"]["port"] == 54324
+          assert not cfg["auth"]["email"].get("smtp", {}).get("enabled", False)
+          template = pathlib.Path("supabase/templates/qa-login-code.html")
+          template.parent.mkdir(parents=True, exist_ok=True)
+          template.write_text("<html><body><h1>Lakache Auto test code</h1><p>Verification code: {{ .Token }}</p><p>Local synthetic test only.</p></body></html>")
+          s += '\n[auth.email.template.magic_link]\nsubject = "Lakache Auto local verification code"\ncontent_path = "./supabase/templates/qa-login-code.html"\n'
+          assert tomllib.loads(s)["auth"]["email"]["template"]["magic_link"]["content_path"] == "./supabase/templates/qa-login-code.html"
+          p.write_text(s)
+          PY
+          supabase start > "$RUNNER_TEMP/crm-supabase-start.log" 2>&1
+          chmod 700 "$RUNNER_TEMP/crm-supabase"
+          supabase status -o json > "$RUNNER_TEMP/crm-local-status.json"
+          chmod 600 "$RUNNER_TEMP/crm-local-status.json"
+      - name: Apply test bootstrap and proposed migration locally
+        run: |
+          set -euo pipefail
+          export CRM_LOCAL_STATUS="$RUNNER_TEMP/crm-local-status.json"
+          node - <<'NODE'
+          const {readFileSync}=require('node:fs');
+          const {execFileSync}=require('node:child_process');
+          const cfg=JSON.parse(readFileSync(process.env.CRM_LOCAL_STATUS,'utf8'));
+          const u=new URL(cfg.DB_URL);
+          if (!['127.0.0.1','localhost'].includes(u.hostname)||u.port!=='54322') throw Error('Not local database');
+          for(const f of ['supabase/crm-staging-bootstrap.sql','supabase/migrations/20261220_crm_acquisition.sql','supabase/migrations/20261221145839_crm_acquisition_quote_drafts.sql','supabase/migrations/20261221150633_crm_quote_exclude_destination_clearing.sql','supabase/migrations/20261221195641_crm_acquisition_numbered_quotes.sql','supabase/migrations/20261221195648_crm_acquisition_payment_review.sql','supabase/migrations/20261222005019_crm_acquisition_quote_preparation.sql','supabase/migrations/20261222020352_crm_customer_quote_snapshot.sql','supabase/migrations/20261222120000_crm_acquisition_vehicle_features.sql']) {
+            execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-f',f],{stdio:'inherit'});
+          }
+          execFileSync('psql',[cfg.DB_URL,'-X','-v','ON_ERROR_STOP=1','-c',"notify pgrst, 'reload schema'"],{stdio:'inherit'});
+          NODE
+      - name: Test real Auth MFA and REST permissions
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/crm-deps" --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.49.4
+          CRM_LOCAL_STATUS="$RUNNER_TEMP/crm-local-status.json" NODE_PATH="$RUNNER_TEMP/crm-deps/node_modules" node tests/crm-acquisition-supabase.test.cjs
+      - name: Stop local test stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/crm-supabase/supabase" ]; then
+            cd "$RUNNER_TEMP/crm-supabase"
+            supabase stop --no-backup
+          fi
+          rm -f "$RUNNER_TEMP/crm-local-status.json" "$RUNNER_TEMP/crm-supabase-start.log"
+  isolated-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install isolated Chromium test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/crm-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/crm-browser/node_modules/.bin/playwright" install chromium
+      - name: Verify actual customer page in desktop and mobile Chromium
+        run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-browser.test.cjs
+      - name: Verify staff CRM responsive navigation and record interactions
+        run: NODE_PATH="$RUNNER_TEMP/crm-browser/node_modules" node tests/crm-acquisition-staff-browser.test.cjs
+

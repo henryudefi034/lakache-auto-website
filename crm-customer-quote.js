@@ -1,0 +1,244 @@
+'use strict';
+(() => {
+ const by=id=>document.getElementById(id),cfg=window.LAKACHE_CUSTOMER_QUOTE_CONFIG;
+ // Only local QA or the exact dedicated preview host/project pair is eligible.
+ // The checked-in configuration is disabled. Never enable this for production.
+ const localPage=location.origin==='https://crm-customer.example.test'||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(location.origin);
+ const localDb=cfg?.url==='http://127.0.0.1:54321';
+ const preview=cfg?.mode==='preview' && location.origin==='https://crm-preview.lakacheautos.com' && cfg?.url==='https://wxaktlpviyzwxhfqsexq.supabase.co' && /^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg?.publishableKey||'');
+ const link=new URLSearchParams(location.hash.slice(1)).get('quote')||'';
+ const valid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(link);
+ const fields='access_reference,quote_number,vehicle,vin,mileage,mileage_unit,title_status,condition_summary,photos,purchase_method,shipping_method,vehicle_features,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,total_usd,access_expires_at';
+ const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
+ const status=t=>by('status').textContent=t;
+ let galleryPhotos=[],photoIndex=0,touchX=null;
+ let client,contact='',channel='email',serial=0,timer=null,shown=false,saving=false,reviewStep=0;
+ const legacyTerms="This is a practice agreement, not a contract.\nThe quotation is synthetic and not issued. No vehicle is reserved or purchased.\nNo money is due. A real purchase requires an issued quotation, an approved agreement and cleared required funds.\nFinal cancellation and refund terms must be provided in the real agreement before commitment.",legacyVersion="qa-agreement-rehearsal-v1";
+ const termsV2="1. Parties & Scope of Service\nThis is a practice agreement, not a contract. Lakache Auto and QA Test Customer are participating in a synthetic vehicle acquisition and export rehearsal only.\n\n2. Vehicle Specification & Approved Bid Limit\nThe quotation is synthetic and not issued. No vehicle is reserved or purchased. The vehicle price and costs shown are practice figures, not authority to buy or bid.\n\n3. Payment Stages & Cleared USD Wire Policy\nNo money is due. A real purchase requires an issued quotation, an approved agreement and cleared required funds. Payment stages are illustrations only.\n\n4. Ocean Shipping & Transportation\nContainer shipping is the standard. The shipping method and amount shown are staff-prepared practice figures. Customers cannot select or change shipping here. Any real material changes must be communicated before proceeding. No shipping is booked.\n\n5. Cancellation, Failed Bid & Refund Schedule\nFinal cancellation and refund terms must be provided in the real agreement before commitment. No cancellation fee or refund is payable in this rehearsal.\n\n6. Import Eligibility & Age-Limit Compliance\nDestination vehicle eligibility and import obligations must be reviewed before a real purchase. No eligibility determination is made by this rehearsal.\n\n7. Export Title, Bill of Lading & Destination Port Charges\nNo export or shipping documents exist for this rehearsal. Destination customs, duties, clearing and port charges are excluded from the quoted practice costs.\n\n8. Governing Law, Disputes & Electronic Notice\nThe real governing law, dispute and notice provisions require approval. This rehearsal creates no legal obligations.\n\n9. Electronic Signature & Acknowledgment\nTyping QA Test Customer and confirming records a test signature and receipt for this exact practice text. It is not a real signature, binding acceptance, purchase or payment authorization.",versionV2="qa-agreement-rehearsal-v2";
+ let terms=legacyTerms,version=legacyVersion;
+ const reviewFields={quote:'access_reference,recorded_at',agreement:'access_reference,recorded_at,document_version,document_text',signature:'access_reference,receipt_id,signer_name,confirmed,signed_at'};
+ by('sample-terms').textContent=terms;
+ function block(message,showForm=false){serial++;shown=false;closeSupport();clearGallery();resetReview();clearTimeout(timer);by('quote').hidden=true;renderSupport(null);by('progress-nav').hidden=true;by('print-header').hidden=true;by('access').hidden=false;by('email-form').hidden=!showForm;by('code-form').hidden=true;by('code').value='';for(const id of ['quote-title','quote-number','quote-meta','total','subtotal','access-expiry','quote-status','features-note','price-note','funding-note'])by(id).textContent='';for(const id of ['details','charges','stages','photo-stage','photos','vehicle-features'])by(id).replaceChildren();status(message);}
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+ // Approved representative contacts come from the verified quote, never from auth metadata.
+ const localSupport=(localPage&&localDb)?(cfg?.support||{}):{}, phoneFormat=/^\+[1-9][0-9]{7,14}$/;
+ function helpLink(parent,label,href,kind=''){const a=el('a',label);a.href=href;a.className='support-link '+kind;a.rel='noopener noreferrer';parent.append(a);return a;}
+ let supportKey=null, supportEmail='', supportKind='', supportRequestKey=null, supportPending=null, supportEpoch=0;
+ const supportMessages={
+   'Email support':'Hello Lakache Auto, I need assistance with my quotation.',
+   'Ask a question':'Hello Lakache Auto, I have a question about my vehicle quotation.',
+   'Request video walkthrough':'Hello Lakache Auto, I would like to request a video walkthrough of my quoted vehicle.'
+ };
+ function closeSupport(){supportEpoch++;supportKind='';supportRequestKey=null;supportPending=null;by('support-send').hidden=true;by('support-send').disabled=false;by('support-send').textContent='Send message';by('support-submit-status').textContent='';for(const id of ['support-subject','support-message'])by(id).readOnly=false;by('support-composer').hidden=true;for(const id of ['support-recipient','support-subject','support-message'])by(id).value='';by('support-mail-app').removeAttribute('href');by('support-feedback').textContent='';}
+ function fitSupportFields(){
+   if(by('support-composer').hidden)return;
+   for(const id of ['support-recipient','support-subject']){
+     const field=by(id);
+     if(!field.style)continue;
+     field.style.height='auto';
+     field.style.height=(field.scrollHeight+field.offsetHeight-field.clientHeight)+'px';
+   }
+ }
+ if(typeof ResizeObserver==='function'){
+   let previousWidth=-1;
+   new ResizeObserver(([entry])=>{
+     if(entry.contentRect.width!==previousWidth){previousWidth=entry.contentRect.width;fitSupportFields();}
+   }).observe(by('support-composer'));
+ }
+ by('support-subject').addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault()});
+ function updateSupportDraft(){
+   if(!shown||!supportEmail||by('support-composer').hidden)return;
+   const subjectField=by('support-subject');
+   if(/[\r\n]/.test(subjectField.value))subjectField.value=subjectField.value.replace(/[\r\n]+/g,' ');
+   fitSupportFields();
+   by('support-mail-app').href='mailto:'+supportEmail+'?subject='+encodeURIComponent(by('support-subject').value.replace(/[\r\n]/g,' '))+'&body='+encodeURIComponent(by('support-message').value);
+ }
+ function openSupport(label){
+   if(!shown||!supportEmail)return;
+   closeSupport();supportKind={'Email support':'email_support','Ask a question':'question','Request video walkthrough':'video_walkthrough'}[label];supportRequestKey=preview&&crypto.randomUUID?crypto.randomUUID():null;by('support-send').hidden=!supportRequestKey;
+   by('support-composer').hidden=false;by('support-composer-heading').textContent=label;by('support-recipient').value=supportEmail;
+   by('support-subject').value=label+' — '+by('quote-number').textContent;by('support-message').value=supportMessages[label]+'\n\nQuotation: '+by('quote-number').textContent+'\n\n';
+   by('support-feedback').textContent='';updateSupportDraft();by('support-composer-heading').focus();by('support-composer').scrollIntoView({block:'nearest'});
+ }
+ function supportButton(target,label){const b=el('button',label);b.type='button';b.className='support-link';b.addEventListener('click',()=>openSupport(label));target.append(b);}
+ async function copySupport(kind){
+   if(!shown||!supportEmail||by('support-composer').hidden)return;
+   const email=supportEmail;const draft=kind==='address'?email:'To: '+email+'\nSubject: '+by('support-subject').value+'\n\n'+by('support-message').value;
+   try{await navigator.clipboard.writeText(draft);if(shown&&supportEmail===email&&!by('support-composer').hidden)by('support-feedback').textContent=kind==='address'?'Email address copied.':'Email draft copied. Paste it into your email application.';}
+   catch{if(shown&&supportEmail===email&&!by('support-composer').hidden){by(kind==='address'?'support-recipient':'support-message').select();by('support-feedback').textContent='Clipboard unavailable. Select and copy the text manually.';}}
+ }
+ function renderSupport(assigned){
+   const support=assigned&&typeof assigned==='object'?assigned:localSupport;
+   const name=typeof support.name==='string'&&support.name.trim()===support.name&&support.name.length<=60?support.name:'';
+   const phone=typeof support.phone==='string'&&phoneFormat.test(support.phone)?support.phone:'';
+   const whatsapp=typeof support.whatsapp==='string'&&phoneFormat.test(support.whatsapp)?support.whatsapp:'';
+   const email=typeof support.email==='string'&&support.email.length<=80&&/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(support.email)?support.email:'';
+   const key=JSON.stringify([name,phone,whatsapp,email]);if(key===supportKey)return;supportKey=key;supportEmail=email;closeSupport();
+   by('support-name').textContent=name?name+' · Lakache Auto':'Your Lakache Auto representative';
+   by('support-avatar').textContent=name?name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase():'LA';
+   by('header-phone').textContent=phone?'Call '+phone:'';
+   for(const id of ['support-actions','access-support'])by(id).replaceChildren();
+   const target=by('support-actions');
+   if(phone){helpLink(target,'Call '+phone,'tel:'+phone);helpLink(target,'Text support','sms:'+phone);}if(whatsapp)helpLink(target,'WhatsApp chat','https://wa.me/'+whatsapp.slice(1),'whatsapp');if(email)supportButton(target,'Email support');
+   if(localPage&&localDb&&email)helpLink(by('access-support'),'Email support','mailto:'+email);
+   by('support-unavailable').hidden=!!(phone||whatsapp||email);
+   const print=by('support-print');print.hidden=!(name&&(phone||whatsapp||email));print.textContent=print.hidden?'':['Representative: '+name,phone?'Phone: '+phone:'',whatsapp?'WhatsApp: '+whatsapp:'',email?'Email: '+email:''].filter(Boolean).join(' · ');
+   for(const label of ['Ask a question','Request video walkthrough']){
+     if(email){supportButton(target,label);continue;}
+     const message=supportMessages[label],href=whatsapp?'https://wa.me/'+whatsapp.slice(1)+'?text='+encodeURIComponent(message):phone?'sms:'+phone+'?body='+encodeURIComponent(message):'';
+     if(href)helpLink(target,label,href);
+   }
+ }
+ async function submitSupport(){
+   if(!preview||!shown||!supportEmail||!supportRequestKey||by('support-composer').hidden||by('support-send').disabled)return;
+   const subject=by('support-subject').value.trim(),message=by('support-message').value.trim();
+   if(!subject||!message||subject.length>160||message.length>2000){by('support-submit-status').textContent='Enter a subject and message before sending.';return;}
+   const epoch=supportEpoch;
+   if(!supportPending)supportPending={p_reference:link,p_key:supportRequestKey,p_kind:supportKind,p_subject:subject,p_message:message};
+   by('support-send').disabled=true;by('support-submit-status').textContent='Recording your request…';
+   for(const id of ['support-subject','support-message'])by(id).readOnly=true;
+   try{
+     const {data,error}=await client.rpc('crm_qa_submit_support',supportPending);
+     if(epoch!==supportEpoch||!shown)return;
+     if(error||data?.status!=='recorded'||!(/^[a-f0-9-]{36}$/i.test(data?.id||'')))throw Error('not confirmed');
+     by('support-submit-status').textContent='Message received. Your request reference: '+data.id+'. Your representative will follow up.';by('support-send').textContent='Message recorded';supportRequestKey=null;
+   }catch{
+     if(epoch!==supportEpoch||!shown)return;
+     by('support-submit-status').textContent='We could not confirm submission. Retry the same message or use the email options below.';by('support-send').disabled=false;by('support-send').textContent='Retry message';
+   }
+ }
+ by('support-send').addEventListener('click',submitSupport);
+ by('support-close').addEventListener('click',()=>{closeSupport();by('assistance').focus();});
+ by('support-copy-address').addEventListener('click',()=>copySupport('address'));
+ by('support-copy-message').addEventListener('click',()=>copySupport('message'));
+ for(const id of ['support-subject','support-message'])by(id).addEventListener('input',updateSupportDraft);
+ renderSupport(null);
+ function helpFocus(){const section=shown?by('assistance'):by('access-help');section.scrollIntoView({block:'start'});section.focus({preventScroll:true});}
+ by('help-header').addEventListener('click',helpFocus);
+ by('walkthrough-gallery').addEventListener('click',()=>{helpFocus();if(shown&&supportEmail)openSupport('Request video walkthrough');});
+ // Printing is an authenticated action; no public PDF endpoint is created.
+ function printQuote(){if(shown&&!by('quote').hidden){by('quote').classList.remove('package-print');window.print();}}
+ function printPackage(){if(!shown||by('quote').hidden||reviewStep!==4||by('review-done').hidden)return;by('quote').classList.add('package-print');try{window.print();}catch(e){by('quote').classList.remove('package-print');throw e;}}
+ by('print-header').addEventListener('click',printQuote);by('print-bottom').addEventListener('click',printQuote);by('print-package').addEventListener('click',printPackage);
+ let expanded=[];window.addEventListener('beforeprint',()=>{expanded=shown?[...by('vehicle-features').querySelectorAll('details:not([open])')]:[];expanded.forEach(x=>x.open=true);});window.addEventListener('afterprint',()=>{expanded.forEach(x=>x.open=false);expanded=[];by('quote').classList.remove('package-print');});
+ function setChannel(next){channel=next;const sms=next==='sms';by('email-fields').hidden=sms;by('email').disabled=sms;by('email').required=!sms;by('phone-fields').hidden=!sms;by('phone').disabled=!sms;by('phone').required=sms;by('sms-status').textContent=sms&&!cfg.smsEnabled?'Text-message verification is not available yet. Please choose email for now.':'';by('email-form').querySelector('button[type=submit]').disabled=sms&&!cfg.smsEnabled;}
+ for(const input of by('email-form').querySelectorAll('input[name=channel]'))input.addEventListener('change',()=>setChannel(input.value));
+ function item(parent,label,val){const row=el('div');row.append(el('dt',label),el('dd',String(val)));parent.append(row)}
+ const cents=value=>{if(value===null||value===''||!/^\d+(\.\d{1,2})?$/.test(String(value)))throw Error('invalid amount');const [whole,dec='']=String(value).split('.');const n=Number(whole)*100+Number(dec.padEnd(2,'0'));if(!Number.isSafeInteger(n)||n<0)throw Error('invalid amount');return n};
+ function clearGallery(){const viewer=by('photo-viewer');if(viewer.open)viewer.close();by('viewer-image').removeAttribute('src');galleryPhotos=[];photoIndex=0;by('photo-stage').disabled=true;by('photos').replaceChildren();by('photo-stage').replaceChildren();}
+ function zoom(on){by('viewer-image-wrap').classList.toggle('zoomed',on);by('zoom-photo').setAttribute('aria-pressed',String(on));by('zoom-photo').textContent=on?'Zoom out':'Zoom in';by('viewer-image-wrap').scrollTo(0,0);}
+ function selectPhoto(i){if(!galleryPhotos.length)return;photoIndex=(i+galleryPhotos.length)%galleryPhotos.length;const img=el('img');img.src=galleryPhotos[photoIndex];img.alt='Vehicle photo '+(photoIndex+1);const overlay=el('span','⤢ Enlarge · '+(photoIndex+1)+' / '+galleryPhotos.length);overlay.className='photo-overlay';by('photo-stage').replaceChildren(img,overlay);for(const [j,b] of Array.from(by('photos').children).entries())b.setAttribute('aria-pressed',String(photoIndex===j));if(by('photo-viewer').open){zoom(false);by('viewer-image').src=galleryPhotos[photoIndex];by('viewer-image').alt=img.alt;by('photo-counter').textContent=(photoIndex+1)+' of '+galleryPhotos.length;by('prev-photo').disabled=by('next-photo').disabled=galleryPhotos.length<2;}}
+ function openPhoto(i){if(!shown||!galleryPhotos.length)return;by('photo-viewer').showModal();selectPhoto(i);by('close-viewer').focus();}
+ by('photo-stage').addEventListener('click',()=>openPhoto(photoIndex));
+ by('close-viewer').addEventListener('click',()=>by('photo-viewer').close());
+ by('photo-viewer').addEventListener('close',()=>{by('viewer-image').removeAttribute('src');zoom(false);});
+ by('prev-photo').addEventListener('click',()=>selectPhoto(photoIndex-1));by('next-photo').addEventListener('click',()=>selectPhoto(photoIndex+1));
+ by('zoom-photo').addEventListener('click',()=>zoom(by('zoom-photo').getAttribute('aria-pressed')!=='true'));
+ by('photo-viewer').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();selectPhoto(photoIndex+(e.key==='ArrowLeft'?-1:1));}});
+ by('viewer-image-wrap').addEventListener('touchstart',e=>{touchX=e.touches.length===1&&!by('viewer-image-wrap').classList.contains('zoomed')?e.touches[0].clientX:null;},{passive:true});
+ by('viewer-image-wrap').addEventListener('touchend',e=>{if(touchX!==null&&e.changedTouches.length===1){const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>55)selectPhoto(photoIndex+(dx<0?1:-1));}touchX=null;},{passive:true});
+ function renderFeatures(q){const target=by('vehicle-features');const items=Array.isArray(q.vehicle_features)?q.vehicle_features.slice(0,24).filter(f=>f&&typeof f.label==='string'&&f.label.trim()&&f.label.length<=100&&typeof f.detail==='string'&&f.detail.length<=400):[];const signature=JSON.stringify(items);if(target.dataset.signature!==signature||!target.childElementCount){target.replaceChildren();target.dataset.signature=signature;for(const f of items){if(f.detail.trim()){const d=el('details');d.append(el('summary',f.label),el('p',f.detail));target.append(d);}else{const row=el('div',f.label);row.className='feature-label';target.append(row);}}}by('features-note').textContent=items.length?'Reviewed equipment for this vehicle. Select a feature to learn more.':'No vehicle-specific features have been reviewed yet. Ask your representative for a confirmed equipment list.';}
+ function render(q){
+   if(q.access_reference!==link||!Array.isArray(q.photos)||q.photos.length>12)throw Error('invalid quote');
+   const amounts=['purchase_usd','auction_usd','service_usd','inland_usd','shipping_usd','other_usd'].map(k=>cents(q[k]));
+   if(amounts.reduce((a,b)=>a+b,0)!==cents(q.total_usd)||amounts[0]<=0)throw Error('invalid totals');
+   const expiry=Date.parse(q.access_expires_at);if(!Number.isFinite(expiry)||expiry<=Date.now())throw Error('expired');
+   version=['shared_container','dedicated_container','roro','custom'].includes(q.shipping_method)?versionV2:legacyVersion;terms=version===versionV2?termsV2:legacyTerms;by('sample-terms').textContent=terms;
+   by('quote-title').textContent=q.vehicle;by('quote-number').textContent=q.quote_number;
+   by('total').textContent=money(cents(q.total_usd));by('agreement-reference').textContent=q.quote_number+' · '+version;by('agreement-vehicle').textContent=q.vehicle;by('agreement-total').textContent=money(cents(q.total_usd))+' USD';by('agreement-first').textContent=money(amounts[0]+amounts[1]+amounts[2])+' USD';by('agreement-shipping-amount').textContent=money(amounts[4]);by('agreement-inland').textContent=money(amounts[3]);by('agreement-ocean').textContent=money(amounts[4]);by('agreement-other').textContent=money(amounts[5]);by('agreement-other-row').hidden=!amounts[5];by('subtotal').textContent=by('total').textContent+' USD';by('quote-meta').textContent=[q.mileage==null?'':Number(q.mileage).toLocaleString('en-US')+' '+(q.mileage_unit||''),q.title_status].filter(Boolean).join(' · ');
+   by('details').replaceChildren();for(const [label,val] of [['VIN',q.vin],['Mileage',q.mileage==null?null:q.mileage+' '+(q.mileage_unit||'')],['Title status',q.title_status],['Condition',q.condition_summary]])item(by('details'),label,val||'Not recorded');
+   const shipping={shared_container:['Shared container','The vehicle is transported in a shared shipping container.'],dedicated_container:['Dedicated container','The vehicle is transported in a dedicated shipping container.'],roro:['RoRo shipping','Your representative has arranged roll-on / roll-off transport.'],custom:['Custom shipping arrangement','Your representative will confirm the agreed transportation details.']};
+   const chosen=Object.prototype.hasOwnProperty.call(shipping,q.shipping_method)?shipping[q.shipping_method]:['Container shipping is our standard','Shipping method for this older quotation has not been recorded; your representative will confirm the arrangement.'];
+   by('agreement-shipping-method').textContent=chosen[0];by('agreement-shipping-description').textContent=chosen[1];
+   const method=q.purchase_method==='auction_bid'?'auction_bid':q.purchase_method==='buy_now'?'buy_now':'unknown';
+   const auction=method==='auction_bid',direct=method==='buy_now';
+   by('price-label').textContent=direct?'Total to Lakache Auto':'Estimated total to Lakache Auto';
+   by('price-note').textContent=auction?'Based on the approved maximum bid and estimated fees; the final winning price may differ.':direct?'Subject to confirmed availability and approved quotation.':'Purchase method and final price will be confirmed before commitment.';
+   by('agreement-price-note').textContent=by('price-note').textContent;
+   by('funding-note').textContent='The full vehicle purchase price (or approved maximum bid), applicable seller or auction fees and Lakache service fee must be received and cleared before we buy or place any bid. This lets us pay promptly if we win. We will not exceed your approved bid limit without updated approval and sufficient cleared funds. Any unused funds or cancellation will be handled under the approved agreement.';
+   renderFeatures(q);
+   by('charges').replaceChildren();[auction?'Maximum vehicle bid':'Vehicle purchase','Auction / seller fees','Lakache Auto service fee','Inland transportation','Ocean shipping','Other expenses'].forEach((label,i)=>item(by('charges'),label,money(amounts[i])));
+   by('stages').replaceChildren();
+   [[direct?'Before we buy the vehicle':auction?'Before we place a bid':'Before we buy or place a bid',auction?'Approved maximum bid, estimated auction fees and service fee':'Full vehicle price or approved bid limit, fees and service fee',amounts[0]+amounts[1]+amounts[2]],['Before inland transportation','Transport within the United States',amounts[3]],['Before international shipping','Ocean shipping',amounts[4]],...(amounts[5]?[['Other expenses','Allocation to be confirmed',amounts[5]]]:[])].forEach(([title,description,amount],i)=>{const row=el('div');row.className='stage';const num=el('span',i+1);num.className='stage-no';const desc=el('div');desc.append(el('h3',title),el('p',description));row.append(num,desc,el('strong',money(amount)));by('stages').append(row)});
+   const photos=q.photos.filter(s=>typeof s==='string'&&s.length<=250000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s));
+   if(JSON.stringify(photos)!==JSON.stringify(galleryPhotos)||!by('photo-stage').childElementCount){
+     if(by('photo-viewer').open)by('photo-viewer').close();galleryPhotos=photos;photoIndex=0;by('photos').replaceChildren();by('photo-stage').replaceChildren();by('photo-stage').disabled=!photos.length;
+     photos.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','View vehicle photo '+(i+1));const img=el('img');img.src=src;img.alt='';b.append(img,el('span','Photo '+(i+1)));b.addEventListener('click',()=>openPhoto(i));by('photos').append(b)});
+     if(photos.length)selectPhoto(0);else by('photo-stage').append(el('span','No reviewed vehicle photographs available.'));
+   }
+   by('access-expiry').textContent='Test viewing access ends '+new Date(expiry).toLocaleString()+'. This is not a quotation validity date.';
+   by('access').hidden=true;by('quote').hidden=false;shown=true;by('signout').hidden=false;by('progress-nav').hidden=false;by('print-header').hidden=false;
+   clearTimeout(timer);timer=setTimeout(()=>block('Your viewing access has ended. Contact your representative.'),Math.min(expiry-Date.now(),2147483647));
+ }
+ function signatureReady(){return by('signature-name').value.trim()==='QA Test Customer'&&by('signature-check').checked;}
+ // On wide screens the agreement uses two independently stacked columns.
+ // Preserve the original document order for mobile, quotation reference and printing.
+ const wideAgreement=window.matchMedia('screen and (min-width:801px)');
+ let printingAgreement=false;
+ function syncAgreementLayout(){
+   const flow=by('review-flow'),sidebar=by('agreement-sidebar'),document=by('agreement-document'),summary=by('agreement-summary-card'),terms=by('agreement-terms-card'),assistance=by('assistance');
+   const wide=!printingAgreement&&wideAgreement.matches&&by('quote').classList.contains('agreement-mode');
+   if(wide){
+     if(summary.parentElement!==sidebar)sidebar.prepend(summary);
+     if(assistance.parentElement!==sidebar)sidebar.append(assistance);
+   }else{
+     if(summary.parentElement!==document)document.insertBefore(summary,terms);
+     if(assistance.parentElement===sidebar)flow.after(assistance);
+   }
+ }
+ wideAgreement.addEventListener('change',syncAgreementLayout);
+ window.addEventListener('beforeprint',()=>{printingAgreement=true;syncAgreementLayout();});
+ window.addEventListener('afterprint',()=>{printingAgreement=false;syncAgreementLayout();});
+ function setReviewView(reference=false){const agreement=reviewStep>=2;by('quote').classList.toggle('agreement-mode',agreement&&!reference);by('quote').classList.toggle('quote-reference-mode',agreement&&reference);by('agreement-document').hidden=!agreement;by('back-quote').hidden=!agreement||reference;by('return-agreement').hidden=!agreement||!reference;by('print-bottom').textContent=agreement&&!reference?(reviewStep===4?'Print / Save signed practice agreement PDF':'Print / Save sample agreement PDF'):'Print / Save full quotation PDF';syncAgreementLayout();}
+ function resetReview(){by('quote').classList.remove('package-print');reviewStep=0;by('review-title').textContent='Your next step';by('quote-check').checked=false;by('agreement-check').checked=false;by('signature-check').checked=false;by('signature-name').value='';for(const id of ['review-quote','review-agreement','review-signature','review-done'])by(id).hidden=true;by('review-receipt').textContent='';by('signature-receipt').replaceChildren();for(const id of ['agreement-reference','agreement-vehicle','agreement-total','agreement-first','agreement-inland','agreement-ocean','agreement-other','agreement-shipping-amount','agreement-shipping-method','agreement-shipping-description','agreement-price-note'])by(id).textContent='';by('review-status').textContent='Checking your progress…';setReviewView();for(const id of ['progress-quote','progress-agreement','progress-done']){by(id).removeAttribute('aria-current');by(id).classList.remove('completed');by(id).querySelector('.step-dot').textContent=String(['progress-quote','progress-agreement','progress-done'].indexOf(id)+1);by(id).removeAttribute('aria-label')}}
+ function reviewState(step,receipt){const changed=reviewStep!==step;if(step!==4||!receipt)by('quote').classList.remove('package-print');reviewStep=step;by('review-title').textContent=step===4?'You’re finished':'Your next step';for(const [id,i] of [['quote',1],['agreement',2],['signature',3],['done',4]])by('review-'+id).hidden=step!==i;for(const [i,id] of ['quote','agreement','done'].entries()){const p=by('progress-'+id);const completed=step>i+1;p.classList.toggle('completed',completed);p.querySelector('.step-dot').textContent=completed?'✓':String(i+1);if(completed)p.setAttribute('aria-label',p.lastElementChild.textContent+' — complete');else p.removeAttribute('aria-label');if(Math.min(step,3)===i+1&&step!==4)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');}if(changed){by('agreement-check').checked=false;by('quote-check').checked=false;by('signature-check').checked=false;by('signature-name').value='';setReviewView();}by('confirm-agreement').disabled=saving||!by('agreement-check').checked;by('confirm-quote').disabled=saving||!by('quote-check').checked;by('confirm-signature').disabled=saving||!signatureReady();by('review-status').textContent=step?'':'Review progress unavailable. Please check access again or contact your representative.';by('signature-receipt').replaceChildren();if(receipt){for(const [label,value] of [['Receipt reference',receipt.receipt_id],['Practice signer',receipt.signer_name],['Recorded on',new Date(receipt.signed_at).toLocaleString()],['Agreement version',version]])item(by('signature-receipt'),label,value);}}
+ async function loadReviews(call){try{const [q,a,s]=await Promise.all(['quote','agreement','signature'].map(t=>client.from(t==='signature'?'crm_qa_agreement_signatures':'crm_qa_'+t+'_reviews').select(reviewFields[t]).eq('access_reference',link).maybeSingle()));if(call!==serial||!shown)return;if(q.error||a.error||s.error||a.data&&(!q.data||a.data.document_version!==version||a.data.document_text!==terms)||s.data&&(!a.data||s.data.signer_name!=='QA Test Customer'||s.data.confirmed!==true||!Number.isFinite(Date.parse(s.data.signed_at))||!s.data.receipt_id))throw Error('review unavailable');reviewState(s.data?4:a.data?3:q.data?2:1,s.data);}catch{if(call===serial&&shown)reviewState(0);}}
+ async function recordReview(type){const expected={quote:1,agreement:2,signature:3}[type];if(saving||!shown||reviewStep!==expected||(type==='signature'&&!signatureReady())||(type==='agreement'&&!by('agreement-check').checked)||(type==='quote'&&!by('quote-check').checked))return;saving=true;const call=++serial;for(const id of ['confirm-quote','confirm-agreement','confirm-signature'])by(id).disabled=true;by('review-status').textContent='Saving your practice '+(type==='signature'?'signature':'review')+'…';try{await client.from(type==='signature'?'crm_qa_agreement_signatures':'crm_qa_'+type+'_reviews').insert(type==='signature'?{access_reference:link,signer_name:'QA Test Customer',confirmed:true}:type==='agreement'&&version===versionV2?{access_reference:link,document_version:version}:{access_reference:link});}catch{}finally{saving=false;}if(call!==serial||!shown)return;await load();if(shown&&reviewStep===expected)by('review-status').textContent='We could not confirm that your progress was saved. Please try again.';else if(shown&&reviewStep>expected)by('review-flow').scrollIntoView({block:'start'});}
+ by('quote-check').addEventListener('change',()=>{by('confirm-quote').disabled=saving||!by('quote-check').checked});
+ by('agreement-check').addEventListener('change',()=>{by('confirm-agreement').disabled=saving||!by('agreement-check').checked});
+ for(const id of ['signature-name','signature-check']) by(id).addEventListener('input',()=>{by('confirm-signature').disabled=saving||!signatureReady()});
+ by('confirm-quote').addEventListener('click',()=>recordReview('quote'));
+ by('confirm-agreement').addEventListener('click',()=>recordReview('agreement'));
+ by('confirm-signature').addEventListener('click',()=>recordReview('signature'));
+ by('back-quote').addEventListener('click',()=>{setReviewView(true);by('quote-title').scrollIntoView({block:'start'});});
+ by('return-agreement').addEventListener('click',()=>{setReviewView();by('review-flow').scrollIntoView({block:'start'});});
+ async function load(){
+   if(saving)return;
+   const call=++serial;
+   try{
+     const {data:user,error:authError}=await client.auth.getUser();
+     if(call!==serial)return;
+     if(authError||!user?.user){block('Please verify your email or mobile number to continue.',true);return;}
+     by('signout').hidden=false;
+     const {data,error}=await client.from('crm_qa_recipient_quotes').select(fields).eq('access_reference',link).maybeSingle();
+     if(call!==serial)return;
+     if(error||!data){block(channel==='sms'?'This quotation is not available to this mobile number, or viewing access has ended. Contact your representative.':'This quotation is not available to this email address, or viewing access has ended. Contact your representative.');return;}
+     if(!shown)renderSupport(null);render(data);if(typeof client.rpc==='function'){try{const rep=await client.rpc('crm_qa_customer_representative',{p_reference:link});if(call!==serial||!shown)return;renderSupport(rep.error?null:rep.data);}catch{if(call!==serial||!shown)return;renderSupport(null);}}await loadReviews(call);
+   }catch{if(call===serial)block('Quotation access is unavailable. Contact your representative.');}
+ }
+ if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
+ client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
+ by('email-form').hidden=false;
+ setChannel('email');
+ by('email-form').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button');if(channel==='sms'&&!cfg.smsEnabled)return;const sms=channel==='sms';contact=sms?by('phone').value.trim().replace(/[\s().-]/g,''):by('email').value.trim();
+   if(sms&&!phoneFormat.test(contact)){status('Enter an international mobile number including the country code, such as +234 or +1.');return;}
+   button.disabled=true;for(const input of e.target.querySelectorAll('input[name=channel]'))input.disabled=true;const call=++serial;
+   try{await client.auth.signInWithOtp({... (sms?{phone:contact,options:{channel:'sms',shouldCreateUser:false}}:{email:contact,options:{shouldCreateUser:false}})})}catch{}finally{button.disabled=false;for(const input of e.target.querySelectorAll('input[name=channel]'))input.disabled=false;}
+   if(call!==serial)return;
+   by('email-form').hidden=true;by('code-form').hidden=false;by('code-label').textContent=sms?'Your text message verification code':'Your email verification code';status('If this '+(sms?'mobile number':'email')+' is registered, a verification code will arrive shortly.');by('code').focus();
+ });
+ by('code-form').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;const call=++serial;
+   try{const {error}=await client.auth.verifyOtp({... (channel==='sms'?{phone:contact,type:'sms'}:{email:contact,type:'email'}),token:by('code').value.trim()});if(call!==serial)return;if(error){status('That code could not be verified. Please try again.');return;}by('code').value='';await load();}
+   catch{if(call===serial)status('Unable to verify the code. Please try again.');}finally{button.disabled=false;}
+ });
+ by('change-email').addEventListener('click',()=>{serial++;contact='';by('code').value='';by('code-form').hidden=true;by('email-form').hidden=false;status('');by(channel==='sms'?'phone':'email').focus();});
+ by('signout').addEventListener('click',async()=>{block('Signing out…');by('signout').hidden=true;contact='';by('email').value='';by('phone').value='';try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;block('You have signed out. Verify your email or mobile number to continue.',true);}catch{block('Sign-out could not be confirmed. Close this page before continuing.');}});
+ by('recheck').addEventListener('click',load);
+ window.addEventListener('hashchange',()=>{block('Checking quotation access…');location.reload()});
+ window.addEventListener('pagehide',()=>{if(shown)block('Reopen your secure link and verify your email or mobile number.');});
+ window.addEventListener('focus',()=>{if(shown)load()});
+ setInterval(()=>{if(shown)load()},30000);
+})();
+
+
+
