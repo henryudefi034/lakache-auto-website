@@ -216,6 +216,7 @@ function wireInvoicePractice(client,quoteId){
   const invoiceLines=['Invoice: '+inv.number,'Quotation: '+inv.quote_number,'Vehicle: '+inv.vehicle,'Prepared: '+new Date(inv.created_at).toLocaleDateString(),'Vehicle purchase: '+money(inv.purchase),'Seller fees: '+money(inv.seller),'Lakache service fee: '+money(inv.service),'Inland transportation: '+money(inv.inland),'Export shipping: '+money(inv.shipping),'Total USD: '+money(inv.total),'Independently practice matched: '+money(matched),'Outstanding: '+money(remaining),'Destination customs and clearing excluded. This practice invoice contains no bank transfer instructions.'];
   summary.append(button('Preview / print practice invoice',()=>print('Practice invoice',invoiceLines),'crm-view-action'));
   body.append(summary);
+  if(data.reconciliation_hold)body.append(node('strong','RECONCILIATION HOLD — new transfer reporting and bank matching are blocked. Review the exception register in Finance.'));
   for(const s of data.stages){const rec=node('div',undefined,'record');rec.append(node('strong',labels[s.stage]),node('p','Expected '+money(s.expected)+' · Reported '+money(s.reported)),node('p','Bank matched '+money(s.matched)+' · Remaining '+money(s.remaining)));body.append(rec);}
   const form=node('form');form.append(node('h4','Record a reported wire transfer'));
   const stageLabel=node('label','Wire payment milestone'),stage=node('select');
@@ -225,7 +226,7 @@ function wireInvoicePractice(client,quoteId){
   const date=input(form,['wire_date','Reported transfer date','date',true],day());date.max=day();
   const submit=button('Record reported wire',()=>{const v=amount.value.trim(),ref=reference.value.trim().toUpperCase();if(!valid(v)||!/^QA-WIRE-[A-Z0-9-]{4,40}$/.test(ref)||!date.value){status.textContent='Use a positive amount, date and QA-WIRE- reference. Do not enter a real transfer reference.';return;}
    const values={stage:stage.value,amount:v,reference:ref,date:date.value};const key=JSON.stringify(values);if(!retry||retry.key!==key)retry={key,id:crypto.randomUUID()};run('report',retry.id,values);
-  },'crm-primary-action');form.addEventListener('submit',e=>{e.preventDefault();submit.click()});form.append(submit);body.append(form,node('h4','Reported transfers and bank review'));
+  },'crm-primary-action');form.addEventListener('submit',e=>{e.preventDefault();submit.click()});form.append(submit);if(!data.reconciliation_hold)body.append(form);body.append(node('h4','Reported transfers and bank review'));
   if(!data.reports.length)body.append(node('p','No reported transfers.'));
   for(const p of data.reports){
    const rec=node('section',undefined,'record');
@@ -242,7 +243,7 @@ function wireInvoicePractice(client,quoteId){
     const bankDate=input(review,['bank_date','Bank credit date','date',true]);bankDate.max=day();
     const label=node('label');const confirmed=node('input');confirmed.type='checkbox';label.append(confirmed,document.createTextNode(' I independently checked the simulated bank credit, recipient, currency, exact amount and reference.'));review.append(label);
     const verify=button('Confirm practice bank match',()=>{const a=bankAmt.value.trim(),ref=bankRef.value.trim().toUpperCase();if(!confirmed.checked||!valid(a)||Number(a)!==Number(p.amount)||!/^QA-BANK-[A-Z0-9-]{4,40}$/.test(ref)||!bankDate.value){status.textContent='Independent confirmation, exact amount, credit date and QA-BANK- reference are required. No receipt generated.';return;}run('match',p.id,{amount:a,reference:ref,date:bankDate.value,bank_checked:true});},'crm-primary-action');
-    review.append(verify);
+    if(!data.reconciliation_hold)review.append(verify);else review.append(node('p','Matching blocked until exception review is resolved.'));
     const whyLabel=node('label','Discrepancy reason'),why=node('select');for(const [k,v] of Object.entries(reasons)){const o=node('option',v);o.value=k;why.append(o)}whyLabel.append(why);review.append(whyLabel,button('Reject practice wire report',()=>run('reject',p.id,{reason:why.value}),'crm-view-action'));
     review.addEventListener('submit',e=>e.preventDefault());rec.append(review);
    }else if(p.decision==='pending')rec.append(node('p','Owner review required before confirmation.'));
