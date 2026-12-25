@@ -830,7 +830,7 @@ function openWireAccounting(client){
  const title=node('h2','Finance and accounting — staging');title.id='qa-finance-title';
  const status=node('p','Checking owner MFA and the practice finance ledger…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const area=node('section');area.id='qa-finance-content';area.style.overflowWrap='anywhere';area.style.minWidth='0';
- let busy=false,importState=null;
+ let busy=false,importState=null,financeDocs=null;
  const close=button('Close finance',()=>dialog.close(),'crm-view-action');
  const refresh=button('Refresh finance ledger',()=>run(),'crm-view-action');
  dialog.append(title,node('p','STAGING ONLY — Synthetic, non-binding invoices and simulated bank credits. No actual money, revenue recognition, accounting posting, customer message or purchase authorization.'),close,refresh,status,area);document.body.append(dialog);
@@ -850,6 +850,9 @@ function openWireAccounting(client){
    if(!dialog.isConnected)return;
    if(d?.practice!==true||d.authorization!==false||d.snapshot?.practice!==true||d.snapshot?.authorization!==false||d.snapshot?.schema_version!==1)throw Error();
    const imp=check(await client.rpc('crm_qa_wire_accounting_import',{p_action:'read'}));if(!dialog.isConnected)return;if(imp?.practice!==true||imp?.authorization!==false||imp?.external_posted!==false)throw Error();importState=imp.state;
+   financeDocs=null;
+   if(action!=='batch'){try{const fd=check(await client.rpc('crm_qa_wire_finance_documents',{p_action:'read'}));if(fd?.practice===true&&fd.authorization===false&&JSON.stringify(fd.totals)===JSON.stringify(d.snapshot.totals))financeDocs=fd;}catch{}}
+   if(!dialog.isConnected)return;
    render(d,action==='batch');
    status.textContent=action==='export'?'Practice export batch prepared. Nothing has been posted or sent.':action==='batch'?'Historical immutable practice snapshot. Refresh to review the current ledger.':'Owner finance ledger loaded. No actual funds or revenue recorded.';
   }catch{if(dialog.isConnected){area.replaceChildren();status.textContent='Finance unavailable. Active owner MFA is required; refresh to check for changed records or a stale export. No export or payment is assumed.';}}
@@ -867,6 +870,12 @@ function openWireAccounting(client){
   }catch{if(dialog.isConnected){render(d,historical);status.textContent='Practice import unavailable. Refresh and verify current receipt evidence. No external posting.';}}
   finally{busy=false;refresh.disabled=false;}
  }
+ async function downloadFinance(number,control){
+  if(busy||!dialog.isConnected)return;control.disabled=true;
+  try{const v=check(await client.rpc('crm_qa_wire_finance_documents',{p_action:'download',p_document:number}));if(!dialog.isConnected)return;if(v?.practice!==true||v.authorization!==false||v.number!==number||!/^[A-Z0-9-]+\.pdf$/.test(v.filename))throw Error();
+   const bytes=Uint8Array.from(atob(v.base64.replace(/\s/g,'')),x=>x.charCodeAt(0));const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');if(digest!==v.sha256)throw Error();if(!dialog.isConnected)return;const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=v.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Verified practice PDF download requested.';
+  }catch{if(dialog.isConnected)status.textContent='Practice document unavailable. Refresh finance and try again.';}finally{control.disabled=false;}
+ }
  function render(d,historical){
   area.replaceChildren();const s=d.snapshot,t=s.totals;
   const metrics=grid();metric(metrics,'Practice invoice total',usd(t.invoice_usd),t.invoice_count+' synthetic invoice(s)');metric(metrics,'Independently matched cash',usd(t.matched_usd),s.receipt_count+' simulated receipt(s)');metric(metrics,'Outstanding practice balance',usd(t.outstanding_usd),'Not actual accounts receivable');metric(metrics,'Awaiting owner bank review',usd(t.pending_usd),t.pending_count+' pending report(s) — excluded from matched');metric(metrics,'Rejected transfer reports',usd(t.rejected_usd),t.rejected_count+' discrepancy report(s) — no receipt');metric(metrics,'Signature review hold',String(t.held_count),'Do not progress held quotations');
@@ -881,6 +890,16 @@ function openWireAccounting(client){
   if(!s.invoices.length)invoices.append(node('p','No practice invoices prepared.'));
   for(const i of s.invoices){const b=box();b.append(node('strong',i.invoice_number),node('p',i.vehicle),node('p','Inquiry '+i.inquiry_reference+' · '+i.quote_number),node('p',i.signature_current?(i.state==='fully_matched'?'Fully practice matched':i.state==='partial'?'Partially practice matched':'Unmatched'):'Signature review hold — do not progress'),node('p','Invoice '+usd(i.total_usd)+' · Matched '+usd(i.matched_usd)+' · Outstanding '+usd(i.outstanding_usd)),node('p','Acquisition '+usd(i.acquisition_matched_usd)+' / '+usd(i.acquisition_usd)),node('p','Inland transport '+usd(i.inland_matched_usd)+' / '+usd(i.inland_usd)),node('p','Shipping '+usd(i.shipping_matched_usd)+' / '+usd(i.shipping_usd)));invoices.append(b);}
   area.append(invoices);
+  if(!historical){const reporting=box();reporting.append(node('h3','Financial reporting and receipt documents'),node('p','Confirmed synthetic bank credits only. Not a profit or revenue report.'));
+   if(!financeDocs)reporting.append(node('p','Current document reporting is unavailable or the ledger changed. Refresh to reconcile.'));
+   else{
+    const fd=financeDocs;const months=box();months.append(node('h4','Monthly confirmed practice cash'));for(const m of fd.months)months.append(node('p',m.period+' · '+usd(m.confirmed_usd)+' · '+m.receipt_count+' receipt(s)'));if(!fd.months.length)months.append(node('p','No confirmed practice credits.'));reporting.append(months);
+    const groups=box();groups.append(node('h4','Confirmed cash by milestone'));for(const m of fd.milestones)groups.append(node('p',(stage[m.stage]||m.stage)+' · '+usd(m.confirmed_usd)+' · '+m.receipt_count+' receipt(s)'));reporting.append(groups);
+    const exportBtn=button('Download financial summary CSV',()=>{const rows=[['STAGING ONLY','USD','No actual funds or accounting posting'],['Category','Period or milestone','Confirmed amount','Receipt count'],...fd.months.map(x=>['Month',x.period,x.confirmed_usd,x.receipt_count]),...fd.milestones.map(x=>['Milestone',x.stage,x.confirmed_usd,x.receipt_count]),['Total','Invoice',fd.totals.invoice_usd,''],['Total','Confirmed',fd.totals.matched_usd,fd.receipt_count],['Total','Outstanding',fd.totals.outstanding_usd,''],['Exception','Pending',fd.totals.pending_usd,fd.totals.pending_count],['Exception','Rejected',fd.totals.rejected_usd,fd.totals.rejected_count]];const csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='LAKACHE-QA-financial-summary.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);},'crm-view-action');reporting.append(exportBtn);
+    const documents=box();documents.append(node('h4','Secure practice PDFs'),node('p','Receipts are generated once only after an owner-confirmed simulated bank credit. Portal availability is not email or WhatsApp delivery.'));
+    for(const doc of fd.documents){const row=box();row.append(node('strong',(doc.type==='receipt'?'Receipt':'Invoice')+' · '+usd(doc.amount)),node('p',doc.number));if(doc.type==='receipt')row.append(node('p','Customer portal ready · external delivery not sent'));const btn=button('Download '+doc.type+' PDF',()=>downloadFinance(doc.number,btn),'crm-primary-action');row.append(btn);documents.append(row);}reporting.append(documents);
+   }area.append(reporting);}
+
   const exports=box();exports.append(node('h3','Accounting export'),node('p','Review-only CSVs for Lakache Auto. Separate matched receipts, invoice balances, and exceptions. Stable invoice and receipt IDs support duplicate checking; a new batch is a complete snapshot, not incremental postings. Never import multiple overlapping batches as new transactions. No QuickBooks connection or posting.'));
   if(d.batch){
    exports.append(node('strong','Practice batch '+d.batch.id),node('p','Prepared '+fmtDate(d.batch.created_at)),node('p','Fingerprint '+d.fingerprint));
