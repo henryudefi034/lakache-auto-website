@@ -1,6 +1,2 @@
-// Browser-safe Supabase configuration. Authorization is enforced by database RLS.
-// NEVER place secret/service-role keys or database passwords in this public file.
-window.LAKACHE_CRM_CONFIG = {
-  url: "https://nfjehygfkschbfnhigab.supabase.co",
-  publishableKey: "sb_publishable_idRsQ-USf_OscEGoWcK1zg_Xh8jZTOZ"
-};
+// Staging security candidate: intentionally disconnected. Bind a verified isolated staging project before hosted QA. Never merge this placeholder into production.
+window.LAKACHE_CRM_CONFIG = Object.freeze({url:'',publishableKey:''});
