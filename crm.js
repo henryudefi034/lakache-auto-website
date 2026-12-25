@@ -48,13 +48,38 @@ function resetStaff(){
  locked=true;scopeVersion++;maskStaff();
  location.reload();
 }
+const previewScope=location.origin==='https://crm-preview.lakacheautos.com';
+async function endStaffSession(){
+ if(locked)return;
+ locked=true;admin=false;dashboardLoaded=false;scopeVersion++;maskStaff();
+ inquiries=[];buyers=[];staff=[];currentUserId=null;
+ const timeout=setTimeout(()=>location.reload(),8000);
+ try{await client.auth.signOut({scope:'local'})}
+ finally{clearTimeout(timeout);location.reload()}
+}
+async function staffCheck(){
+ const {data,error}=await client.rpc('crm_qa_staff_check');
+ if(error||typeof data?.enabled!=='boolean')throw Error('Cannot verify staff session');
+ return data;
+}
 async function verifyScope(download=false){
  if(!admin||!dashboardLoaded||locked||document.hidden)return;
  if(checking){if(download)notice('Access check in progress. Please retry.');return}
  checking=true;
  const version=scopeVersion,uid=currentUserId;
- const deadline=setTimeout(resetStaff,15000);
+ const deadline=setTimeout(resetStaff,6000);
  try{
+  if(previewScope){
+   const access=await staffCheck();
+   if(!access.enabled)return endStaffSession();
+   if(locked||document.hidden)return;
+   if(uid!==access.uid||version!==scopeVersion||
+      JSON.stringify([access.items.sort(),access.buyers.sort()])!==baseline)return resetStaff();
+   if(!download){
+    document.documentElement.style.opacity='';document.documentElement.inert=false;
+    return;
+   }
+  }
   const [auth,b,i]=await Promise.all([
    client.auth.getUser(),
    client.from('crm_buyers').select(download?'*':'id').order('created_at',{ascending:false}).limit(500),
@@ -81,7 +106,10 @@ window.addEventListener('pagehide',()=>{if(admin)maskStaff()});
 client.auth.onAuthStateChange((event,session)=>{
  if(admin&&(event==='SIGNED_OUT'||(session?.user?.id&&session.user.id!==currentUserId)))resetStaff();
 });
-setInterval(()=>verifyScope(),30000);
+setInterval(()=>verifyScope(),previewScope?5000:30000);
+window.addEventListener('focus',()=>{if(previewScope)verifyScope()});
+window.addEventListener('offline',()=>{if(admin&&previewScope)maskStaff()});
+window.addEventListener('online',()=>{if(admin&&previewScope)resetStaff()});
 function saveFollowups(inquiries,buyers){const rows=inquiries.filter(i=>isOpen(i)&&i.follow_up_at).map(i=>{const b=buyers.find(x=>x.id===i.buyer_id);return [i.id,reference(i),i.vehicle_interest||'',statusName(i.status),followupLabel(i),new Date(i.follow_up_at).toLocaleDateString(),b?.full_name||'',b?.email||'',b?.phone||'',statusName(b?.verification_status),ownerName(i.assigned_to)]});const escapeCsv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['Inquiry ID','Reference','Vehicle','Stage','Follow-up category','Follow-up date','Buyer','Email','Phone','Buyer verification','Assigned staff'],...rows].map(row=>row.map(escapeCsv).join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='lakache-followups-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Exported '+rows.length+' follow-up records. Keep this file private.')}
 
 let selectedBuyer=null,profileRequest=0,profileTab='overview';
@@ -198,7 +226,11 @@ async function loadSupportInbox(){
 $('support-inbox-open').hidden=!supportPreview;$('support-inbox-open').onclick=()=>{if(!admin||!supportPreview)return;$('support-inbox').showModal();loadSupportInbox();};
 $('support-inbox-refresh').onclick=loadSupportInbox;$('support-inbox-close').onclick=clearSupportInbox;$('support-inbox').addEventListener('close',()=>{supportInboxEpoch++;$('support-inbox-list').replaceChildren();$('support-inbox-status').textContent='';});
 client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearSupportInbox();});
-async function state(){if(recovering)return;const {data:{user},error}=await client.auth.getUser();if(error||!user){admin=false;show('auth',true);show('app',false);show('logout',false);return}const res=await client.from('crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(res.error||!res.data){admin=false;await client.auth.signOut();show('auth',true);show('app',false);show('logout',false);notice('Access denied. This account is not an approved Lakache Auto administrator.');return}admin=true;dashboardLoaded=false;$('workspace-status').dataset.loaded='false';$('workspace-status').textContent='Loading records';currentUserId=user.id;window.LakacheAcquisition?.installMfaSetup(client);const name=String(user.user_metadata?.full_name||user.user_metadata?.name||(user.email?.toLowerCase()==='henryu@lakacheautos.com'?'Henry Udefi':user.email)||'Administrator').trim();$('profile-name').textContent=name;$('profile-name').title=user.email||'';document.querySelector('.profile .avatar').textContent=name.includes('@')?name.slice(0,2).toUpperCase():name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();document.querySelector('.profile small').textContent='Administrator · Signed in';show('auth',false);show('app',true);show('logout',true);await load()}
+async function state(){if(recovering)return;const {data:{user},error}=await client.auth.getUser();if(error||!user){admin=false;show('auth',true);show('app',false);show('logout',false);return}if(previewScope){
+ try{if(!(await staffCheck()).enabled)return endStaffSession()}
+ catch{show('app',false);notice('Staff access could not be checked. Reload to retry.');return}
+}
+const res=await client.from('crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(res.error||!res.data){admin=false;await client.auth.signOut();show('auth',true);show('app',false);show('logout',false);notice('Access denied. This account is not an approved Lakache Auto administrator.');return}admin=true;dashboardLoaded=false;$('workspace-status').dataset.loaded='false';$('workspace-status').textContent='Loading records';currentUserId=user.id;window.LakacheAcquisition?.installMfaSetup(client);const name=String(user.user_metadata?.full_name||user.user_metadata?.name||(user.email?.toLowerCase()==='henryu@lakacheautos.com'?'Henry Udefi':user.email)||'Administrator').trim();$('profile-name').textContent=name;$('profile-name').title=user.email||'';document.querySelector('.profile .avatar').textContent=name.includes('@')?name.slice(0,2).toUpperCase():name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();document.querySelector('.profile small').textContent='Administrator · Signed in';show('auth',false);show('app',true);show('logout',true);await load()}
 $('forgot-password').onclick=async()=>{const email=window.prompt('Enter your administrator email address:');if(!email)return;const {error}=await client.auth.resetPasswordForEmail(email.trim(),{redirectTo:recoveryRedirect});notice(error?'Unable to request reset: '+error.message:'If this email is registered, a password reset link will be sent.');};
 $('recovery-form').onsubmit=async e=>{e.preventDefault();const form=new FormData(e.target),password=String(form.get('password')||'');if(password!==form.get('confirm')){notice('Passwords do not match.');return}if(password.length<12){notice('Use at least 12 characters.');return}const {error}=await client.auth.updateUser({password});if(error){notice('Password update failed: '+error.message);return}await client.auth.signOut();recovering=false;show('recovery',false);show('auth',true);notice('Password updated. Sign in with your new password.');history.replaceState(null,'',location.pathname+location.search);};
 $('login').onsubmit=async e=>{e.preventDefault();notice('Signing in…');const form=new FormData(e.target);const {error}=await client.auth.signInWithPassword({email:form.get('email'),password:form.get('password')});if(error){notice('Sign-in failed: '+error.message);return}notice('');await state()};
