@@ -231,7 +231,7 @@ $('cc-verify').addEventListener('click',()=>{
    finally{loading=false;}
  };
  if(window.turnstile){show();return;}
- const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.onload=()=>window.turnstile.ready(show);script.onerror=()=>{loading=false;script.remove();status.className='cc-status error';status.textContent='Unable to load security check. Please retry.';};document.head.append(script);
+ const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.onload=show;script.onerror=()=>{loading=false;script.remove();status.className='cc-status error';status.textContent='Unable to load security check. Please retry.';};document.head.append(script);
 });
 function toggleGroup(id,show){const el=$(id);el.hidden=!show;for(const input of el.querySelectorAll('input,select,textarea'))input.disabled=!show;}
 function updateRequired(){
