@@ -230,9 +230,9 @@
  window.addEventListener('beforeprint',()=>{printingAgreement=true;syncAgreementLayout();});
  window.addEventListener('afterprint',()=>{printingAgreement=false;syncAgreementLayout();});
  function setReviewView(reference=false){const agreement=reviewStep>=2;by('quote').classList.toggle('agreement-mode',agreement&&!reference);by('quote').classList.toggle('quote-reference-mode',agreement&&reference);by('agreement-document').hidden=!agreement;by('back-quote').hidden=!agreement||reference;by('return-agreement').hidden=!agreement||!reference;by('print-bottom').textContent=agreement&&!reference?(reviewStep===4?'Print / Save signed practice agreement PDF':'Print / Save sample agreement PDF'):'Print / Save full quotation PDF';syncAgreementLayout();}
- function resetReview(){by('quote').classList.remove('package-print');reviewStep=0;by('review-title').textContent='Your next step';by('quote-check').checked=false;by('agreement-check').checked=false;by('signature-check').checked=false;by('signature-name').value='';for(const id of ['review-quote','review-agreement','review-signature','review-done'])by(id).hidden=true;by('review-receipt').textContent='';by('signature-receipt').replaceChildren();for(const id of ['agreement-reference','agreement-vehicle','agreement-total','agreement-first','agreement-inland','agreement-ocean','agreement-other','agreement-shipping-amount','agreement-shipping-method','agreement-shipping-description','agreement-price-note'])by(id).textContent='';by('review-status').textContent='Checking your progress…';setReviewView();for(const id of ['progress-quote','progress-agreement','progress-done']){by(id).removeAttribute('aria-current');by(id).classList.remove('completed');by(id).querySelector('.step-dot').textContent=String(['progress-quote','progress-agreement','progress-done'].indexOf(id)+1);by(id).removeAttribute('aria-label')}}
+ function resetReview(){clearWire();by('quote').classList.remove('package-print');reviewStep=0;by('review-title').textContent='Your next step';by('quote-check').checked=false;by('agreement-check').checked=false;by('signature-check').checked=false;by('signature-name').value='';for(const id of ['review-quote','review-agreement','review-signature','review-done'])by(id).hidden=true;by('review-receipt').textContent='';by('signature-receipt').replaceChildren();for(const id of ['agreement-reference','agreement-vehicle','agreement-total','agreement-first','agreement-inland','agreement-ocean','agreement-other','agreement-shipping-amount','agreement-shipping-method','agreement-shipping-description','agreement-price-note'])by(id).textContent='';by('review-status').textContent='Checking your progress…';setReviewView();for(const id of ['progress-quote','progress-agreement','progress-done']){by(id).removeAttribute('aria-current');by(id).classList.remove('completed');by(id).querySelector('.step-dot').textContent=String(['progress-quote','progress-agreement','progress-done'].indexOf(id)+1);by(id).removeAttribute('aria-label')}}
  function reviewState(step,receipt){const changed=reviewStep!==step;if(step!==4||!receipt)by('quote').classList.remove('package-print');reviewStep=step;by('review-title').textContent=step===4?'You’re finished':'Your next step';for(const [id,i] of [['quote',1],['agreement',2],['signature',3],['done',4]])by('review-'+id).hidden=step!==i;for(const [i,id] of ['quote','agreement','done'].entries()){const p=by('progress-'+id);const completed=step>i+1;p.classList.toggle('completed',completed);p.querySelector('.step-dot').textContent=completed?'✓':String(i+1);if(completed)p.setAttribute('aria-label',p.lastElementChild.textContent+' — complete');else p.removeAttribute('aria-label');if(Math.min(step,3)===i+1&&step!==4)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');}if(changed){by('agreement-check').checked=false;by('quote-check').checked=false;by('signature-check').checked=false;by('signature-name').value='';setReviewView();}by('confirm-agreement').disabled=saving||!by('agreement-check').checked;by('confirm-quote').disabled=saving||!by('quote-check').checked;by('confirm-signature').disabled=saving||!signatureReady();by('review-status').textContent=step?'':'Review progress unavailable. Please check access again or contact your representative.';by('signature-receipt').replaceChildren();if(receipt){for(const [label,value] of [['Receipt reference',receipt.receipt_id],['Practice signer',receipt.signer_name],['Recorded on',new Date(receipt.signed_at).toLocaleString()],['Agreement version',version]])item(by('signature-receipt'),label,value);}}
- async function loadReviews(call){try{const [q,a,s]=await Promise.all(['quote','agreement','signature'].map(t=>client.from(t==='signature'?'crm_qa_agreement_signatures':'crm_qa_'+t+'_reviews').select(reviewFields[t]).eq('access_reference',link).maybeSingle()));if(call!==serial||!shown)return;if(q.error||a.error||s.error||a.data&&(!q.data||a.data.document_version!==version||a.data.document_text!==terms)||s.data&&(!a.data||s.data.signer_name!=='QA Test Customer'||s.data.confirmed!==true||!Number.isFinite(Date.parse(s.data.signed_at))||!s.data.receipt_id))throw Error('review unavailable');reviewState(s.data?4:a.data?3:q.data?2:1,s.data);}catch{if(call===serial&&shown)reviewState(0);}}
+ async function loadReviews(call){try{const [q,a,s]=await Promise.all(['quote','agreement','signature'].map(t=>client.from(t==='signature'?'crm_qa_agreement_signatures':'crm_qa_'+t+'_reviews').select(reviewFields[t]).eq('access_reference',link).maybeSingle()));if(call!==serial||!shown)return;if(q.error||a.error||s.error||a.data&&(!q.data||a.data.document_version!==version||a.data.document_text!==terms)||s.data&&(!a.data||s.data.signer_name!=='QA Test Customer'||s.data.confirmed!==true||!Number.isFinite(Date.parse(s.data.signed_at))||!s.data.receipt_id))throw Error('review unavailable');reviewState(s.data?4:a.data?3:q.data?2:1,s.data);if(s.data)await loadWire(call);else clearWire();}catch{if(call===serial&&shown){reviewState(0);clearWire();}}}
  async function recordReview(type){const expected={quote:1,agreement:2,signature:3}[type];if(saving||!shown||reviewStep!==expected||(type==='signature'&&!signatureReady())||(type==='agreement'&&!by('agreement-check').checked)||(type==='quote'&&!by('quote-check').checked))return;saving=true;const call=++serial;for(const id of ['confirm-quote','confirm-agreement','confirm-signature'])by(id).disabled=true;by('review-status').textContent='Saving your practice '+(type==='signature'?'signature':'review')+'…';try{await client.from(type==='signature'?'crm_qa_agreement_signatures':'crm_qa_'+type+'_reviews').insert(type==='signature'?{access_reference:link,signer_name:'QA Test Customer',confirmed:true}:type==='agreement'&&version===versionV2?{access_reference:link,document_version:version}:{access_reference:link});}catch{}finally{saving=false;}if(call!==serial||!shown)return;await load();if(shown&&reviewStep===expected)by('review-status').textContent='We could not confirm that your progress was saved. Please try again.';else if(shown&&reviewStep>expected)by('review-flow').scrollIntoView({block:'start'});}
  by('quote-check').addEventListener('change',()=>{by('confirm-quote').disabled=saving||!by('quote-check').checked});
  by('agreement-check').addEventListener('change',()=>{by('confirm-agreement').disabled=saving||!by('agreement-check').checked});
@@ -243,7 +243,7 @@
  by('back-quote').addEventListener('click',()=>{setReviewView(true);by('quote-title').scrollIntoView({block:'start'});});
  by('return-agreement').addEventListener('click',()=>{setReviewView();by('review-flow').scrollIntoView({block:'start'});});
  async function load(){
-   if(saving)return;
+   if(saving||wireBusy)return;
    const call=++serial;
    try{
      const {data:user,error:authError}=await client.auth.getUser();
@@ -256,6 +256,58 @@
      if(!shown)renderSupport(null);render(data);waPreference(call);if(typeof client.rpc==='function'){try{const rep=await client.rpc('crm_qa_customer_representative',{p_reference:link});if(call!==serial||!shown)return;renderSupport(rep.error?null:rep.data);}catch{if(call!==serial||!shown)return;renderSupport(null);}}await loadReviews(call);
    }catch{if(call===serial)block('Quotation access is unavailable. Contact your representative.');}
  }
+
+ const wireLabels={acquisition:'Vehicle acquisition and service',inland_transport:'Inland transportation',export_shipping:'International shipping'};
+ let wireState=null,wireBusy=false;
+ const wireMoney=n=>money(Math.round(Number(n)*100));
+ const wireToday=()=>new Date().toISOString().slice(0,10);
+ function clearWire(){
+   wireState=null;if(!by('customer-wire-portal'))return;by('customer-wire-portal').hidden=true;by('wire-content').hidden=true;by('wire-status').textContent='';
+   by('wire-invoice').replaceChildren();by('wire-stages').replaceChildren();by('wire-reports').replaceChildren();by('wire-stage').replaceChildren();by('wire-report-form').reset();
+ }
+ function renderWire(d){
+   if(!d||d.practice!==true||d.authorization!==false)throw Error('payment portal unavailable');
+   by('customer-wire-portal').hidden=false;wireState=d;
+   if(!d.invoice){by('wire-content').hidden=true;by('wire-status').textContent='A practice invoice has not been prepared. No payment is due.';return;}
+   by('wire-content').hidden=false;const inv=d.invoice,summary=by('wire-invoice');summary.replaceChildren();
+   for(const [label,val] of [['Practice invoice',inv.number],['Quotation',inv.quote_number],['Vehicle',inv.vehicle],['Vehicle cost',wireMoney(inv.purchase)],['Seller fees',wireMoney(inv.seller)],['Service fee',wireMoney(inv.service)],['Inland transport',wireMoney(inv.inland)],['Shipping',wireMoney(inv.shipping)],['Total practice invoice',wireMoney(inv.total)],['Independently matched',wireMoney(inv.matched)],['Outstanding practice balance',wireMoney(inv.outstanding)]])item(summary,label,val);
+   const milestone=by('wire-stages'),select=by('wire-stage'),prev=select.value;milestone.replaceChildren();select.replaceChildren();
+   for(const s of d.stages){const card=el('article');card.className='wire-record';card.append(el('strong',wireLabels[s.stage]),el('p','Expected '+wireMoney(s.expected)+' · Matched '+wireMoney(s.matched)),el('p','Outstanding '+wireMoney(s.remaining)+' · Awaiting review '+wireMoney(s.pending)));milestone.append(card);
+     if(Number(s.reportable)>0){const opt=el('option',wireLabels[s.stage]);opt.value=s.stage;select.append(opt);}}
+   if([...select.options].some(o=>o.value===prev))select.value=prev;
+   by('wire-report-form').hidden=d.held||!select.options.length;
+   const reports=by('wire-reports');reports.replaceChildren();
+   for(const r of d.reports){const row=el('article');row.className='wire-record';row.append(el('strong',wireLabels[r.stage]+' — '+wireMoney(r.amount)),el('p',r.reference+' · '+r.date));const badge=el('strong',r.decision==='matched'?'Practice payment matched by owner':r.decision==='rejected'?'Not confirmed — contact your representative':'Report received — awaiting bank confirmation');badge.className='wire-badge '+r.decision;row.append(badge);
+      if(r.decision==='matched'&&r.receipt_number){row.append(el('p','Practice receipt: '+r.receipt_number),el('p','Matched '+wireMoney(r.bank_amount)+' · '+r.bank_date));}
+      reports.append(row);}
+   if(!d.reports.length)reports.append(el('p','No transfer reports yet.'));
+   if(d.held)by('wire-status').textContent='Payment reporting is on hold. Contact your representative. No payment is due.';
+   else if(d.acknowledged_reference)by('wire-status').textContent='Report recorded: '+d.acknowledged_reference+'. Check its current status below. This is not payment confirmation.';
+   else by('wire-status').textContent='Practice payment status loaded. No actual money is due.';
+ }
+ async function loadWire(call){
+   if(!by('customer-wire-portal')||!preview||!shown||reviewStep!==4||wireBusy)return;
+   by('customer-wire-portal').hidden=false;
+   if(!wireState)by('wire-status').textContent='Checking your practice invoice…';
+   try{const r=await client.rpc('crm_qa_customer_wire_portal',{p_reference:link});if(call!==serial||!shown||reviewStep!==4)return;if(r.error)throw Error('unavailable');renderWire(r.data);}
+   catch{if(call===serial&&shown){clearWire();by('customer-wire-portal').hidden=false;by('wire-status').textContent='Payment reporting is not available for this quotation. No payment is due.';}}
+ }
+ by('wire-refresh')?.addEventListener('click',()=>load());
+ by('wire-sample')?.addEventListener('click',()=>{
+   if(!wireState||wireBusy)return;const s=wireState.stages.find(x=>x.stage===by('wire-stage').value);if(!s||Number(s.reportable)<=0)return;
+   by('wire-amount').value=Math.min(500,Number(s.reportable)).toFixed(2);by('wire-reference').value='QA-WIRE-PORTAL-'+crypto.randomUUID().slice(0,8).toUpperCase();by('wire-date').value=wireToday();by('wire-attest').checked=false;
+   by('wire-status').textContent='Synthetic sample loaded. Review and acknowledge before reporting.';
+ });
+ by('wire-report-form')?.addEventListener('submit',async e=>{
+   e.preventDefault();if(!preview||!shown||reviewStep!==4||wireBusy||!wireState||wireState.held||!by('wire-attest').checked)return;
+   const stage=by('wire-stage').value,amount=Number(by('wire-amount').value),reference=by('wire-reference').value.trim().toUpperCase(),date=by('wire-date').value;
+   const s=wireState.stages.find(x=>x.stage===stage);if(!s||!Number.isFinite(amount)||amount<=0||amount>Number(s.reportable)||!/^QA-WIRE-[A-Z0-9-]{4,40}$/.test(reference)||!date){by('wire-status').textContent='Check the synthetic amount, date and reference. If unsure, contact support.';return;}
+   wireBusy=true;const call=++serial;const controls=[...e.target.querySelectorAll('input,select,button')];controls.forEach(x=>x.disabled=true);by('wire-status').textContent='Recording your practice report…';
+   try{const r=await client.rpc('crm_qa_customer_wire_portal',{p_reference:link,p_action:'report',p_stage:stage,p_amount:amount,p_transfer_ref:reference,p_date:date,p_attest:true});if(call!==serial||!shown||reviewStep!==4)return;if(r.error)throw Error('report');renderWire(r.data);by('wire-report-form').reset();}
+   catch{if(call===serial&&shown)by('wire-status').textContent='Report could not be confirmed as saved. Refresh payment status before retrying the same reference. No payment is confirmed.';}
+   finally{wireBusy=false;controls.forEach(x=>x.disabled=false);}
+ });
+
  if(!cfg?.enabled||!((localPage&&localDb)||preview)||!window.supabase||!valid){block('Quotation access is not available here. Please contact your Lakache Auto representative.');return;}
  client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lakache-quote-preview-session'}});
  by('email-form').hidden=false;
