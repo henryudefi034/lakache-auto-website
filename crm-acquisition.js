@@ -234,7 +234,7 @@ function wireInvoicePractice(client,quoteId){
     rec.append(txt('p','Receipt: '+p.receipt_number),node('p','Bank match date: '+p.bank_date+' · '+money(p.bank_amount)));
     const receiptLines=['Receipt: '+p.receipt_number,'Invoice: '+inv.number,'Quotation: '+inv.quote_number,'Vehicle: '+inv.vehicle,'Payment milestone: '+labels[p.stage],'Simulated independently matched amount: '+money(p.bank_amount),'Practice match date: '+p.bank_date,'No real bank transaction. This is not a valid commercial receipt.'];
     rec.append(button('Preview / print practice receipt',()=>print('Practice payment receipt',receiptLines),'crm-view-action'));
-    rec.append(node('p','Practice customer confirmation text — not sent: We have matched your simulated wire transfer of '+money(p.bank_amount)+' against invoice '+inv.number+'. Practice receipt '+p.receipt_number+'. No actual payment was received.'));
+    rec.append(txt('p','Practice customer confirmation text — not sent: We have matched your simulated wire transfer of '+money(p.bank_amount)+' against invoice '+inv.number+'. Practice receipt '+p.receipt_number+'. No actual payment was received.'));
    } else if(p.decision==='pending'&&data.can_review){
     const review=node('form');review.append(node('h4','Independent bank match — owner only'),node('p','Use synthetic values only. The sender report is not proof of credit.'));
     const bankAmt=input(review,['bank_amount','Independently observed bank credit (USD)','money',true]);bankAmt.min='0.01';
