@@ -278,6 +278,7 @@ $('cc-sample').addEventListener('click',()=>{
  const sample={name:'STAGING QA Contact Center',email:'qa-contact-'+current+'-'+crypto.randomUUID().slice(0,8)+'@example.invalid',phone:'',location:current==='international'?'Lagos':'QA City',destination_country:current==='international'?'Nigeria':'United States',buyer_type:'Licensed vehicle dealer',shipping:'Not sure yet',timeline:'Researching',contactpref:'Email',message:'QA ONLY — synthetic Contact Center test.'};
  if(current==='listed') sample.inquiry_vehicle='2024 Volkswagen GTI Autobahn';
  else Object.assign(sample,{make:'Toyota',model:'Highlander',year:'2024–2026',trim:'XLE',budget:'25000',condition:'Open to options'});
+ if(current==='international' && exportDetails)Object.assign(sample,exportDetails);
  for(const [key,value] of Object.entries(sample))$(key).value=value;
  updateRequired();status.textContent='Synthetic sample loaded.';
 });
@@ -307,11 +308,24 @@ form.addEventListener('submit',async event=>{
  finally{inFlight=false;$('submit-label').disabled=false;}
 });
 $('submit-label').disabled=false;
+let exportDetails=null;
 const params=new URLSearchParams(location.search), vehicle=(params.get('vehicle')||'').toLowerCase();
 const intent=params.get('intent');
 if(vehicles[vehicle])activate('listed',{scroll:false,vehicle});
 else if(routes[intent])activate(intent,{scroll:false});
 else if(location.hash==='#vehicle-inquiry')activate('listed',{scroll:false});
+if(current==='international' && location.hash.startsWith('#export=')){
+ const d=new URLSearchParams(location.hash.slice(1));
+ const vehicleText=(d.get('export')||'').trim();
+ const [,year='',make='',model='']=vehicleText.match(/^(?:(\d{4})\s+)?(\S+)\s+(.+)$/)||[];
+ const parts=(d.get('dest')||'').split(',').map(v=>v.trim());
+ const country=[...$('destination_country').options].find(o=>o.value.toLowerCase()===parts.at(-1).toLowerCase()&&o.value);
+ const b=d.get('usd')||'';
+ exportDetails={make:make.slice(0,40),model:(model||vehicleText).slice(0,60),year,trim:'',location:(country&&parts.length===1?'':parts[0]).slice(0,100),destination_country:country?.value||'',budget:/^\d{1,10}$/.test(b)?b:''};
+ for(const [k,v] of Object.entries(exportDetails))$(k).value=v;
+ history.replaceState(null,'',location.pathname+'?intent=international#vehicle-inquiry');
+ updateRequired();$('vehicle-inquiry').scrollIntoView();
+}
 })();
 </script><script>document.addEventListener('DOMContentLoaded',function(){
  var page=location.pathname.split('/').pop()||'index.html';
