@@ -1,0 +1,10 @@
+# CRM production parity — release candidate, 2026-12-27
+- Approved canonical hostname: crm.lakacheautos.com. Preserve preview hostname and all preview data.
+- The new production workspace reuses the reviewed preview visual system without any preview-only RPC, staging data or acquisition module. Its actual authenticated database is the existing production project.
+- New files are additive and do not replace crm.html. Existing password recovery redirect remains the approved legacy origin pending separate verification of new-host redirect allowlist. 
+- Physical acceptance: owner must sign into production and enroll/verify a TOTP factor; do not collect secret or code. Then sign in at the new workspace and challenge with a fresh code.
+- Local automated Chromium tests at 1440 and 390px: blocked before assurance level 2, invalid code, successful challenge, dashboard metrics, buyer directory/profile, no horizontal overflow, and session downgrade denial. Mock data only.
+- Database gate: confirm verified owner TOTP and AAL2 production session, rehearse restrictive authenticated AAL2 policies on core tables, ensure anon/nonmember denied and existing intake service role preserved. Do not enforce until owner challenge verified. Membership stays available to its own user for enrollment.
+- Host deployment: use CRM custom domain Worker; exact static allowlist, no credential forwarding, no cache, no staging backend. Verify root, /crm, assets, sign-in on physical phone/desktop, wrong password/nonmember, MFA, data and recovery. Only then redirect legacy CRM path; don't redirect existing security enrollment or other public paths.
+- Finance, recommendations, agreements, customer messages, invoices, portal and payment verification require separate production backend/workflow approval; no staging actions in the production candidate.
+- Rollback: remove hostname binding or restore prior static workspace version; existing legacy CRM still available until MFA enforcement and canonical cutover. Do not disable database MFA automatically.
