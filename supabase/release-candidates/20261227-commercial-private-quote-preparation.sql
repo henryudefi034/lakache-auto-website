@@ -17,14 +17,18 @@ create table crm_commercial_private.owner_membership (
 alter table crm_commercial_private.owner_membership enable row level security;
 revoke all on crm_commercial_private.owner_membership from public,anon,authenticated,service_role;
 insert into crm_commercial_private.owner_membership(user_id) select user_id from public.crm_admins;
-create function public.crm_acquisition_staff() returns boolean language sql stable security definer set search_path='' as $$
- select coalesce(auth.jwt()->>'aal'='aal2',false) and exists (
+create function crm_commercial_private.is_active_owner() returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce(auth.jwt()->>'aal'='aal2',false) and coalesce(auth.jwt()->>'is_anonymous','false') <> 'true' and exists (
   select 1 from crm_commercial_private.owner_membership o join public.crm_admins a using(user_id) where o.user_id=auth.uid()
- ) and exists (
+ ) and exists (select 1 from auth.mfa_factors f where f.user_id=auth.uid() and f.factor_type='totp' and f.status='verified') and exists (
    select 1 from auth.sessions s where s.user_id=auth.uid() and s.id::text=coalesce(auth.jwt()->>'session_id','')
    and s.aal='aal2' and (s.not_after is null or s.not_after>now())
  );
 $$;
+revoke all on function crm_commercial_private.is_active_owner() from public,anon,authenticated,service_role;
+grant usage on schema crm_commercial_private to authenticated;
+grant execute on function crm_commercial_private.is_active_owner() to authenticated;
+create function public.crm_acquisition_staff() returns boolean language sql stable security invoker set search_path='' as $$ select crm_commercial_private.is_active_owner(); $$;
 revoke all on function public.crm_acquisition_staff() from public,anon,authenticated,service_role;
 grant execute on function public.crm_acquisition_staff() to authenticated;
 create table public.crm_acquisition_requests (
@@ -184,7 +188,7 @@ begin
  select i.buyer_id into bound_buyer
  from public.crm_inquiries i join public.crm_acquisition_candidates c on c.inquiry_id=i.id
  where i.id=d.inquiry_id and c.id=d.candidate_id and c.vehicle=d.vehicle and c.vin=d.vin
- and i.buyer_id is not null and i.status not in ('won','lost','closed');
+ and i.buyer_id is not null and i.status not in ('won','lost','closed') for update of i,c;
  if bound_buyer is null then raise exception 'Active current buyer/candidate required' using errcode='22023'; end if;
  if d.lakache_total_usd is null or d.purchase_usd<=0 or d.service_usd<>1000+500*floor(d.purchase_usd/10000) then
   raise exception 'Complete charges and approved fee required' using errcode='22023';
