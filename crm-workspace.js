@@ -8,9 +8,19 @@ const client=window.supabase.createClient(config.url,config.publishableKey,{auth
 show('setup',false);
 let inquiries=[],buyers=[],staff=[],currentUserId=null,admin=false,editing=null,view='all',recovering=false,pipelineStatus='all',followupView='all',ownerView='all';
 const recoveryRedirect='https://lakacheautos.com/crm.html';
-function recoveryMode(){recovering=true;show('mfa-panel',false);show('auth',false);show('app',false);show('logout',false);show('recovery',true);notice('Enter and confirm your new password.');}
-client.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryMode()});
-if(window.location.hash.includes('type=recovery'))recoveryMode();
+// Recovery is a separate, authenticated state; a URL alone cannot grant password changes.
+let recoveryConfirmed=false,recoveryUserId=null,recoveryReady=false;
+const recoveryHint=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
+recovering=recoveryHint;
+client.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){
+    recovering=true;recoveryUserId=session?.user?.id||null;recoveryConfirmed=!!recoveryUserId;recoveryReady=false;
+    show('auth',false);show('app',false);show('logout',false);show('recovery',false);
+    notice('Checking recovery session…');
+    // Never await Supabase auth methods inside this auth callback.
+    setTimeout(()=>{if(recovering)void recoveryState()},0);
+  }
+});
 const fields={
  buyer:[['full_name','Full name','text',true],['email','Email','email'],['phone','Phone','tel'],['company','Company','text'],['buyer_type','Buyer type','select',false,['Licensed vehicle dealer','Licensed automotive exporter / trade business','Other business','Individual buyer','Exploring / not sure']],['destination_country','Destination country','text'],['verification_status','Verification status','select',false,['unverified','pending','verified','rejected']],['notes','Internal notes','textarea']],
  inquiry:[['buyer_id','Buyer','buyer'],['vehicle_interest','Vehicle interest','text'],['message','Inquiry details','textarea'],['status','Status','select',false,['new','contacted','qualifying','negotiating','follow_up','won','lost','closed']],['follow_up_at','Follow-up date','date'],['assigned_to','Assigned staff','staff']]
@@ -109,7 +119,52 @@ function lockRecords(){admin=false;dashboardLoaded=false;$('stage-overview').hid
 function mfaScreen(message){lockRecords();show('auth',false);show('recovery',false);show('mfa-panel',true);notice(message||'');}
 function enableFactors(factors){$('mfa-factor').replaceChildren();factors.forEach((f,i)=>{const o=el('option',f.friendly_name||'Authenticator '+(i+1));o.value=f.id;$('mfa-factor').append(o)});show('mfa-form',true);show('mfa-enroll',false)}
 async function ensureAal2(){const result=await client.auth.mfa.getAuthenticatorAssuranceLevel();return !result.error&&result.data?.currentLevel==='aal2'}
-async function state(){if(recovering)return;const epoch=++securityEpoch;lockRecords();eraseMfaSetup();show('mfa-panel',false);show('auth',false);const {data:{user},error}=await client.auth.getUser();if(epoch!==securityEpoch)return;if(error||!user){show('auth',true);return}
+async function recoveryState(){
+  const epoch=++securityEpoch;recoveryReady=false;lockRecords();eraseMfaSetup();
+  const oldFallback=$('mfa-panel').querySelector('.recovery-security-fallback');if(oldFallback)oldFallback.remove();
+  show('auth',false);show('recovery',false);show('mfa-panel',false);
+  show('mfa-enroll',false);show('mfa-form',false);show('mfa-retry',false);
+  try{
+    const result=await client.auth.getUser();
+    if(epoch!==securityEpoch||!recovering)return;
+    const user=result.data?.user;
+    if(!recoveryConfirmed||result.error||!user||(recoveryUserId&&recoveryUserId!==user.id)){
+      mfaScreen('This recovery link is not active. Sign out of this recovery session and request a fresh link.');return;
+    }
+    recoveryUserId=user.id;
+    const member=await client.from('crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+    if(epoch!==securityEpoch||!recovering)return;
+    if(member.error||!member.data){mfaScreen('Recovery is not available for this account.');return}
+    const level=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(epoch!==securityEpoch||!recovering)return;
+    if(level.error||!level.data){mfaScreen('Unable to verify recovery security. Retry the security check.');show('mfa-retry',true);return}
+    if(level.data.currentLevel==='aal2'){
+      show('mfa-panel',false);show('recovery',true);recoveryReady=true;
+      notice('Authenticator verified. Enter and confirm your new password.');return;
+    }
+    mfaScreen('Verify your existing authenticator before setting a new password.');
+    $('mfa-instructions').textContent='Password recovery: enter the six-digit code from your existing authenticator app.';
+    const factors=await client.auth.mfa.listFactors();
+    if(epoch!==securityEpoch||!recovering)return;
+    if(factors.error||!factors.data){notice('Unable to retrieve your authenticator. Retry the security check.');show('mfa-retry',true);return}
+    const verified=(factors.data.totp||[]).filter(f=>f.status==='verified');
+    if(!verified.length){notice('No verified authenticator is available. Contact your CRM administrator for secure recovery.');return}
+    enableFactors(verified);
+    // The recovery link lands on the legacy origin. Offer the verified, same-origin
+    // standalone security page as a fallback without losing this recovery session.
+    if(location.origin==='https://lakacheautos.com'){
+      const previous=$('mfa-panel').querySelector('.recovery-security-fallback');
+      if(previous)previous.remove();
+      const hint=el('p',undefined,'recovery-security-fallback');
+      const link=el('a','Open CRM security verification in a new tab');
+      link.href='https://lakacheautos.com/crm-security.html';link.target='_blank';link.rel='noopener noreferrer';
+      hint.append(link,document.createTextNode(' — then return here and select Retry security check.'));
+      $('mfa-panel').append(hint);show('mfa-retry',true);
+    }
+  }catch{if(epoch===securityEpoch&&recovering){mfaScreen('Unable to verify recovery security. Retry the security check.');show('mfa-retry',true)}}
+}
+function clearRecovery(){const fallback=$('mfa-panel').querySelector('.recovery-security-fallback');if(fallback)fallback.remove();recovering=false;recoveryConfirmed=false;recoveryReady=false;recoveryUserId=null;$('recovery-form').reset();show('recovery',false);history.replaceState(null,'',location.pathname+location.search)}
+async function state(){if(recovering)return recoveryState();const epoch=++securityEpoch;lockRecords();eraseMfaSetup();show('mfa-panel',false);show('auth',false);const {data:{user},error}=await client.auth.getUser();if(epoch!==securityEpoch)return;if(error||!user){show('auth',true);return}
 const res=await client.from('crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(epoch!==securityEpoch)return;
 if(res.error||!res.data){await client.auth.signOut();if(epoch!==securityEpoch)return;show('auth',true);notice('Access denied. This account is not an approved Lakache Auto administrator.');return}
 const level=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(epoch!==securityEpoch)return;
@@ -117,13 +172,33 @@ if(level.error||!level.data){mfaScreen('Unable to verify the security level. No 
 if(level.data.currentLevel!=='aal2'){mfaScreen('');show('mfa-retry',false);show('mfa-form',false);show('mfa-enroll',false);const factors=await client.auth.mfa.listFactors();if(epoch!==securityEpoch)return;if(factors.error||!factors.data){notice('Unable to retrieve your authenticator. Retry the security check.');show('mfa-retry',true);return}const verified=(factors.data.totp||[]).filter(f=>f.status==='verified');if(verified.length){$('mfa-instructions').textContent='Enter the six-digit code from your authenticator app.';enableFactors(verified)}else{$('mfa-instructions').textContent='Set up an authenticator app to access this private CRM.';show('mfa-enroll',true)}return}
 show('mfa-panel',false);show('mfa-retry',false);notice('');admin=true;currentUserId=user.id;const name=String(user.user_metadata?.full_name||user.user_metadata?.name||(user.email?.toLowerCase()==='henryu@lakacheautos.com'?'Henry Udefi':user.email)||'Administrator').trim();$('profile-name').textContent=name;$('profile-name').title=user.email||'';document.querySelector('.profile .avatar').textContent=name.includes('@')?name.slice(0,2).toUpperCase():name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();document.querySelector('.profile small').textContent='Administrator · MFA verified';show('auth',false);show('app',true);show('logout',true);await load()}
 
-$('mfa-enroll').onclick=async()=>{if(securityBusy)return;securityBusy=true;const epoch=securityEpoch;show('mfa-enroll',false);try{const r=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Lakache Auto CRM'});if(epoch!==securityEpoch)return;if(r.error||!r.data?.totp){notice('Authenticator setup failed. Retry the security check.');show('mfa-retry',true);return}pendingEnrollment=r.data.id;$('mfa-qr').src=r.data.totp.qr_code;$('mfa-secret').textContent=r.data.totp.secret;show('mfa-setup',true);enableFactors([{id:r.data.id,friendly_name:'New authenticator'}]);notice('Scan the QR code, then enter a current code.')}catch{notice('Authenticator setup failed. Retry the security check.');show('mfa-retry',true)}finally{securityBusy=false}};
+$('mfa-enroll').onclick=async()=>{if(securityBusy||recovering)return;securityBusy=true;const epoch=securityEpoch;show('mfa-enroll',false);try{const r=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Lakache Auto CRM'});if(epoch!==securityEpoch)return;if(r.error||!r.data?.totp){notice('Authenticator setup failed. Retry the security check.');show('mfa-retry',true);return}pendingEnrollment=r.data.id;$('mfa-qr').src=r.data.totp.qr_code;$('mfa-secret').textContent=r.data.totp.secret;show('mfa-setup',true);enableFactors([{id:r.data.id,friendly_name:'New authenticator'}]);notice('Scan the QR code, then enter a current code.')}catch{notice('Authenticator setup failed. Retry the security check.');show('mfa-retry',true)}finally{securityBusy=false}};
 $('mfa-form').onsubmit=async e=>{e.preventDefault();if(securityBusy)return;const epoch=securityEpoch;const code=String(new FormData(e.target).get('code')||'').trim();if(!/^\d{6}$/.test(code)){notice('Enter a six-digit code.');return}securityBusy=true;try{const r=await client.auth.mfa.challengeAndVerify({factorId:$('mfa-factor').value,code});if(epoch!==securityEpoch)return;e.target.elements.code.value='';if(r.error){notice('Verification failed. Try a new code.');return}eraseMfaSetup();await state()}catch{notice('Verification unavailable. Try again.')}finally{securityBusy=false}};
 window.addEventListener('pagehide',()=>{eraseMfaSetup();lockRecords()});
 $('mfa-retry').onclick=()=>state();
-$('mfa-cancel').onclick=async()=>{++securityEpoch;lockRecords();eraseMfaSetup();show('mfa-panel',false);await client.auth.signOut();show('auth',true);notice('Signed out.')};
+$('mfa-cancel').onclick=async()=>{++securityEpoch;const wasRecovery=recovering;lockRecords();eraseMfaSetup();show('mfa-panel',false);if(wasRecovery)clearRecovery();await client.auth.signOut(wasRecovery?{scope:'local'}:undefined);show('auth',true);notice('Signed out.')};
 $('forgot-password').onclick=async()=>{const email=window.prompt('Enter your administrator email address:');if(!email)return;const {error}=await client.auth.resetPasswordForEmail(email.trim(),{redirectTo:recoveryRedirect});notice(error?'Unable to request reset: '+error.message:'If this email is registered, a password reset link will be sent.');};
-$('recovery-form').onsubmit=async e=>{e.preventDefault();const form=new FormData(e.target),password=String(form.get('password')||'');if(password!==form.get('confirm')){notice('Passwords do not match.');return}if(password.length<12){notice('Use at least 12 characters.');return}const {error}=await client.auth.updateUser({password});if(error){notice('Password update failed: '+error.message);return}await client.auth.signOut();recovering=false;show('recovery',false);show('auth',true);notice('Password updated. Sign in with your new password.');history.replaceState(null,'',location.pathname+location.search);};
+$('recovery-form').onsubmit=async e=>{
+  e.preventDefault();if(securityBusy||!recovering||!recoveryConfirmed||!recoveryReady)return;
+  const form=new FormData(e.target),password=String(form.get('password')||'');
+  if(password!==form.get('confirm')){notice('Passwords do not match.');return}
+  if(password.length<12){notice('Use at least 12 characters.');return}
+  const epoch=securityEpoch;securityBusy=true;
+  try{
+    const result=await client.auth.getUser();
+    if(epoch!==securityEpoch||!recovering)return;
+    if(result.error||result.data?.user?.id!==recoveryUserId||!await ensureAal2()){
+      e.target.reset();await recoveryState();return;
+    }
+    if(epoch!==securityEpoch||!recovering)return;
+    const {error}=await client.auth.updateUser({password});
+    if(epoch!==securityEpoch||!recovering)return;
+    if(error){e.target.reset();if(error.code==='insufficient_aal'){await recoveryState();return}notice('Password update failed. Retry the recovery security check.');return}
+    ++securityEpoch;clearRecovery();await client.auth.signOut({scope:'local'});
+    show('auth',true);notice('Password updated. Sign in with your new password.');
+  }catch{e.target.reset();notice('Password update unavailable. Retry the recovery security check.')}
+  finally{securityBusy=false}
+};
 $('login').onsubmit=async e=>{e.preventDefault();notice('Signing in…');const form=new FormData(e.target);const {error}=await client.auth.signInWithPassword({email:form.get('email'),password:form.get('password')});if(error){notice('Sign-in failed: '+error.message);return}notice('');await state()};
 $('logout').onclick=async()=>{++securityEpoch;lockRecords();eraseMfaSetup();await client.auth.signOut();show('mfa-panel',false);show('auth',true);notice('Signed out.')};await state();
 })();
