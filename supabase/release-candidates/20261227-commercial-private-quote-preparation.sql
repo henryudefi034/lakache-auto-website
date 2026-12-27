@@ -20,6 +20,9 @@ insert into crm_commercial_private.owner_membership(user_id) select user_id from
 create function public.crm_acquisition_staff() returns boolean language sql stable security definer set search_path='' as $$
  select coalesce(auth.jwt()->>'aal'='aal2',false) and exists (
   select 1 from crm_commercial_private.owner_membership o join public.crm_admins a using(user_id) where o.user_id=auth.uid()
+ ) and exists (
+   select 1 from auth.sessions s where s.user_id=auth.uid() and s.id::text=coalesce(auth.jwt()->>'session_id','')
+   and s.aal='aal2' and (s.not_after is null or s.not_after>now())
  );
 $$;
 revoke all on function public.crm_acquisition_staff() from public,anon,authenticated,service_role;
