@@ -1,0 +1,4 @@
+/* Lakache Auto dark header */
+html body nav.la-logo-header:has(>a.la-home-logo){background:#1F2328!important;padding:12px 20px!important;height:auto!important;min-height:64px!important;box-sizing:border-box!important}
+html body nav.la-logo-header>a.brand.la-home-logo{display:flex!important;align-items:center!important;background:transparent!important;padding:0!important;margin:0!important;width:177.78px!important;height:40px!important;max-width:62vw!important;box-shadow:none!important;border:0!important}
+html body nav.la-logo-header>a.brand.la-home-logo>img{display:block!important;background:transparent!important;width:100%!important;max-width:100%!important;height:40px!important;max-height:40px!important;object-fit:contain!important;padding:0!important;margin:0!important}

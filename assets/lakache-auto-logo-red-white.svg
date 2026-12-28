@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 180" width="800" height="180" role="img" aria-label="Lakache Auto Logo">
+  <defs>
+    <linearGradient id="redGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5392B"/>
+      <stop offset="100%" stop-color="#B91C1C"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Geometric LA Monogram (Red & White) -->
+  <g transform="translate(20, 18)">
+    <polygon points="0,144 82,0 100,26 30,144" fill="#D92D20"/>
+    <polygon points="30,144 64,116 116,116 68,144" fill="url(#redGrad)"/>
+    <polygon points="62,144 106,66 154,144 128,144 106,104 88,144" fill="#FFFFFF"/>
+    <polygon points="82,92 106,66 122,92 98,92" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Vertical Divider Rule -->
+  <line x1="204" y1="30" x2="204" y2="154" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Stacked Wordmark -->
+  <text x="228" y="96"
+        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="82"
+        font-weight="800"
+        letter-spacing="2"
+        fill="#FFFFFF">LAKACHE</text>
+
+  <text x="230" y="148"
+        font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="50"
+        font-weight="800"
+        letter-spacing="14"
+        fill="#D92D20">AUTO</text>
+
+  <!-- Three Tapered Horizontal Speed-Track Bars -->
+  <g fill="#D92D20">
+    <polygon points="462,118 760,118 725,123 462,123"/>
+    <polygon points="462,129 695,129 665,134 462,134"/>
+    <polygon points="462,140 620,140 595,145 462,145"/>
+  </g>
+</svg>
