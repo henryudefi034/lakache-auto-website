@@ -60,6 +60,43 @@ async function openPortal(){
 }
 window.onhashchange=()=>{render();window.scrollTo(0,0)};
 document.addEventListener('visibilitychange',()=>{if(data&&Date.now()>=expiry)end()});
+const enc=new TextEncoder();
+const ascii=s=>Array.from(String(s??'')).map(c=>{const n=c.codePointAt(0);return n>=32&&n<=126?c:n===10?' ': '[U+'+n.toString(16).toUpperCase()+']'}).join('');
+const escape=s=>ascii(s).replace(/[\\()]/g,'\\$&');
+const wrap=(str,n=88)=>{const s=ascii(str);const lines=[];for(let start=0;start<s.length;){let end=Math.min(s.length,start+n);if(end<s.length){const sp=s.lastIndexOf(' ',end);if(sp>start+20)end=sp}lines.push(s.slice(start,end));start=end;while(s[start]===' ')start++;}return lines.length?lines:[''];};
+// Deterministic PDF: no arbitrary client text, network assets, metadata timestamps or HTML.
+// Canonical JSON is separately retained, so PDF font normalization cannot alter signature evidence.
+function renderQaPdf(signed,hash){
+  const a=signed.agreement,q=a.quotation;
+  const sections=['LAKACHE AUTO | QA ONLY - NOT A CONTRACT','Practice agreement archive','',
+    'Quotation: '+q.quotation,'Vehicle: '+q.vehicle,'Total (synthetic USD): '+q.total,
+    'Quote snapshot SHA-256: '+a.quote_sha256,'Agreement version: '+a.version,
+    'Agreement SHA-256: '+signed.agreement_sha256,'Quote accepted: '+a.accepted_at,
+    'Reviewed: '+signed.reviewed_at,'QA signed: '+signed.signed_at,'Signer: '+signed.signer,
+    'Signed snapshot SHA-256: '+hash,'','NON-BINDING TERMS',...a.terms,'',
+    'No invoice, purchase, wire or payment is authorized. Canonical signed JSON retained privately.'];
+  const lines=sections.flatMap(s=>wrap(s));
+  const pages=[];for(let i=0;i<lines.length;i+=45)pages.push(lines.slice(i,i+45));
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  const kids=[];
+  for(const list of pages){
+    const page=objects.length+1,content=page+1;kids.push(page+' 0 R');
+    const stream='BT /F1 11 Tf 50 750 Td 15 TL '+list.map((l,i)=>(i?'T* ':'')+'('+escape(l)+') Tj').join('\n')+' ET\n';
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents '+content+' 0 R >>');
+    objects.push('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream');
+  }
+  objects[1]='<< /Type /Pages /Count '+pages.length+' /Kids ['+kids.join(' ')+'] >>';
+  let out='%PDF-1.4\n',offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(enc.encode(out).length);out+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n'}
+  const xref=enc.encode(out).length;out+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  return enc.encode(out);
+}
+
+async function agreementFile(d){
+ const bytes=renderQaPdf(d.signed,d.hash);
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(digest!==d.digest||bytes.length!==d.bytes)throw Error('archive');
+ return new Blob([bytes],{type:'application/pdf'});
+}
 function pdfCopy(d){
  const receipt=d.kind==='receipt';
  const clean=s=>String(s).replace(/[^a-zA-Z0-9 $.,:/-]/g,' ');
@@ -88,14 +125,16 @@ $('view').addEventListener('click',async e=>{
  const id=b.dataset.copy,v=version,out=b.nextElementSibling;
  b.disabled=true;out.textContent='Checking access…';
  try{
- const d=await api('/rest/v1/rpc/crm_qa_highlander_copy',{p_number:id},token);
+ const d=id==='agreement'?await api('/rest/v1/rpc/crm_qa_highlander_agreement',{},token):await api('/rest/v1/rpc/crm_qa_highlander_copy',{p_number:id},token);
  if(v!==version||!b.isConnected)return;
  if(!d||d.number!==id||d.invoice!==data.invoice||d.quote!==data.quote||Date.now()>=expiry)return end('Access unavailable. Please sign in again.');
- const a=document.createElement('a'),url=URL.createObjectURL(pdfCopy(d));
- a.href=url;a.download='Lakache-QA-'+d.kind+'-'+id.slice(-4)+'.pdf';
+ const file=id==='agreement'?await agreementFile(d):pdfCopy(d);
+ if(v!==version||!b.isConnected||Date.now()>=expiry)return;
+ const a=document.createElement('a'),url=URL.createObjectURL(file);
+ a.href=url;a.download=id==='agreement'?'Lakache-QA-signed-agreement.pdf':'Lakache-QA-'+d.kind+'-'+id.slice(-4)+'.pdf';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
- out.textContent='PDF copy prepared · '+id.slice(-4);
- }catch(err){if(v===version){if(['401','403'].includes(err.message))end('Please sign in again.');else out.textContent='Could not download. Please retry.'}}
+ out.textContent=id==='agreement'?'Archive match verified · PDF prepared':'PDF copy prepared · '+id.slice(-4);
+ }catch(err){if(v===version){if(['401','403'].includes(err.message))end('Please sign in again.');else out.textContent=err.message==='archive'?'Archive mismatch. Download blocked.':'Could not download. Please retry.'}}
  finally{b.disabled=false}
 });
 
@@ -115,7 +154,7 @@ function render(){
  $('refresh').onclick=()=>{clearTimeout(timer);openPortal()};
  const help=card('Export specialist','<p>Lakache Auto · Buyer support</p><p>Use your quotation reference when asking for an update. Never share bank details or login codes.</p><details><summary>Preview WhatsApp request</summary><p>Please confirm the latest shipment milestone for '+esc(quote)+'.</p></details>');
  const bills=card('Invoice & receipts',line(esc(invoice),money(total))+receipts.map(r=>line('Receipt '+esc(r.number)+'<p>'+date(r.date)+'</p>',badge(money(r.amount)+' matched'))+download(r.number,'receipt '+r.number.slice(-4))).join('')+line('Outstanding USD','<b>'+money(due)+'</b>')+'<p>Rehearsal only. Do not transfer funds.</p>');
- const docs=card('Document vault',line('Acquisition & export agreement<p>'+date(signed)+'</p>',badge('Signed'))+line('Archive verified',date(archived))+line('Invoice issued',date(issued))+download(invoice,'invoice')+'<p>Copies use verified staging records. The signed agreement remains in the private archive.</p>');
+ const docs=card('Document vault',line('Acquisition & export agreement<p>'+date(signed)+'</p>',badge('Signed'))+line('Archive verified',date(archived))+download('agreement','signed agreement')+line('Invoice issued',date(issued))+download(invoice,'invoice')+'<p>Copies use verified staging records. The signed PDF is checked against the private archive before download.</p>');
  const log=events.map((e,j)=>line(labels[j],esc(e))).reverse().join('');
  const rail='<ol class="rail">'+labels.slice(0,5).map((t,j)=>'<li class="'+(j<n?'done':j===n&&ship?'now':'')+'">'+t+'</li>').join('')+'</ol>';
  const grid=(l,r)=>'<div class="grid"><div class="stack">'+l+'</div><div class="stack">'+r+'</div></div>';
