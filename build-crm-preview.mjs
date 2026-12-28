@@ -3,7 +3,7 @@ import fs from 'node:fs';
 const out='crm-preview-dist/';
 if(process.env.CF_PAGES_BRANCH!=='preview/international-buyers-20261227')throw Error('Unexpected preview branch');
 fs.mkdirSync(out,{recursive:true});
-for(const image of ['images/builds/2021-lexus-gx460/2021-lexus-gx460-final-14.webp','images/builds/2021-lexus-gx460/2021-lexus-gx460-final-3.webp','images/export/port-vehicle-sourcing-illustration.webp']){
+for(const image of ['images/builds/2021-lexus-gx460/2021-lexus-gx460-final-14.webp','images/builds/2021-lexus-gx460/2021-lexus-gx460-final-3.webp','images/export/port-vehicle-sourcing-illustration.webp','images/export/lakache-vehicle-sourcing.mp4']){
   fs.mkdirSync(out+image.slice(0,image.lastIndexOf('/')),{recursive:true});fs.copyFileSync(image,out+image);
 }
 const deliveryDir='images/deliveries/completed-20261227';
