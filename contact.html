@@ -324,6 +324,19 @@ const intent=params.get('intent');
 if(Object.hasOwn(vehicles,vehicle))activate('listed',{scroll:false,vehicle});
 else if(Object.hasOwn(routes,intent))activate(intent,{scroll:false});
 else if(location.hash==='#vehicle-inquiry')activate('listed',{scroll:false});
+// International Buyers handoff: fragment is local to the browser, never submitted automatically.
+if(intent==='international'&&location.hash.startsWith('#export=')){
+ const draft=new URLSearchParams(location.hash.slice(1));
+ const vehicle=(draft.get('export')||'').trim().slice(0,110), destination=(draft.get('dest')||'').trim().slice(0,90), usd=(draft.get('usd')||'').trim();
+ if(vehicle&&destination){
+  $('message').value='Preferred vehicle: '+vehicle+'\nDestination: '+destination+( /^\d{1,10}(?:\.\d{1,2})?$/.test(usd)&&Number(usd)>0?'\nTarget total budget before destination charges (USD): '+usd:'');
+  $('location').value=destination;
+  const country=destination.split(',').pop().trim(); const options=[...$('destination_country').options]; const match=options.find(o=>o.value.toLowerCase()===country.toLowerCase()&&o.value);
+  if(match)$('destination_country').value=match.value;
+  history.replaceState(null,'',location.pathname+location.search+'#vehicle-inquiry');
+  panel.scrollIntoView({block:'start'});
+ }
+}
 })();
 </script><script>document.addEventListener('DOMContentLoaded',function(){
  var page=location.pathname.split('/').pop()||'index.html';
