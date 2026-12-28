@@ -15,7 +15,7 @@ fs.writeFileSync(out+'/robots.txt','User-agent: *\nDisallow: /\n');
 console.log('Isolated Contact Center build; contact and feedback pages published');
 
 fs.mkdirSync(out+'/web06',{recursive:true});
-for(const file of ['international-buyers','contact']){
+for(const file of ['international-buyers','contact','estimator']){
  const host="preview-contact-center.lakache-crm-preview.pages.dev";
  const redirect=`<script>if(location.hostname!=="${host}" && location.hostname.endsWith(".lakache-crm-preview.pages.dev"))location.replace("https://${host}"+location.pathname+location.search+location.hash)</script>`;
  const html=fs.readFileSync('web06/'+file+'.html','utf8').replace(/\r\n?/g,'\n').replace(/<body[^>]*>/i,match=>match+redirect);

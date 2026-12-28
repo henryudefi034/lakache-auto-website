@@ -178,7 +178,7 @@ body.la-public-design .cc-shell h1{font-size:clamp(28px,3vw,40px)!important;lett
 @media(max-width:1050px){.cc-restored .contact-card{min-height:235px}}
 @media(max-width:800px){body.la-public-design .cc-shell h1{font-size:clamp(26px,6vw,34px)!important}.cc-shell .cc-lead{font-size:15px}.cc-shell .cc-field input,.cc-shell .cc-field select,.cc-shell .cc-field textarea{font-size:16px}.cc-shell .cc-card .cc-cta{font-size:13px}}
 @media(max-width:700px){body.la-public-design .cc-shell{width:auto;padding:26px 16px 30px}.cc-shell .cc-card{min-height:0;padding:19px;gap:8px}.cc-shell .cc-card strong{font-size:19px}.cc-restored.contact,.cc-restored.direct{padding:34px 16px}.cc-restored .contact-card{padding:22px;min-height:0}.cc-restored .contact-card h3{margin:15px 0 10px}.cc-restored .contact-card .action{margin-top:20px}.cc-restored .direct-grid{gap:20px}.cc-restored .email{font-size:clamp(19px,5.5vw,26px)}}
-</style><link rel="stylesheet" href="https://lakacheautos.com/assets/lakache-header.css"></head><body class="la-public-design"><div style="background:#fff2cd;text-align:center;padding:7px;font:600 13px Arial">STAGING · Sample data only · No customer messages</div><nav class="la-logo-header"><a class="brand la-home-logo" href="/" aria-label="Lakache Auto home"><img src="https://lakacheautos.com/assets/lakache-auto-logo-red-white.svg?v=bbff856" alt="Lakache Auto" height="40" width="178"></a><div class="links"><a href="https://lakacheautos.com/index.html">HOME</a><a href="https://lakacheautos.com/builds.html">BUILDS</a><a href="https://lakacheautos.com/exclusive.html">EXCLUSIVE</a><a href="https://lakacheautos.com/cars-for-sale.html">CARS FOR SALE</a><a href="https://lakacheautos.com/international-buyers.html">INTERNATIONAL</a><a href="https://lakacheautos.com/shop.html">SHOP</a><a class="la-community-mobile" href="https://lakacheautos.com/contact.html">COMMUNITY</a><a href="https://lakacheautos.com/about.html">ABOUT</a><a href="https://lakacheautos.com/contact.html" aria-current="page">CONTACT</a></div></nav><div class="cc-stage" role="status">STAGING PREVIEW — Synthetic test data only. No live customer submissions, emails or WhatsApp messages.</div>
+</style><link rel="stylesheet" href="https://lakacheautos.com/assets/lakache-header.css"></head><body class="la-public-design"><div style="background:#fff2cd;text-align:center;padding:7px;font:600 13px Arial">STAGING · Sample data only · No customer messages</div><nav class="la-logo-header"><a class="brand la-home-logo" href="/" aria-label="Lakache Auto home"><img src="https://lakacheautos.com/assets/lakache-auto-logo-red-white.svg?v=bbff856" alt="Lakache Auto" height="40" width="178"></a><div class="links"><a href="https://lakacheautos.com/index.html">HOME</a><a href="https://lakacheautos.com/builds.html">BUILDS</a><a href="https://lakacheautos.com/exclusive.html">EXCLUSIVE</a><a href="https://lakacheautos.com/cars-for-sale.html">CARS FOR SALE</a><a href="https://lakacheautos.com/international-buyers.html">INTERNATIONAL</a><a href="/web06/estimator">ESTIMATOR</a><a href="https://lakacheautos.com/shop.html">SHOP</a><a class="la-community-mobile" href="https://lakacheautos.com/contact.html">COMMUNITY</a><a href="https://lakacheautos.com/about.html">ABOUT</a><a href="https://lakacheautos.com/contact.html" aria-current="page">CONTACT</a></div></nav><div class="cc-stage" role="status">STAGING PREVIEW — Synthetic test data only. No live customer submissions, emails or WhatsApp messages.</div>
 <main id="contact-center"><div class="cc-shell">
 <h1>HOW CAN WE <span>HELP?</span></h1>
 <p class="cc-lead">Connect with Lakache Auto for vehicle acquisition, wholesale sales, international export and customer support.</p>
@@ -285,6 +285,7 @@ $('cc-sample').addEventListener('click',()=>{
  if(current==='listed') sample.inquiry_vehicle='2024 Volkswagen GTI Autobahn';
  else Object.assign(sample,{make:'Toyota',model:'Highlander',year:'2024–2026',trim:'XLE',budget:'25000',condition:'Open to options'});
  if(current!=='listed')for(const k of ['make','model','year','trim','location','destination_country','budget','condition'])if($(k).value||exportDetails)sample[k]=$(k).value;
+ if(current==='international'&&$('message').value.startsWith('STAGING SAMPLE'))sample.message=$('message').value;
  for(const [key,value] of Object.entries(sample))$(key).value=value;
  updateRequired();status.textContent='Synthetic sample loaded.';
 });
@@ -326,6 +327,8 @@ if(current==='international' && location.hash.startsWith('#make=')){
  exportDetails={location:d.get('city'),destination_country:match?.value||'Other',other_country:match?'':country};
  for(const k of ['make','model','year','trim','budget'])exportDetails[k]=d.get(k)||'';
  for(const [k,v] of Object.entries(exportDetails))$(k).value=v;
+ const est=d.get('estimate')||'';
+ if(est.startsWith('STAGING SAMPLE')&&est.length<=1100)$('message').value=est;
  history.replaceState(null,'',location.pathname+'?intent=international#vehicle-inquiry');
  updateRequired();panel.scrollIntoView();
 }

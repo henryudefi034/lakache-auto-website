@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>USD vehicle cost estimator | Lakache Auto · Staging</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f2;color:#1b2028;font:clamp(14px,.79vw,16px)/1.4 Arial,sans-serif;--red:#d92d20}main,header,footer,.steps,.intro{width:min(80%,1640px);margin:auto}a{color:inherit;text-decoration:none}header,.brand,nav,.steps,.line,.pick,.radio,.prices,footer,.presets{display:flex;align-items:center}header,footer,.line,.presets{justify-content:space-between}.top{background:#20232a;color:white}.brand{white-space:nowrap;gap:10px}.brand svg{width:4em}.brand div{border-left:2px solid #fff;padding-left:9px}.brand b{display:block;letter-spacing:.04em;font:900 1.43em/1 Arial;transform:scaleX(1.14);transform-origin:left}.brand span{font-size:.79em;letter-spacing:.045em;color:#c4c6ca}nav{gap:2.1vw;font-weight:600;color:#c3c6cb;font-size:.94em}nav a{padding:2.1em 0}nav a:hover,.active{color:#ff6457}.active{box-shadow:inset 0 -3px var(--red)}nav a:last-child,.primary{background:var(--red);color:white;border-radius:8px;padding:.74em 1.1em}hr{border:0;border-top:1px solid #ffffff20;margin:0}.intro{padding:2.1em 0 2.25em}.cap{color:#ff8274;font-size:.84em;letter-spacing:.04em;font-weight:bold}h1{font-size:2.05em;margin:.27em 0 .18em;letter-spacing:-.025em}.intro p{font-size:1.12em;color:#bdc2cb;margin:0}.bar{background:#303842}.steps{color:#c0c5cc;gap:1.1em}.steps button,.steps a{background:none;border:none;padding:1.1em .5em;color:inherit}.steps b{padding:1.1em .6em;color:white;box-shadow:inset 0 -4px var(--red)}.steps span{opacity:.35}
+main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2.1%;padding:2.65em 0;align-items:start}.panel{background:white;border:1px solid #dedfdf;border-radius:12px;padding:1.6em;box-shadow:0 2px 5px #161c2308;min-width:0}aside.panel{box-shadow:0 10px 20px #161c2314}h2{font-size:1.03em;margin:0}h3{font-size:1em;font-weight:500;margin:1.35em 0 .55em}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #d9dcdf;border-radius:7px;padding:.53em .83em;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#c6382a}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3d77c7;outline-offset:2px}button[aria-pressed=true]{background:#fff4f1;border-color:#c54637;box-shadow:0 1px 5px #d92d2018}.pick{gap:.8em;flex-wrap:wrap}.pick button{box-shadow:0 2px 6px #14233908}.ship{display:grid;grid-template-columns:repeat(3,1fr);gap:.8em}.radio{gap:.7em;text-align:left;padding:.9em;min-height:4.5em}.radio:before{content:'';border:1px solid #bfc6ce;width:1.15em;height:1.15em;border-radius:50%;flex:none;text-align:center;line-height:1.15}.radio[aria-pressed=true]{border:2px solid #c73523}.radio[aria-pressed=true]:before{content:'✓';background:var(--red);color:white;border-color:var(--red)}small{display:block;font-size:.85em;color:#535b65}.prices{gap:1.6em}.prices>div{flex:1}.prices label{flex:1.3;min-width:0}#price{width:100%;font-size:1.65em;font-weight:bold;cursor:text;padding:.33em .55em}.presets{gap:.5em}.presets button{font-size:.85em;border-radius:30px;padding:.28em .72em}.presets button[aria-pressed=true]{background:var(--red);color:white}#slider{width:100%;padding:0;accent-color:var(--red);display:block;margin:.5em 0 0}.line{gap:6px;align-items:baseline}.line strong{white-space:nowrap}.tag{background:#e5fbef;color:#106240;padding:.28em .55em;border-radius:5px;font-size:.69em;font-weight:bold;white-space:nowrap}p{margin:.32em 0;color:#4c545e}.items{border-block:1px solid #e0e2e5;margin:1.15em 0;padding:.1em 0 1.1em}.item{margin-top:1em}.item small{margin-top:.2em}.total{font-size:2.15em;font-weight:800;letter-spacing:-.02em}.red{color:#b32b1d;font-weight:bold;font-size:.9em}.primary,#pdf{display:block;width:100%;text-align:center;font-weight:bold;margin-top:.8em}.primary{font-size:1.08em;border:none}.note{margin-top:1.6em;border:1px solid #efd7a6;background:#fff9ee;color:#79410f;padding:.9em;border-radius:7px;font-size:.87em;text-align:center}footer{gap:1em;flex-wrap:wrap;color:#545d68;font-size:.96em;padding:1.45em 0}footer a:hover{text-decoration:underline}footer span{margin-right:auto}.foot{border-top:1px solid #ddd}#menu{display:none}
+@media(max-width:1650px){main,header,footer,.steps,.intro{width:91%}nav{gap:1.5vw}.panel{padding:1.3em}.pick{gap:.55em}.pick button{padding:.6em}.ship .radio{padding:.75em}.prices{gap:1em}}
+@media(max-width:1130px){main,header,footer,.steps,.intro{width:94%}.prices{display:grid;gap:.6em}.ship{grid-template-columns:1fr}.radio{min-height:44px}#menu{display:block;background:none;color:white;border-color:#666}header{padding:13px 0;flex-wrap:wrap}nav{display:none;width:100%;flex-wrap:wrap;gap:16px;padding:12px 0}nav.open{display:flex}nav a{padding:9px 0}}
+@media(max-width:850px){main{grid-template-columns:100%;gap:16px;padding:18px 0}.steps{font-size:12px;gap:5px;justify-content:space-between}.steps b,.steps a,.steps button{padding:12px 3px;text-align:center}.intro{padding:20px 0}h1{font-size:1.6em;line-height:1.16;margin:8px 0}.intro p{font-size:1em}.panel{padding:16px}.presets{flex-wrap:wrap;gap:4px}.presets button{font-size:12px;padding:.6em .42em}.pick button,select{min-height:42px}.prices{grid-template-columns:100%}.brand{font-size:12px}.line{flex-wrap:wrap}footer span{width:100%}.total{font-size:2em}}
+</style></head><body>
+<div class="top"><header><a href="https://lakacheautos.com/" class="brand"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><div><b>LAKACHE AUTO</b><span>CALIFORNIA WHOLESALE &amp; EXPORT</span></div></a>
+<button id="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="https://lakacheautos.com/">HOME</a><a href="https://lakacheautos.com/builds.html">BUILDS</a><a href="https://lakacheautos.com/exclusive.html">EXCLUSIVE</a><a href="https://lakacheautos.com/cars-for-sale.html">CARS FOR SALE</a><a href="/web06/international-buyers">INTERNATIONAL</a><a class="active" aria-current="page" href="#estimate">ESTIMATOR</a><a href="https://lakacheautos.com/shop.html">SHOP</a><a href="https://lakacheautos.com/about.html">ABOUT</a><a href="/web06/contact">CONTACT</a></nav></header><hr>
+<div class="intro"><div class="cap">LAKACHE AUTO EXPORT TOOLS</div><h1>USD LANDED COST &amp; SHIPPING ESTIMATOR</h1><p>Estimate U.S. acquisition and shipping costs to West African ports. Destination charges are separate.</p></div></div>
+<div class="bar"><div class="steps"><b>1. Estimate Sourcing &amp; Shipping</b><span>•</span><button id="save">2. Save Estimate</button><span>•</span><a href="#summary">3. Review &amp; Inquire</a></div></div>
+<main id="estimate"><section class="panel"><h2>1. ENTER VEHICLE &amp; ROUTE DETAILS</h2>
+<h3>Vehicle Category / Class</h3><div class="pick" id="vehicle"></div>
+<h3>US Auction &amp; Pickup Region</h3><div class="pick" id="region"></div>
+<h3>Shipping Method <small style="display:inline">· Preference only</small></h3><div class="ship" id="method"></div>
+<h3>Destination Port of Arrival</h3><div class="pick" id="port"></div>
+<h3><label for="price">Estimated Auction Purchase Price (USD)</label></h3><div class="prices"><label><input id="price" inputmode="numeric" value="$24,000" maxlength="12"></label><div><div class="presets" id="presets"></div><input type="range" min="1000" max="50000" step="100" value="24000" aria-label="Purchase price slider" id="slider"></div></div>
+<h3>Buyer Type</h3><div class="pick" id="buyer"></div></section>
+<aside class="panel" id="summary"><div class="line"><h2>ESTIMATED LANDED COST SUMMARY</h2><span class="tag">SAMPLE · USD</span></div><p id="route"></p>
+<div aria-live="polite"><div class="items" id="items"></div><div class="red" id="caption"></div><div class="total" id="total"></div><small id="detail"></small></div>
+<button class="primary" id="go">Review &amp; Open Inquiry →</button><button id="pdf">Download Itemized PDF</button>
+<div class="note">⚠ Staging only. Rates are illustrative. Customs duties, port clearing and local delivery are paid separately to your agent.</div></aside></main>
+<div class="foot"><footer><span>© 2026 Lakache LLC · Antioch, CA</span><a href="https://lakacheautos.com/vehicle-disclosures.html">Vehicle Disclosures</a><a href="https://lakacheautos.com/website-terms.html">Shipping Terms</a><a href="https://wa.me/19254194122">WhatsApp Support: +1 (925) 419-4122</a></footer></div>
+<script>
+const $=id=>document.getElementById(id), usd=n=>'$'+n.toLocaleString('en-US'), money=n=>usd(n)+'.00';
+const options={vehicle:['3-Row SUV / Truck / Full-Size','Sedan','Compact SUV','Mid-Size SUV','Luxury'],region:['California (CA) — Oakland / Los Angeles','Texas/Gulf','East Coast (NJ/GA)','Midwest'],method:['Consolidated 40ft Container','Dedicated 20ft/40ft Container','RoRo (Roll-On / Roll-Off)'],port:['Lagos — Tin Can Island / Apapa (Nigeria)','Tema (Ghana)','Cotonou (Benin)'],buyer:['Private Buyer (Single Unit)','Dealer / Fleet (3+ Units)'],presets:[10000,18000,24000,35000,45000]};
+let state={vehicle:0,region:0,method:0,port:0,buyer:0},price=24000,lines=[],handoff='';
+const cities=['Lagos','Tema','Cotonou'],countries=['Nigeria','Ghana','Benin'];
+$('menu').onclick=()=>$('menu').setAttribute('aria-expanded',$('nav').classList.toggle('open'));
+for(const [k,choices] of Object.entries(options)){
+ const host=$(k);host.setAttribute('role','group');host.setAttribute('aria-label',k);
+ if(['region','port'].includes(k)){
+ const sel=document.createElement('select');sel.setAttribute('aria-label',k==='port'?'Destination port':'Pickup region');
+ choices.forEach((v,i)=>sel.add(new Option(v,i)));sel.onchange=()=>{state[k]=+sel.value;render()};host.append(sel)}
+ choices.forEach((name,i)=>{
+ if(!i&&host.querySelector('select'))return;
+ const b=document.createElement('button');b.dataset.i=i;b.textContent=k==='presets'?usd(name):name;
+ if(k==='method'){b.className='radio';const label=document.createElement('span');label.textContent=name;if(!i){const sm=document.createElement('small');sm.textContent='(Recommended)';label.append(sm)}b.replaceChildren(label)}
+ b.onclick=()=>{if(k==='presets')setPrice(name);else{state[k]=i;render()}};host.append(b)})}
+function setPrice(n){price=n;$('price').value=usd(n);render()}
+$('slider').oninput=e=>setPrice(+e.target.value);
+$('price').onfocus=e=>e.target.select();
+$('price').oninput=e=>{const raw=e.target.value.trim().replace(/^\$/,'');price=/^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})$/.test(raw)?Number(raw.replaceAll(',','')):0;render()};
+$('price').onblur=()=>{if(price>0&&price<=9999999)$('price').value=usd(price)};
+function render(){
+ for(const k in options){const sel=$(k).querySelector('select');if(sel)sel.value=state[k];for(const b of $(k).querySelectorAll('button'))b.setAttribute('aria-pressed',k==='presets'?price===options.presets[b.dataset.i]:state[k]===+b.dataset.i)}
+ $('slider').value=price;$('slider').style.visibility=price>=1000&&price<=50000?'visible':'hidden';
+ $('route').textContent=options.vehicle[state.vehicle]+' to '+cities[state.port];
+ const valid=price>0&&price<=9999999;
+ for(const k of ['pdf','go','save'])$(k).disabled=!valid;
+ $('price').setAttribute('aria-invalid',!valid);
+ $('items').replaceChildren();$('save').textContent='2. Save Estimate';
+ if(!valid){$('caption').textContent='Enter a whole USD price from $1 to $9,999,999';$('total').textContent='—';$('detail').textContent='';return}
+ const fee=1000+500*Math.floor(price/10000);
+ // WEB-07: reference figures only. No commercial rates approved.
+ const demo=Object.values(state).every(x=>x===0)&&price===24000;
+ const rows=[['Stage 1: Vehicle & Auction Sourcing',demo?price+1250+fee:null,'Bid '+usd(price)+' + service fee '+usd(fee)+' + seller fee '+(demo?'$1,250':'pending')],['Stage 2: US Inland Transport',demo?650:null,'Pickup and transport to port'],['Stage 3: Ocean Freight & Export',demo?2850:null,'Ocean shipping and export documentation']];
+ const sum=rows.reduce((s,r)=>s+(r[1]||0),0);
+ lines=['STAGING SAMPLE - NOT A BINDING QUOTATION',...Object.keys(state).map(k=>options[k][state[k]]),'Purchase price: '+money(price)];
+ for(const [title,v,hint] of rows){
+ const box=document.createElement('div');box.className='item';const line=document.createElement('div');line.className='line';const value=document.createElement('strong');value.textContent=v===null?'Pending':money(v);line.append(title,value);const sm=document.createElement('small');sm.textContent=hint;box.append(line,sm);$('items').append(box);lines.push(title+'   '+value.textContent,hint)}
+ $('caption').textContent=demo?'ESTIMATED USD TOTAL (STAGES 1–3)':'KNOWN COSTS · VEHICLE + SERVICE FEE';
+ $('total').textContent=money(demo?sum:price+fee);
+ $('detail').textContent=demo?'Sample subtotal $28,750 plus $2,000 Lakache fee. Rates require confirmation.':'Manual quote required. Seller fees, transport and shipping are pending.';
+ $('go').textContent=demo?'Review & Open Inquiry →':'Request a Manual Quote →';
+ lines.push($('caption').textContent+'   '+$('total').textContent,$('detail').textContent,'Excludes duties, destination clearing and local delivery.','Shipping preference subject to confirmation.');
+ handoff=lines.join('\n');
+}
+$('go').onclick=()=>{const p=new URLSearchParams({city:cities[state.port],country:countries[state.port],estimate:handoff});location.assign('/web06/international-buyers#'+p)};
+$('save').onclick=()=>{try{localStorage.setItem('la-web07',JSON.stringify({state,price}));$('save').textContent='✓ Saved on this device'}catch{$('save').textContent='Use PDF to save'}};
+try{const a=JSON.parse(localStorage.getItem('la-web07'));if(a&&Object.keys(state).every(k=>Number.isInteger(a.state[k])&&options[k][a.state[k]])&&Number.isInteger(a.price)&&a.price>0&&a.price<=9999999){for(const k in state)state[k]=a.state[k];price=a.price}}catch{}
+$('pdf').onclick=()=>{
+ const clean=s=>s.replace(/[^ -~]/g,'-').replace(/[()\\]/g,'\\$&');
+ let stream='0.12 0.14 0.17 rg 0 750 612 42 re f BT /F 17 Tf 1 1 1 rg 36 764 Td (LAKACHE AUTO    /    USD ESTIMATE) Tj ET\n';
+ lines.forEach((l,i)=>{stream+=(i===0?'0.75 0.12 0.08':'0.12 0.14 0.17')+' rg BT /F 10 Tf 36 '+(710-i*37)+' Td ('+clean(l)+') Tj ET\n'});
+ const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream'];
+ let file='%PDF-1.4\n',xref='xref\n0 6\n0000000000 65535 f \n';objs.forEach((o,i)=>{xref+=String(file.length).padStart(10,'0')+' 00000 n \n';file+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});file+=xref+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+file.length+'\n%%EOF';
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));link.download='Lakache-Estimate-Sample.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)};
+setPrice(price);
+</script></body></html>
