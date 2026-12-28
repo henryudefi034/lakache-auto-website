@@ -60,6 +60,45 @@ async function openPortal(){
 }
 window.onhashchange=()=>{render();window.scrollTo(0,0)};
 document.addEventListener('visibilitychange',()=>{if(data&&Date.now()>=expiry)end()});
+function pdfCopy(d){
+ const receipt=d.kind==='receipt';
+ const clean=s=>String(s).replace(/[^a-zA-Z0-9 $.,:/-]/g,' ');
+ let content='0.12 0.14 0.17 rg 0 686 612 106 re f 0.85 0.17 0.12 rg 0 682 612 4 re f\n';
+ function label(y,s,size=12,color='0.12 0.14 0.17',x=42){
+  content+=color+' rg BT /F '+size+' Tf '+x+' '+y+' Td ('+clean(s)+') Tj ET\n';
+ }
+ label(744,'LAKACHE AUTO',23,'1 1 1');
+ label(712,'VEHICLE ACQUISITION  /  EXPORT SERVICES',10,'0.85 0.87 0.9');
+ label(637,receipt?'Payment receipt':'Vehicle invoice',24);
+ label(609,'STAGING   /   SYNTHETIC PDF COPY   /   NO REAL PAYMENT',11,'0.75 0.12 0.08');
+ const rows=[['Vehicle',d.vehicle],['Quotation',d.quote],['Invoice',d.invoice],...(receipt?[['Receipt',d.number]]:[]),[receipt?'Reconciled':'Issued',new Date(d.date).toISOString().slice(0,19).replace('T',' ')+' UTC'],['Invoice total',money(d.total)],...(receipt?[['Payment matched',money(d.amount)],['Balance after payment',money(d.balance)]]:[])];
+ rows.forEach(([k,v],i)=>{let y=550-i*44;label(y,k,11,'0.32 0.36 0.4');label(y,v,11,'0.12 0.14 0.17',188);content+='0.88 0.89 0.9 RG 42 '+(y-14)+' m 570 '+(y-14)+' l S\n'});
+ label(146,'All amounts in USD. This copy reflects the record at the time of issue.',11);
+ label(115,'For testing only. Do not transfer funds.',12,'0.75 0.12 0.08');
+ label(50,'Lakache Auto   /   Private buyer portal',10);
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+content.length+' >>\nstream\n'+content+'endstream'];
+ let pdf='%PDF-1.4\n',xref='xref\n0 6\n0000000000 65535 f \n';
+ objects.forEach((o,i)=>{xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});
+ return new Blob([pdf+xref+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n'],{type:'application/pdf'});
+}
+const download=(id,label)=>'<button data-copy="'+esc(id).replaceAll('"','&quot;')+'">Download '+label+' PDF copy</button><p role="status"></p>';
+$('view').addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-copy]');
+ if(!b||!data||b.disabled)return;
+ const id=b.dataset.copy,v=version,out=b.nextElementSibling;
+ b.disabled=true;out.textContent='Checking access…';
+ try{
+ const d=await api('/rest/v1/rpc/crm_qa_highlander_copy',{p_number:id},token);
+ if(v!==version||!b.isConnected)return;
+ if(!d||d.number!==id||d.invoice!==data.invoice||d.quote!==data.quote||Date.now()>=expiry)return end('Access unavailable. Please sign in again.');
+ const a=document.createElement('a'),url=URL.createObjectURL(pdfCopy(d));
+ a.href=url;a.download='Lakache-QA-'+d.kind+'-'+id.slice(-4)+'.pdf';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ out.textContent='PDF copy prepared · '+id.slice(-4);
+ }catch(err){if(v===version){if(['401','403'].includes(err.message))end('Please sign in again.');else out.textContent='Could not download. Please retry.'}}
+ finally{b.disabled=false}
+});
+
 function render(){
  if(!data)return;
  if(Date.now()>=expiry)return end();
@@ -75,8 +114,8 @@ function render(){
  $('heading').innerHTML='<div><h1>'+pages[page]+'</h1><p>'+esc(vehicle)+' · '+esc(quote)+'</p></div><button id="refresh">Refresh order</button>';
  $('refresh').onclick=()=>{clearTimeout(timer);openPortal()};
  const help=card('Export specialist','<p>Lakache Auto · Buyer support</p><p>Use your quotation reference when asking for an update. Never share bank details or login codes.</p><details><summary>Preview WhatsApp request</summary><p>Please confirm the latest shipment milestone for '+esc(quote)+'.</p></details>');
- const bills=card('Invoice & receipts',line(esc(invoice),money(total))+receipts.map(r=>line('Receipt '+esc(r.number)+'<p>'+date(r.date)+'</p>',badge(money(r.amount)+' matched'))).join('')+line('Outstanding USD','<b>'+money(due)+'</b>')+'<p>Rehearsal only. Do not transfer funds.</p>');
- const docs=card('Document vault',line('Acquisition & export agreement<p>'+date(signed)+'</p>',badge('Signed'))+line('Archive verified',date(archived))+line('Invoice issued',date(issued))+'<p>Private files are held separately. This view shows records only.</p>');
+ const bills=card('Invoice & receipts',line(esc(invoice),money(total))+receipts.map(r=>line('Receipt '+esc(r.number)+'<p>'+date(r.date)+'</p>',badge(money(r.amount)+' matched'))+download(r.number,'receipt '+r.number.slice(-4))).join('')+line('Outstanding USD','<b>'+money(due)+'</b>')+'<p>Rehearsal only. Do not transfer funds.</p>');
+ const docs=card('Document vault',line('Acquisition & export agreement<p>'+date(signed)+'</p>',badge('Signed'))+line('Archive verified',date(archived))+line('Invoice issued',date(issued))+download(invoice,'invoice')+'<p>Copies use verified staging records. The signed agreement remains in the private archive.</p>');
  const log=events.map((e,j)=>line(labels[j],esc(e))).reverse().join('');
  const rail='<ol class="rail">'+labels.slice(0,5).map((t,j)=>'<li class="'+(j<n?'done':j===n&&ship?'now':'')+'">'+t+'</li>').join('')+'</ol>';
  const grid=(l,r)=>'<div class="grid"><div class="stack">'+l+'</div><div class="stack">'+r+'</div></div>';
