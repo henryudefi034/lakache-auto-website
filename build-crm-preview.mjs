@@ -16,7 +16,9 @@ console.log('Isolated Contact Center build; contact and feedback pages published
 
 fs.mkdirSync(out+'/web06',{recursive:true});
 for(const file of ['international-buyers','contact']){
- const html=fs.readFileSync('web06/'+file+'.html','utf8').replace(/\r\n?/g,'\n');
+ const host="preview-contact-center.lakache-crm-preview.pages.dev";
+ const redirect=`<script>if(location.hostname!=="${host}" && location.hostname.endsWith(".lakache-crm-preview.pages.dev"))location.replace("https://${host}"+location.pathname+location.search+location.hash)</script>`;
+ const html=fs.readFileSync('web06/'+file+'.html','utf8').replace(/\r\n?/g,'\n').replace(/<body[^>]*>/i,match=>match+redirect);
  fs.writeFileSync(out+'/web06/'+file+'.html',html);
  const integrity=[...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
  const policy=csp.replace(hashes.join(' '),integrity.join(' ')).replace("style-src 'unsafe-inline'", "media-src https://lakacheautos.com; style-src 'unsafe-inline' https://lakacheautos.com");
