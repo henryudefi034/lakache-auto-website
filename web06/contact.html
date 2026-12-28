@@ -317,8 +317,8 @@ $('submit-label').disabled=false;
 let exportDetails=null;
 const params=new URLSearchParams(location.search), vehicle=(params.get('vehicle')||'').toLowerCase();
 const intent=params.get('intent');
-if(vehicles[vehicle])activate('listed',{scroll:false,vehicle});
-else if(routes[intent])activate(intent,{scroll:false});
+if(Object.hasOwn(vehicles,vehicle))activate('listed',{scroll:false,vehicle});
+else if(Object.hasOwn(routes,intent))activate(intent,{scroll:false});
 else if(location.hash==='#vehicle-inquiry')activate('listed',{scroll:false});
 if(current==='international' && location.hash.startsWith('#make=')){
  const d=new URLSearchParams(location.hash.slice(1)),country=d.get('country')||'';

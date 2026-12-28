@@ -6,8 +6,11 @@ fs.mkdirSync(out,{recursive:true});
 for(const image of ['assets/lakache-header.css','assets/lakache-auto-logo-red-white.svg','images/builds/2021-lexus-gx460/2021-lexus-gx460-final-14.webp','images/builds/2021-lexus-gx460/2021-lexus-gx460-final-3.webp','images/export/port-vehicle-sourcing-illustration.webp','images/export/lakache-vehicle-sourcing.mp4']){
   fs.mkdirSync(out+image.slice(0,image.lastIndexOf('/')),{recursive:true});fs.copyFileSync(image,out+image);
 }
-fs.cpSync('images/deliveries','crm-preview-dist/images/deliveries',{recursive:true});
-for(const file of ['international-buyers.html','contact.html'])fs.copyFileSync('web06/'+file,out+file);
+const deliveryDir='images/deliveries/completed-20261227';
+fs.cpSync(deliveryDir,out+deliveryDir,{recursive:true});
+const local=new Set(['international-buyers.html','contact.html']);
+const links=html=>html.replace(/href="\/?([a-z0-9-]+\.html)(?=[#?"\s])/gi,(full,page)=>local.has(page)?'href="/'+page:'href="https://lakacheautos.com/'+page);
+for(const file of ['international-buyers.html','contact.html'])fs.writeFileSync(out+file,links(fs.readFileSync('web06/'+file,'utf8')));
 fs.writeFileSync(out+'robots.txt','User-agent: *\nDisallow: /\n');
 fs.writeFileSync(out+'_redirects','/ /international-buyers 302\n');
 fs.writeFileSync(out+'_headers',`/*
