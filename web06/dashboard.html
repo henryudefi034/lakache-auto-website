@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Client dashboard | Lakache Auto · Staging</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f3;color:#20252c;font:16px/1.46 Arial,sans-serif}header{background:#202328;color:white}header,nav,.row,.brand,.steps{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header,.strip,main,footer{padding:22px max(5%,(100% - 1640px)/2)}header a{color:inherit;text-decoration:none;font-size:15px}nav{gap:24px}svg{width:60px}.brand{font-size:21px;line-height:1;letter-spacing:1px}.brand em{display:block;color:#ff5142;font:bold 16px Arial;letter-spacing:5px}.brand small{border-left:1px solid #81858a;padding:8px 12px;color:#ccc;font-size:13px}
+button,input,select,.action{font:inherit;min-height:44px;border:1px solid #ccd0d3;border-radius:6px;background:white;color:inherit;padding:9px 14px;max-width:100%}button,.action{cursor:pointer;font-weight:bold;font-size:15px;text-decoration:none;display:inline-block}button:hover,.action:hover{border-color:#d92d20}button:disabled{opacity:.6}header button{background:transparent;border-color:#666}input,select{display:block;width:100%;margin:7px 0 14px}h1,h2,h3,p{margin:0 0 10px}h1{font-size:26px}h2{font-size:21px}h3{font-size:17px}.panel,.doc,.support{background:white;border:1px solid #dedfe0;border-radius:10px;padding:clamp(16px,2vw,28px);box-shadow:0 4px 14px #17202b06;min-width:0;overflow-wrap:anywhere}.panel>h2{border-bottom:1px solid #ddd;padding-bottom:17px;margin-bottom:20px}.doc,.support{margin-top:16px;padding:20px}.support{background:#f8f9fa}.support a{margin:5px 3px 0 0}.primary,.green{background:#c62c20;color:white;border:0}.green{background:#087555}.strip{background:white;border-bottom:1px solid #ddd;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;text-align:center;font-size:14px}.steps div{position:relative;align-self:start}.steps div:before{content:attr(data-icon);height:24px;display:block;background:white;border:2px solid currentColor;border-radius:50%;margin:0 auto 6px;width:24px;line-height:24px;position:relative;z-index:1}.steps div:not(:last-child):after{content:"";position:absolute;width:100%;left:50%;top:13px;border-top:2px solid #dfe2e4}.done{color:#087555}.active,#error{color:#b4261c}.steps small{display:block;font-size:13px}.tag{display:inline-block;color:#086045;background:#e1f8ee;border-radius:20px;font:bold 12px Arial;padding:6px 10px;margin-bottom:10px}.warning{background:#fff3f0;color:#972519;border-left:4px solid #d92d20;border-radius:7px;padding:16px;margin:16px 0}.line{padding:12px 6px;border-bottom:1px solid #e6e7e8;gap:6px}.memo{background:#fff6ce}.muted,footer{color:#58616c;font-size:15px}main{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;padding-block:32px}footer{text-align:center;border-top:1px solid #ddd}#login{max-width:480px;margin:7vh auto;width:94%}#login button{margin:6px 0;width:100%}#error{padding:0 5%}a{color:#922419}details{margin:16px 0}summary{cursor:pointer;font-weight:bold;padding:10px 0}[hidden]{display:none!important}
+@media(max-width:950px){main,.strip{grid-template-columns:100%}header,main,.strip{padding:16px 4%}nav{order:3;gap:12px}nav a{font-size:14px;padding:6px 0}h1{font-size:22px}.steps{font-size:13px}.brand small{display:none}.doc{padding:13px}.steps small{font-size:12px}.brand{gap:5px;font-size:17px}svg{width:44px}}
+</style><body>
+<header><a class="brand" href="#home"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><b>LAKACHE<em>AUTO</em></b><small>CLIENT PORTAL</small></a>
+<nav hidden id="nav"><a href="#home">Dashboard</a><a href="#orders">My Purchases</a><a href="#tracking">Shipment Tracking</a><a href="#docs">Documents</a><a href="#support">Help &amp; Support</a></nav><button hidden id="exit">Log out</button></header>
+<section class="panel" id="login"><span class="tag">STAGING · BUYER ACCESS</span><h1>Client dashboard</h1><p id="hint">Use the email linked to your staging quotation.</p><form id="auth"><label id="identity">Email address<input required type="email" autocomplete="email" id="email"></label><label hidden id="challenge">Verification code<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}"></label><button class="primary" id="send">Send sign-in code</button></form><button id="demo">Preview sample dashboard</button></section><div role="status" id="error"></div>
+<div hidden id="account"><section class="strip" id="home"><div><span id="mode" class="tag"></span><h1>Buyer Agreement, Wire &amp; Receipt Hub</h1><label>My purchases &amp; quotations<select id="orders"></select></label></div><div class="steps" id="steps"></div></section>
+<main><section class="panel"><h2>Business wire instructions</h2><div id="balance"></div><div class="warning"><b>ANTI-FRAUD SECURITY NOTICE</b><br>Staging only. Never send funds or enter real bank details here. Verify payment instructions by calling Lakache Auto at +1 (925) 419-4122. Never pay a personal account or follow a change sent by chat.</div><div id="wire"></div><div id="tracking" class="support"></div></section>
+<section class="panel" id="docs"><h2>Documents &amp; history</h2><div id="history"></div><section id="support" class="support"><h3>Help &amp; Support</h3><p>Lakache Auto · Export support desk</p><a class="action green" href="https://wa.me/19254194122">Chat on WhatsApp</a><a class="action" href="tel:+19254194122">Call +1 (925) 419-4122</a></section><button id="refresh" style="margin-top:18px">Refresh dashboard</button></section></main></div>
+<footer>© 2026 Lakache LLC · Antioch, CA · Client portal staging<br>Practice orders only. No live payment instructions.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+async function api(path,body,access=''){
+ const r=await fetch(base+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',headers:{apikey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error(String(r.status));
+ return r.status===204?{}:r.json();
+}
+let token='',sample=false,list=[],version=0,timer;
+const money=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const read=path=>api('/rest/v1/'+path,null,token);
+const rpc=(name,args)=>api('/rest/v1/rpc/crm_qa_'+name,args,token);
+function add(el,tag,text='',css=''){const x=document.createElement(tag);x.textContent=text;x.className=css;el.append(x);return x}
+function row(el,name,value,css=''){const r=add(el,'div','','row line '+css);add(r,'span',name,'muted');add(r,'strong',value);return r}
+function clear(){version++;for(const id of ['steps','balance','wire','history','tracking','error'])$(id).replaceChildren()}
+function end(msg=''){
+ const old=token;token='';sample=false;clearTimeout(timer);clear();list=[];$('orders').replaceChildren();
+ $('exit').hidden=$('nav').hidden=$('account').hidden=$('challenge').hidden=$('code').required=true;
+ $('login').hidden=$('identity').hidden=$('send').disabled=false;$('auth').reset();$('send').textContent='Send sign-in code';$('error').textContent=msg;
+ if(old)api('/auth/v1/logout?scope=local',{},old).catch(()=>{});
+}
+$('exit').onclick=()=>end();window.addEventListener('pagehide',()=>end());
+$('auth').onsubmit=async e=>{
+ e.preventDefault();const v=++version,email=$('email').value.trim();$('send').disabled=true;$('error').textContent='Checking…';
+ try{
+ if($('challenge').hidden){
+ await api('/auth/v1/otp',{email,create_user:false});if(version!==v)return;
+ $('identity').hidden=true;$('challenge').hidden=false;$('code').required=true;$('send').textContent='Verify code';$('code').focus();$('error').textContent='Check your email for the staging code.';
+ }else{
+ const d=await api('/auth/v1/verify',{email,token:$('code').value.trim(),type:'email'});if(version!==v)return;if(!d.access_token)throw Error();token=d.access_token;$('auth').reset();openPortal();
+ }
+ }catch{if(version===v)$('error').textContent='Unable to verify. Check your email and try again.'}
+ finally{$('send').disabled=false}
+};
+$('demo').onclick=()=>{sample=true;openPortal()};
+function openPortal(){
+ $('login').hidden=true;$('account').hidden=$('exit').hidden=$('nav').hidden=false;
+ $('mode').textContent=sample?'SAMPLE · READ ONLY':'STAGING · MY ACCOUNT';$('exit').textContent=sample?'Exit sample':'Log out';
+ timer=setTimeout(()=>end('Session expired. Sign in again.'),900000);loadOrders()
+}
+const example={quote_number:'QA-2026-0418',vehicle:'2026 Toyota Highlander XLE',total_usd:34200,purchase_usd:24000,auction_usd:900,service_usd:2000,inland_usd:650,shipping_usd:6650,other_usd:0};
+async function loadOrders(){
+ const last=$('orders').value;clear();const v=version;list=[];$('orders').replaceChildren();$('error').textContent='Loading orders…';
+ try{
+ const data=sample?[example]:await read('crm_qa_recipient_quotes?select=access_reference,quote_number,vehicle,total_usd,purchase_usd,auction_usd,service_usd,inland_usd,shipping_usd,other_usd,access_expires_at&order=access_expires_at.desc');
+ if(v!==version)return;list=data;if(!list.length){$('error').textContent='No active quotations. Contact support to check access.';return}
+ for(const q of list)$('orders').add(new Option(q.vehicle+' · '+q.quote_number,q.quote_number));
+ if(list.some(q=>q.quote_number===last))$('orders').value=last;
+ draw()
+ }catch{if(v===version)$('error').textContent='Orders unavailable. Refresh or sign in again.'}
+}
+$('orders').onchange=draw;$('refresh').onclick=loadOrders;
+async function draw(){
+ clear();const v=version,q=list[$('orders').selectedIndex],ref=q.access_reference;
+ $('error').textContent='Checking records…';
+ const [sign,ships]=sample?[[{confirmed:true,signed_at:'2026-12-26'}],{items:[{events:[1,2]}]}]:await Promise.all([read('crm_qa_agreement_signatures?select=confirmed,signed_at&access_reference=eq.'+encodeURIComponent(ref)).catch(()=>null),rpc('tracker',{p_ref:ref}).catch(()=>null)]);
+ if(v!==version)return;
+ const signed=sign?.find(s=>s.confirmed);
+ const portal=sample?{invoice:{number:'QA-0418',total:34200,matched:2700,outstanding:31500},reports:[{decision:'matched',bank_amount:2700,receipt_number:'QA-R-0418'}],stages:[{stage:'acquisition',remaining:24200,pending:0}]}:signed?await rpc('customer_wire_portal',{p_reference:ref}).catch(()=>null):null;
+ if(v!==version)return;
+ if(!sample){const delay=Date.parse(q.access_expires_at)-Date.now();if(!(delay>0))return end('Access expired.');setTimeout(()=>{if(v===version)end('Access expired.')},Math.min(delay,900000))}
+ $('error').textContent='';
+ const inv=portal?.invoice,ship=ships?.items?.find(s=>s.ref===ref),count=ship?.events.length||0;
+ const pending=portal?.reports?.some(r=>r.decision==='pending'),paid=inv&&Number(inv.outstanding)===0;
+ const held=portal?.held||portal?.reconciliation_hold;
+ const stages=[['Agreement',signed?'Signed':sign?'Awaiting signature':'Unavailable',!!signed],['Wire USD',held?'On hold':paid?'Matched':pending?'Reported':inv?'Balance due':'Awaiting invoice',!!paid],['Receipt',paid?'Confirmed':pending?'In review':inv&&+inv.matched?'Partial':'Awaiting funds',!!paid],['Shipment',ship?['Awaiting purchase','Purchased','At yard','Loaded','In transit','At port','Delivered'][count]:'Unavailable',count===6]];
+ let active=true;
+ for(const [name,status,done] of stages){const step=add($('steps'),'div',name,done?'done':active?'active':'');step.dataset.icon=done?'✓':active?'●':'';step.style.minHeight='30px';add(step,'small',status);if(!done)active=false}
+ const b=$('balance'),w=$('wire'),h=$('history'),t=$('tracking');
+ row(b,inv?'Outstanding balance':'Quotation total',money(inv?.outstanding??q.total_usd));
+ if(inv)row(b,'Owner verified',money(inv.matched));
+ add(b,'p',held?'Payment reporting is on hold. Contact support.':!sign?'Agreement status unavailable.':!signed?'Review your secure quotation invitation to continue.':!portal?'Invoice status unavailable. Refresh or contact support.':!inv?'Signed. Waiting for your invoice.':paid?'All funds matched.':pending?'Awaiting owner verification.':'Report only synthetic test transfers.','muted');
+ row(w,'Beneficiary','Lakache LLC · Test only');row(w,'Bank details','Disabled in staging');
+ if(inv){
+ const memo='QA-WIRE-'+inv.number.replace(/[^A-Z0-9-]/gi,'').toUpperCase();
+ const r=row(w,'Practice reference',memo,'memo');add(r,'button','Copy').onclick=async e=>{try{await navigator.clipboard.writeText(memo);e.target.textContent='Copied'}catch{e.target.textContent='Select text to copy'}};
+ for(const s of portal.stages)row(w,({acquisition:'Acquisition',inland_transport:'Inland transport',export_shipping:'Export shipping'})[s.stage]||s.stage,money(s.remaining)+' remaining'+(+s.pending?' · '+money(s.pending)+' pending':''));
+ if(!sample&&!held&&!paid&&portal.practice===true&&portal.authorization===false)report(w,portal.stages,ref,v);
+ }
+ const details=add(h,'details');add(details,'summary',q.quote_number+' · '+money(q.total_usd));
+ for(const [key,name] of Object.entries({purchase_usd:'Vehicle',auction_usd:'Seller fees',service_usd:'Service',inland_usd:'Inland',shipping_usd:'Shipping',other_usd:'Other'}))if(q[key]!=null)row(details,name,money(q[key]));
+ const doc=add(h,'div','','doc');add(doc,'span',signed?'SIGNED':sign?'PENDING':'UNAVAILABLE','tag');add(doc,'h3','Vehicle Acquisition & Export Service Agreement');add(doc,'p',signed?'Signed '+signed.signed_at.slice(0,10):'Use your original secure agreement link.','muted');
+ function documentCard(name,num){
+ const box=add(h,'div','','doc');add(box,'h3',name);add(box,'p',num,'muted');
+ if(sample){add(box,'small','Sample · PDF available on eligible signed-in orders');return}
+ const btn=add(box,'button','Download PDF');btn.onclick=async()=>{
+ try{btn.disabled=true;const d=await rpc('customer_wire_document',{p_reference:ref,p_document:num});
+ if(v!==version||!d.practice||d.number!==num)throw Error();
+ const bytes=Uint8Array.from(atob(d.base64),c=>c.charCodeAt(0));
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+ if(digest!==d.sha256||version!==v)throw Error();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=num+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }catch{btn.textContent='PDF unavailable · Retry'}finally{btn.disabled=false}
+ }};
+ if(inv)documentCard('Practice invoice · '+money(inv.total),inv.number);
+ for(const r of portal?.reports||[])if(r.decision==='matched'&&r.receipt_number)documentCard('Verified receipt · '+money(r.bank_amount),r.receipt_number);else row(h,'Wire report · '+r.decision,money(r.amount));
+ add(t,'h3','Shipment tracking');add(t,'p',(ship?.delayed?'Delayed · ':'')+stages[3][1]+(ship?.eta?' · ETA '+ship.eta:''));if(ship)for(const [i,date] of ship.events.entries())row(t,['Purchased','U.S. yard','Loaded','Departed','At port','Delivered'][i],sample?'Sample':date);
+ if(!sample)add(t,'a','Tracker & preferences · Separate sign-in →').href='/web06/shipment';
+}
+function report(w,stages,ref,v){
+ const eligible=stages.filter(s=>+s.reportable>0);if(!eligible.length)return;
+ const form=add(w,'form');add(form,'h3','Report a practice wire');
+ const sel=add(add(form,'label','Payment stage'),'select');for(const s of eligible)sel.add(new Option(s.stage.replaceAll('_',' ')+' · up to '+money(s.reportable),s.stage));
+ function field(label,type){const input=add(add(form,'label',label),'input');input.type=type;input.required=true;return input}
+ const amount=field('Test amount (USD)','number');amount.min='0.01';amount.step='0.01';sel.onchange=()=>amount.max=eligible[sel.selectedIndex].reportable;sel.onchange();
+ const date=field('Transfer date','date');date.max=new Date().toISOString().slice(0,10);
+ const id=field('Unique test reference','text');id.pattern='QA-WIRE-[A-Z0-9\\x2D]{4,40}';id.value='QA-WIRE-'+crypto.randomUUID().slice(0,8).toUpperCase();
+ const check=field('I confirm this is a simulated transfer only.','checkbox');check.style.cssText='width:22px;min-height:22px';
+ const btn=add(form,'button','Submit for owner review','primary');
+ form.onsubmit=async e=>{e.preventDefault();if(v!==version||btn.disabled)return;btn.disabled=true;
+ try{await rpc('customer_wire_portal',{p_reference:ref,p_action:'report',p_stage:sel.value,p_amount:Number(amount.value),p_transfer_ref:id.value,p_date:date.value,p_attest:check.checked});if(v===version)loadOrders()}
+ catch{if(v===version)add(form,'p','Report unconfirmed. Refresh and check history before retrying.')}
+ }
+}
+if(location.hash==='#sample')$('demo').click();
+</script></body></html>
