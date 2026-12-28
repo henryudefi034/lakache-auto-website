@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Shipment tracker | Lakache Auto · Staging</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f2;color:#1b2028;font:clamp(14px,.79vw,16px)/1.4 Arial,sans-serif;--red:#d92d20}main,header,footer,.steps,.intro{width:min(80%,1640px);margin:auto}a{color:inherit;text-decoration:none}header,.brand,nav,.steps,.line,.pick,.radio,.prices,footer,.presets{display:flex;align-items:center}header,footer,.line,.presets{justify-content:space-between}.top{background:#20232a;color:white}.brand{white-space:nowrap;gap:10px}.brand svg{width:4em}.brand div{border-left:2px solid #fff;padding-left:9px}.brand b{display:block;letter-spacing:.04em;font:900 1.43em/1 Arial;transform:scaleX(1.14);transform-origin:left}.brand span{font-size:.79em;letter-spacing:.045em;color:#c4c6ca}nav{gap:2.1vw;font-weight:600;color:#c3c6cb;font-size:.94em}nav a{padding:2.1em 0}nav a:hover,.active{color:#ff6457}.active{box-shadow:inset 0 -3px var(--red)}nav a:last-child,.primary{background:var(--red);color:white;border-radius:8px;padding:.74em 1.1em}hr{border:0;border-top:1px solid #ffffff20;margin:0}.intro{padding:2.1em 0 2.25em}.cap{color:#ff8274;font-size:.84em;letter-spacing:.04em;font-weight:bold}h1{font-size:2.05em;margin:.27em 0 .18em;letter-spacing:-.025em}.intro p{font-size:1.12em;color:#bdc2cb;margin:0}.bar{background:#303842}.steps{color:#c0c5cc;gap:1.1em}.steps button,.steps a{background:none;border:none;padding:1.1em .5em;color:inherit}.steps b{padding:1.1em .6em;color:white;box-shadow:inset 0 -4px var(--red)}.steps span{opacity:.35}
+main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2.1%;padding:2.65em 0;align-items:start}.panel{background:white;border:1px solid #dedfdf;border-radius:12px;padding:1.6em;box-shadow:0 2px 5px #161c2308;min-width:0}aside.panel{box-shadow:0 10px 20px #161c2314}h2{font-size:1.03em;margin:0}h3{font-size:1em;font-weight:500;margin:1.35em 0 .55em}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #d9dcdf;border-radius:7px;padding:.53em .83em;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#c6382a}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3d77c7;outline-offset:2px}button[aria-pressed=true]{background:#fff4f1;border-color:#c54637;box-shadow:0 1px 5px #d92d2018}.pick{gap:.8em;flex-wrap:wrap}.pick button{box-shadow:0 2px 6px #14233908}.ship{display:grid;grid-template-columns:repeat(3,1fr);gap:.8em}.radio{gap:.7em;text-align:left;padding:.9em;min-height:4.5em}.radio:before{content:'';border:1px solid #bfc6ce;width:1.15em;height:1.15em;border-radius:50%;flex:none;text-align:center;line-height:1.15}.radio[aria-pressed=true]{border:2px solid #c73523}.radio[aria-pressed=true]:before{content:'✓';background:var(--red);color:white;border-color:var(--red)}small{display:block;font-size:.85em;color:#535b65}.prices{gap:1.6em}.prices>div{flex:1}.prices label{flex:1.3;min-width:0}#price{width:100%;font-size:1.65em;font-weight:bold;cursor:text;padding:.33em .55em}.presets{gap:.5em}.presets button{font-size:.85em;border-radius:30px;padding:.28em .72em}.presets button[aria-pressed=true]{background:var(--red);color:white}#slider{width:100%;padding:0;accent-color:var(--red);display:block;margin:.5em 0 0}.line{gap:6px;align-items:baseline}.line strong{white-space:nowrap}.tag{background:#e5fbef;color:#106240;padding:.28em .55em;border-radius:5px;font-size:.69em;font-weight:bold;white-space:nowrap}p{margin:.32em 0;color:#4c545e}.items{border-block:1px solid #e0e2e5;margin:1.15em 0;padding:.1em 0 1.1em}.item{margin-top:1em}.item small{margin-top:.2em}.total{font-size:2.15em;font-weight:800;letter-spacing:-.02em}.red{color:#b32b1d;font-weight:bold;font-size:.9em}.primary,#pdf{display:block;width:100%;text-align:center;font-weight:bold;margin-top:.8em}.primary{font-size:1.08em;border:none}.note{margin-top:1.6em;border:1px solid #efd7a6;background:#fff9ee;color:#79410f;padding:.9em;border-radius:7px;font-size:.87em;text-align:center}footer{gap:1em;flex-wrap:wrap;color:#545d68;font-size:.96em;padding:1.45em 0}footer a:hover{text-decoration:underline}footer span{margin-right:auto}.foot{border-top:1px solid #ddd}#menu{display:none}
+@media(max-width:1650px){main,header,footer,.steps,.intro{width:91%}nav{gap:1.5vw}.panel{padding:1.3em}.pick{gap:.55em}.pick button{padding:.6em}.ship .radio{padding:.75em}.prices{gap:1em}}
+@media(max-width:1130px){main,header,footer,.steps,.intro{width:94%}.prices{display:grid;gap:.6em}.ship{grid-template-columns:1fr}.radio{min-height:44px}#menu{display:block;background:none;color:white;border-color:#666}header{padding:13px 0;flex-wrap:wrap}nav{display:none;width:100%;flex-wrap:wrap;gap:16px;padding:12px 0}nav.open{display:flex}nav a{padding:9px 0}}
+@media(max-width:850px){main{grid-template-columns:100%;gap:16px;padding:18px 0}.steps{font-size:12px;gap:5px;justify-content:space-between}.steps b,.steps a,.steps button{padding:12px 3px;text-align:center}.intro{padding:20px 0}h1{font-size:1.6em;line-height:1.16;margin:8px 0}.intro p{font-size:1em}.panel{padding:16px}.presets{flex-wrap:wrap;gap:4px}.presets button{font-size:12px;padding:.6em .42em}.pick button,select{min-height:42px}.prices{grid-template-columns:100%}.brand{font-size:12px}.line{flex-wrap:wrap}footer span{width:100%}.total{font-size:2em}}
+@media(min-width:1131px){nav{gap:1.25vw;font-size:.88em}}</style></head><body>
+<div class="top"><header><a href="https://lakacheautos.com/" class="brand"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><div><b>LAKACHE AUTO</b><span>CALIFORNIA WHOLESALE &amp; EXPORT</span></div></a>
+<button id="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="https://lakacheautos.com/">HOME</a><a href="https://lakacheautos.com/builds.html">BUILDS</a><a href="https://lakacheautos.com/exclusive.html">EXCLUSIVE</a><a href="https://lakacheautos.com/cars-for-sale.html">CARS FOR SALE</a><a href="/web06/international-buyers">INTERNATIONAL</a><a href="/web06/estimator">ESTIMATOR</a><a class="active" aria-current="page" href="/web06/track">TRACK</a><a href="https://lakacheautos.com/shop.html">SHOP</a><a href="https://lakacheautos.com/about.html">ABOUT</a><a href="/web06/contact">CONTACT</a></nav></header><hr>
+
+<div class="intro"><div class="cap">LAKACHE AUTO EXPORT TOOLS · STAGING</div><h1>MY SHIPMENT</h1><p>Verified updates from purchase to handover</p></div></div>
+<style>
+main{max-width:1220px;grid-template-columns:1fr 1.35fr;gap:22px;font-size:16px}
+.steps{max-width:1220px;padding:14px 0;font-size:14px}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 24px}
+#choices button,#refresh{min-height:44px;font:600 14px Arial}
+#choices [aria-pressed=true]{color:#a51a11;border-color:#d92d20;background:#fff3f1}
+h2{font-size:1.25em;margin:0 0 12px}h3{font-size:1em;margin:16px 0 4px}
+#badge{display:inline-block;color:#086443;background:#def7ef;border-radius:6px;font:bold 14px Arial;padding:6px 10px;margin-bottom:12px}
+#badge.late{color:#814106;background:#fff0d7}
+#next{padding:14px;background:#f4f5f7;border-left:3px solid #d92d20}
+ol{list-style:none;padding:0;margin:20px 0 0}li{position:relative;display:flex;justify-content:space-between;gap:6px;align-items:baseline;padding:0 0 28px 42px;color:#606975;flex-wrap:wrap}
+li:last-child{padding-bottom:0}li:before{content:attr(data-step);position:absolute;left:0;top:-3px;background:#eef0f3;border-radius:50%;width:29px;text-align:center;line-height:29px}
+li:not(:last-child):after{content:'';position:absolute;left:14px;top:26px;bottom:3px;border-left:2px solid #dde1e6}
+li.done:before{background:#087356;color:white}li.done{color:#1c252c}li span,#stamp{font-size:14px;color:#596571}
+[hidden]{display:none!important}
+@media(max-width:850px){main{grid-template-columns:100%;gap:14px}.steps{font-size:14px}li{padding-bottom:22px}}
+</style>
+<style>
+#login input, #account input,#account select{display:block;width:100%;font:16px Arial;margin:6px 0 16px;padding:12px}
+#login label,#account label{font-weight:bold}#login button,#account button{min-height:46px;margin:6px 3px 4px 0}
+#login,#account{overflow-wrap:anywhere}#login{max-width:520px;margin:32px auto;width:94%}
+#info{margin-top:16px}.muted{font-size:14px;color:#515863}#message,#notice{color:#a51a11}#manage{border-top:1px solid #ddd;margin-top:18px;padding-top:12px}
+</style>
+<div class="bar"><div class="steps">Staging only · Synthetic Highlander orders · No live shipment or customer notifications</div></div>
+<section id="login" class="panel">
+<h2 id="title">Buyer sign-in</h2>
+<p id="hint">Use the email linked to your staging quotation. We’ll send a one-time code.</p>
+<div id="identity"><label>Email address<input id="email" type="email" autocomplete="email" required></label>
+<label hidden id="passwordLabel">Staging password<input id="password" type="password" autocomplete="current-password"></label></div>
+<label hidden id="codeLabel">Verification code<input id="code" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="10"></label>
+<div role="status" id="message"></div>
+<button class="primary" id="submit">Send sign-in code</button><button id="toggle">Staff sign-in</button>
+<p class="muted"><a href="/web06/track">View sample shipments without signing in →</a></p>
+</section>
+<main hidden id="account"><section class="panel">
+<div class="line"><strong id="role"></strong><button id="logout">Sign out</button></div>
+<div role="status" id="notice"></div>
+<div id="private" hidden>
+<label>Shipment<select id="orders"></select></label>
+<div id="info"><span id="badge"></span><h2 id="vehicle"></h2>
+<h3 id="eta"></h3><div id="arrival"></div><h3>What happens next</h3><p id="next"></p></div>
+<section id="manage" hidden><h2>Staff update</h2>
+<label>Action<select id="action"></select></label>
+<label id="dateLabel"><span id="dateText">Event date (UTC)</span><input type="date" id="date"></label>
+<button id="review" class="primary">Review update</button>
+<div hidden id="confirm"><p id="summary"></p><button class="primary" id="save">Confirm update</button><button id="cancel">Cancel</button></div>
+</section></div><button id="refresh">Refresh status</button></section>
+<section class="panel"><h2>Shipment timeline</h2><div id="stamp"></div><ol id="timeline"></ol></section></main>
+<div class="foot"><footer><span>© 2026 Lakache LLC · Antioch, CA</span><a href="https://lakacheautos.com/vehicle-disclosures.html">Vehicle Disclosures</a><a href="https://lakacheautos.com/website-terms.html">Shipping Terms</a><a href="https://wa.me/19254194122">WhatsApp Support: +1 (925) 419-4122</a></footer></div>
+
+<script>
+const $=id=>document.getElementById(id);
+$('menu').onclick=()=>$('menu').setAttribute('aria-expanded',$('nav').classList.toggle('open'));
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+const stages=['Vehicle purchased','Arrived at U.S. yard','Container loaded','Vessel departed','Arrived at Tin Can Island','Customer delivery confirmed'];
+let staff=false,step='start',token='',factor='',generation=0,records=[],timer,change=null;
+async function api(path,body,access=''){
+ const r=await fetch(base+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',headers:{apikey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error(String(r.status));
+ return r.status===204?{}:r.json();
+}
+function blank(){
+ records=[];change=null;$('private').hidden=$('confirm').hidden=true;
+ for(const id of ['vehicle','badge','next','arrival','stamp','timeline','orders','summary','role','eta','action','notice'])$(id).replaceChildren();
+ $('date').value='';
+}
+function reset(msg=''){
+ generation++;clearTimeout(timer);blank();token=factor='';step='start';
+ $('account').hidden=$('codeLabel').hidden=true;$('login').hidden=$('identity').hidden=false;
+ $('passwordLabel').hidden=!staff;$('email').value=$('password').value=$('code').value='';
+ $('title').textContent=staff?'Staff sign-in':'Buyer sign-in';
+ $('hint').textContent=staff?'Staging owners and sales managers only. Authenticator verification required.':'Use the email linked to your staging quotation. We’ll send a one-time code.';
+ $('toggle').textContent=staff?'Buyer sign-in':'Staff sign-in';$('submit').textContent=staff?'Continue':'Send sign-in code';$('submit').disabled=false;$('message').textContent=msg;
+}
+$('toggle').onclick=()=>{if(step==='start')staff=!staff;reset()};
+$('logout').onclick=()=>{const t=token;reset('Signed out on this page.');api('/auth/v1/logout?scope=local',{},t).catch(()=>{})};
+window.addEventListener('pagehide',()=>reset());
+$('submit').onclick=async()=>{
+ const email=$('email').value.trim(),code=$('code').value.trim(),g=++generation;
+ if(!$('email').reportValidity())return;
+ $('submit').disabled=true;$('message').textContent='Checking…';
+ try{
+ let data;
+ if(step==='start'){
+ if(staff){
+ const password=$('password').value;$('password').value='';
+ const session=await api('/auth/v1/token?grant_type=password',{email,password});
+ if(g!==generation)return;
+ const f=session.user.factors?.find(x=>x.factor_type==='totp'&&x.status==='verified');if(!f)throw Error();
+ token=session.access_token;factor=f.id;
+ }else await api('/auth/v1/otp',{email,create_user:false});
+ if(g!==generation)return;
+ step='verify';$('identity').hidden=true;$('codeLabel').hidden=false;$('toggle').textContent='Start over';$('submit').textContent='Verify code';
+ $('message').textContent='';$('hint').textContent=staff?'Enter your authenticator code.':'Check your email for the staging code.';$('code').focus();
+ timer=setTimeout(()=>reset('Sign-in timed out.'),600000);return;
+ }
+ $('code').value='';
+ if(staff){
+ const path='/auth/v1/factors/'+factor;
+ const c=await api(path+'/challenge',{},token);if(g!==generation)return;
+ data=await api(path+'/verify',{challenge_id:c.id,code},token);
+ }else data=await api('/auth/v1/verify',{email,token:code,type:'email'});
+ if(g!==generation)return;
+ if(!data.access_token)throw Error();
+ token=data.access_token;clearTimeout(timer);$('login').hidden=true;$('account').hidden=false;
+ timer=setTimeout(()=>reset('Please sign in again.'),900000);await sync();
+ }catch{if(g===generation)$('message').textContent='Sign-in could not be verified. Check your details and try again.'}
+ finally{if(!$('login').hidden)$('submit').disabled=false}
+};
+$('login').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$('submit').click()};
+const rpc='/rest/v1/rpc/crm_qa_tracker';
+const today=()=>new Date().toISOString().slice(0,10);
+async function sync(update=null){
+ const id=++generation,ref=$('orders').value;
+ blank();$('refresh').disabled=true;$('notice').textContent='Checking shipment…';
+ try{
+ if(update)await api(rpc,update,token);
+ if(id!==generation)return;
+ const data=await api(rpc,{},token);if(id!==generation)return;
+ if(data.staff!==staff||!data.items.length)throw Error();
+ records=data.items;
+ for(const x of records)$('orders').add(new Option(x.number,x.ref));
+ if(records.some(x=>x.ref===ref))$('orders').value=ref;
+ $('role').textContent=staff?'Staff · Staging':'My shipment';
+ $('notice').textContent=update?'Update recorded.':'';
+ show();$('private').hidden=false;
+ }catch{if(id===generation)$('notice').textContent=update?'Refresh to check the latest record before retrying.':'No active shipment available for this session. Refresh or sign in again.'}
+ finally{if(id===generation)$('refresh').disabled=false}
+}
+function current(){return records.find(x=>x.ref===$('orders').value)}
+function show(){
+ const x=current(),n=x.events.length;
+ clearTimeout(timer);timer=setTimeout(()=>reset('Access expired. Sign in again.'),Math.max(0,Math.min(900000,Date.parse(x.expires)-Date.now())));
+ $('vehicle').textContent=x.vehicle;$('badge').textContent=x.delayed?'Delayed':['Awaiting purchase','Purchased','At yard','Loaded','In transit','At port','Delivered'][n];
+ $('badge').className=x.delayed?'late':'';
+ $('eta').textContent=n>=5?'Port arrival':'Estimated port arrival';$('arrival').textContent=x.events[4]||x.eta||(x.delayed?'Awaiting revised ETA':'Pending');
+ $('next').textContent=x.delayed?'Wait for an updated schedule before arranging pickup.':n===6?'Customer handover confirmed.':n===5?'Coordinate clearance with your agent. Handover is pending.':'Next milestone · '+stages[n];
+ $('stamp').textContent=n+' of 6 milestones'+(x.updated?' · Updated '+new Date(x.updated).toLocaleString():' · Awaiting staff confirmation');
+ $('timeline').replaceChildren();
+ stages.forEach((name,i)=>{const li=document.createElement('li'),b=document.createElement('strong'),d=document.createElement('span');li.className=i<n?'done':'';li.dataset.step=i<n?'✓':String(i+1);b.textContent=name;d.textContent=x.events[i]||'Pending';li.append(b,d);$('timeline').append(li)});
+ $('manage').hidden=!staff||n===6;$('action').replaceChildren();
+ if(staff&&n<6){$('action').add(new Option(stages[n],'advance'));if(n<5){$('action').add(new Option('Change estimated arrival','eta'));$('action').add(new Option('Report a delay','delay'))}configure()}
+}
+function cancel(){change=null;$('confirm').hidden=true;$('review').hidden=false}
+function configure(){
+ cancel();const a=$('action').value,d=$('date');$('dateLabel').hidden=a==='delay';d.required=a!=='delay';d.value='';d.min=a==='eta'?today():current().events.at(-1)||'2026-01-01';d.max=a==='advance'?today():'';$('dateText').textContent=a==='eta'?'Estimated arrival':'Event date (UTC)';
+}
+$('action').onchange=configure;$('date').oninput=cancel;$('orders').onchange=show;$('cancel').onclick=cancel;
+$('review').onclick=()=>{if(!$('date').reportValidity())return;const x=current();change={p_ref:x.ref,p_action:$('action').value,p_expected:x.version,p_date:$('date').value||null};$('summary').textContent=[x.number,$('action').selectedOptions[0].text,change.p_date].filter(Boolean).join(' · ');$('confirm').hidden=false;$('review').hidden=true};
+$('save').onclick=()=>{if(change)sync(change)};$('refresh').onclick=()=>sync();
+reset();
+</script></body></html>
