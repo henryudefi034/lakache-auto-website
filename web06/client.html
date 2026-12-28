@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Lakache Auto | Client portal preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f3;color:#20252d;font:15px/1.48 Arial,sans-serif}header{background:#202329;color:#fff}header,.title,main,footer{padding:0 max(5%,(100% - 1660px)/2)}header,.row,nav,.logo,.buttons,.tile,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header,.row,.line{justify-content:space-between}header{min-height:88px}.logo{font:bold 23px/.98 Arial;gap:6px}.logo span{display:block;color:#fc493f;letter-spacing:6px;font-size:16px}.logo small{border-left:1px solid #999;margin-left:8px;padding:9px 12px;font:600 13px Arial;color:#bfc2c9;letter-spacing:1px}svg{width:55px}nav{gap:22px}nav a{padding:33px 0 29px;border-bottom:4px solid transparent;color:#cfd2d5}nav a[aria-current]{color:white;border-color:#df382d;font-weight:bold}a{text-decoration:none;color:inherit}button,.btn,input,select{background:white;color:#212631;border:1px solid #d5d7db;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 15px;border-radius:6px;font:600 14px/1.35 Arial;cursor:pointer;max-width:100%}input,select{font:16px Arial}button:hover,.btn:hover{border-color:#ce291c}header .btn{background:transparent;color:white;border-color:#65707c}button:disabled{cursor:default;color:#656c76;background:#f5f5f5;border-color:#ddd}.red,.green{background:#cc3022;color:white;border:0}.green{background:#087858}.title{background:white;border-bottom:1px solid #ddd;padding-block:25px}.title p,p{margin:5px 0;color:#535d68}h1,h2,h3{margin:0;line-height:1.25}h1{font-size:27px}h2{font-size:20px}h3{font-size:16px}main{padding-block:30px;min-height:65vh}.card,.banner,.box,dialog{background:white;border:1px solid #dedfe1;padding:23px;border-radius:10px;box-shadow:0 3px 7px #141b2510;min-width:0;overflow-wrap:anywhere}.card>h2{border-bottom:1px solid #e4e5e7;padding:0 23px 18px;margin:0 -23px 20px}.banner{border-color:#edccc6;border-left:5px solid #d92d20;background:#fff5f2;padding:17px 22px}.banner b,.warn{color:#ae2419}.grid,.stack,.kpis,.purchase,.overview{display:grid;gap:20px;align-items:start}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview{grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}.kpis{grid-template-columns:repeat(4,1fr);margin:22px 0;align-items:stretch}.kpis strong{display:block;font-size:29px;margin:5px 0}.kpis i{float:right;border-radius:50%;background:#e9eff8;color:#255ca1;font:24px/40px Arial;width:40px;text-align:center}.kpis article:nth-child(2) i{background:#def6ec;color:#06795c}.kpis article:last-child i{background:#fff2d9;color:#925302}.badge{display:inline-block;padding:4px 9px;font:600 12px/1.35 Arial;border-radius:6px;color:#096549;background:#e1f7ed}.blue{background:#e8f0ff;color:#235493}.amber{background:#fff0d5;color:#884904}.muted,small,footer{font-size:13px;color:#616a74}.line{padding:15px 0;border-bottom:1px solid #e9eaeb;gap:8px}.line:last-child{border:0}.line>div{flex:1;min-width:125px}.box{background:#f8f9fa;box-shadow:none;padding:17px;margin-top:18px}.buttons{gap:8px}.buttons button{border-radius:30px;font-size:14px}.buttons button[aria-pressed=true]{background:#c93225;color:white;border-color:#c93225}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:15px 7px;border-bottom:1px solid #e8e9eb}th{background:#f8f9fa;color:#535c67}td button{padding:9px}.activity{border-left:2px solid #d7dce1;margin:16px 0 16px 6px;padding-left:18px}.activity div{position:relative;margin:16px 0}.activity div:before{content:'';position:absolute;width:10px;height:10px;border-radius:50%;background:#aab5c0;left:-24px;top:6px}.activity div:first-child:before{background:#cf3022}.purchase{grid-template-columns:1.3fr 1fr 160px;align-items:center}.tile{flex-wrap:nowrap}.tile img{width:35%;aspect-ratio:1.5;object-fit:cover;border-radius:7px}.tile h2{font-size:19px}.meter{display:flex;gap:3px;margin-top:14px}.meter i{height:9px;background:#e3e5e8;flex:1;border-radius:3px}.meter .ok{background:#169772}.compact{gap:9px}.rail{display:flex;flex:1;min-width:48%;justify-content:space-between;list-style:none;padding:0;margin:0}.rail li{position:relative;text-align:center;flex:1;color:#636e79;font-size:13px}.rail li:before{display:block;content:'○';position:relative;z-index:1;border-radius:50%;width:25px;margin:0 auto 7px;background:white;border:1px solid currentColor;line-height:25px}.rail li:not(:last-child):after{content:'';position:absolute;top:13px;left:50%;width:100%;height:2px;background:#d5dade}.rail .done{color:#087452}.rail .done:before{content:'✓';background:#108265;color:white}.rail .now{color:#b12c20;font-weight:bold}.rail .now:before{content:'●'}.rail .done:after{background:#1e9975!important}.memo{padding:12px;background:#fff4cc}.drop{display:block;text-align:center;border:2px dashed #bcc4cf;border-radius:7px;padding:18px;background:#fafbfc}.drop input{width:100%;font-size:14px}details{padding:14px 0;border-bottom:1px solid #eee}summary{cursor:pointer;font-weight:600}footer{text-align:center;border-top:1px solid #ddd;padding-block:24px}.sub{font:bold 12px Arial;letter-spacing:1px;color:#667281;text-transform:uppercase}dialog{max-width:min(460px,94vw)}dialog::backdrop{background:#151d2a88}textarea{width:100%;min-height:100px;padding:12px;font:16px Arial;margin:16px 0}progress{width:100%;accent-color:#117750}.title>div{min-width:0}button:focus-visible,a:focus-visible{outline:3px solid #4691d8}
+@media(max-width:1180px){header{padding-block:14px}nav{order:3;width:100%;justify-content:center}nav a{padding:8px 0}.purchase,.overview{grid-template-columns:1fr}.purchase>.stack{grid-template-columns:1fr 1fr}.tile img{max-width:210px}.kpis{grid-template-columns:1fr 1fr}.title .rail{flex-basis:100%}}
+@media(max-width:760px){.grid{grid-template-columns:100%}header,.title,main{padding:16px 4%}.card{padding:16px}.card>h2{margin:0 -16px 15px;padding:0 16px 15px}h1{font-size:22px}h2{font-size:18px}.logo{font-size:17px}.logo small{display:none}svg{width:40px}nav{gap:5px 14px;justify-content:flex-start;font-size:14px}nav a{padding:5px 0}header .btn{font-size:12px;padding:7px}.kpis{gap:9px;margin:14px 0}.kpis i{display:none}.kpis strong{font-size:clamp(17px,4.4vw,24px)}.kpis .card{padding:12px}.kpis h3{font-size:14px}table,tbody,tr,td{display:block}thead{display:none}tr{padding:12px 0;border-bottom:1px solid #ddd}td{padding:4px;border:0}td button{width:100%}.rail li{font-size:11px;overflow-wrap:anywhere}.tile{align-items:start}.tile h2{font-size:16px}.tile img{aspect-ratio:1}.buttons button{font-size:13px;padding:8px 11px}.banner{padding:14px}.stack,.grid,.overview{gap:14px}.line{font-size:14px}.purchase{grid-template-columns:100%}.stack>*{min-width:0}.buttons{gap:5px}select{width:100%}}
+[hidden]{display:none!important}#login,#error{max-width:460px;margin:32px auto}#login input,#send{width:100%;margin-top:10px}#login form{margin-top:20px}.line>div,.card{overflow-wrap:anywhere;min-width:0}nav:empty{display:none}.notice{text-align:center;background:#fff2d3;padding:9px;font-size:14px}
+</style><body><header><a href="#overview" class="logo"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><b>LAKACHE<span>AUTO</span></b><small>CLIENT PORTAL</small></a><nav id="nav"></nav><button hidden class="btn" id="exit">Log out</button></header><div class="notice">Staging · Synthetic transaction only · No money or messages will be sent</div><div id="heading" hidden class="title row"></div><main><section class="card" id="login"><span class="tag">STAGING · BUYER ACCESS</span><h1>Client dashboard</h1><p id="hint">Use the email linked to your staging quotation.</p><form id="auth"><label id="identity">Email address<input required type="email" autocomplete="email" id="email"></label><label hidden id="challenge">Verification code<input id="code" disabled inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}"></label><button class="red" id="send">Send sign-in code</button></form></section><div role="status" id="error"></div>
+<div id="view"></div></main><footer>Lakache Auto · Private buyer preview</footer><script>
+const $=id=>document.getElementById(id);
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+async function api(path,body,access=''){
+ const r=await fetch(base+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',headers:{apikey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error(String(r.status));
+ return r.status===204?{}:r.json();
+}
+$('exit').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);end()};window.addEventListener('pagehide',()=>end());
+$('auth').onsubmit=async e=>{
+ e.preventDefault();const v=++version,email=$('email').value.trim();$('send').disabled=true;$('send').textContent=$('challenge').hidden?'Sending code…':'Verifying…';$('error').textContent='Checking…';
+ try{
+ if($('challenge').hidden){
+ await api('/auth/v1/otp',{email,create_user:false});if(version!==v)return;
+ $('identity').hidden=true;$('challenge').hidden=false;$('code').disabled=false;$('code').required=true;$('send').textContent='Verify code';$('code').focus();$('error').textContent='Check your email for the staging code.';
+ }else{
+ const d=await api('/auth/v1/verify',{email,token:$('code').value.trim(),type:'email'});if(version!==v)return;if(!d.access_token)throw Error();token=d.access_token;$('auth').reset();openPortal();
+ }
+ }catch{if(version===v)$('error').textContent='Unable to verify. Check your email and try again.'}
+ finally{$('send').disabled=false;$('send').textContent=$('challenge').hidden?'Send sign-in code':'Verify code'}
+};
+const pages={overview:'Dashboard',purchases:'My Purchases',tracking:'Shipment Tracking',documents:'Documents',support:'Help & Support'};
+const badge=(txt,cl='')=>`<span class="badge ${cl}">${txt}</span>`;
+const card=(heading,html)=>`<section class="card"><h2>${heading}</h2>${html}</section>`;
+const line=(l,r)=>`<div class="line"><div>${l}</div>${r}</div>`;
+let version=0,token='',data,timer,expiry;
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),date=v=>new Date(v).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
+function clearView(){
+ data=null;
+ for(const id of ['heading','nav','view'])$(id).replaceChildren();
+ $('heading').hidden=true;
+}
+function end(reason=''){
+ ++version;clearTimeout(timer);clearView();
+ if(token)api('/auth/v1/logout?scope=local',{},token).catch(()=>{});
+ token='';$('exit').hidden=true;$('login').hidden=false;$('identity').hidden=false;$('challenge').hidden=true;$('code').disabled=true;$('auth').reset();$('send').textContent='Send sign-in code';$('error').textContent=reason;
+}
+async function openPortal(){
+ const v=++version;clearView();$('login').hidden=true;$('exit').hidden=false;$('error').textContent='Checking your order…';
+ try{
+ const rpc=(name,args={})=>api('/rest/v1/rpc/crm_qa_'+name,args,token);
+ const order=await rpc('highlander_dashboard');if(v!==version)return;
+ if(!order)return end('No current transaction is available for this login.');
+ const tracker=await rpc('tracker',{p_ref:order.ref}).catch(()=>null);
+ if(v!==version)return;
+ expiry=Math.min(Date.now()+900000,Date.parse(order.expires));
+ if(!(expiry>Date.now()))return end('Access expired.');
+ timer=setTimeout(()=>end('Please sign in again.'),expiry-Date.now());
+ data={...order,ship:tracker?.items?.find(t=>t.ref===order.ref)};
+ $('error').textContent='';render();
+ }catch{if(v===version)end('Order unavailable. Please sign in again.')}
+}
+window.onhashchange=()=>{render();window.scrollTo(0,0)};
+document.addEventListener('visibilitychange',()=>{if(data&&Date.now()>=expiry)end()});
+function render(){
+ if(!data)return;
+ if(Date.now()>=expiry)return end();
+ const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview';
+ const {vehicle,quote,invoice,total,receipts,signed,issued,archived,ship}=data;
+ const paid=receipts.reduce((s,r)=>s+Number(r.amount),0),due=total-paid;
+ const events=ship?.events||[],n=events.length,labels=['Purchased','U.S. yard intake','Container loaded','Vessel sailing','Port arrival','Delivered'];
+ const status=ship?(ship.delayed?'Delayed · ':'')+(labels[n-1]||'Awaiting purchase'):'Tracking unavailable';
+ const eta=ship?.eta?'ETA '+esc(ship.eta):'ETA pending';
+ const link=(p,t)=>'<a class="btn red" href="#'+p+'">'+t+'</a>';
+ $('nav').innerHTML=Object.entries(pages).map(([k,t])=>'<a href="#'+k+'" '+(k===page?'aria-current="page"':'')+'>'+t+'</a>').join('');
+ $('heading').hidden=false;
+ $('heading').innerHTML='<div><h1>'+pages[page]+'</h1><p>'+esc(vehicle)+' · '+esc(quote)+'</p></div><button id="refresh">Refresh order</button>';
+ $('refresh').onclick=()=>{clearTimeout(timer);openPortal()};
+ const help=card('Export specialist','<p>Lakache Auto · Buyer support</p><p>Use your quotation reference when asking for an update. Never share bank details or login codes.</p><details><summary>Preview WhatsApp request</summary><p>Please confirm the latest shipment milestone for '+esc(quote)+'.</p></details>');
+ const bills=card('Invoice & receipts',line(esc(invoice),money(total))+receipts.map(r=>line('Receipt '+esc(r.number)+'<p>'+date(r.date)+'</p>',badge(money(r.amount)+' matched'))).join('')+line('Outstanding USD','<b>'+money(due)+'</b>')+'<p>Rehearsal only. Do not transfer funds.</p>');
+ const docs=card('Document vault',line('Acquisition & export agreement<p>'+date(signed)+'</p>',badge('Signed'))+line('Archive verified',date(archived))+line('Invoice issued',date(issued))+'<p>Private files are held separately. This view shows records only.</p>');
+ const log=events.map((e,j)=>line(labels[j],esc(e))).reverse().join('');
+ const rail='<ol class="rail">'+labels.slice(0,5).map((t,j)=>'<li class="'+(j<n?'done':j===n&&ship?'now':'')+'">'+t+'</li>').join('')+'</ol>';
+ const grid=(l,r)=>'<div class="grid"><div class="stack">'+l+'</div><div class="stack">'+r+'</div></div>';
+ const route='Tin Can Island, Lagos';
+ const overview='<div class="banner row"><div><b>'+(due?'Review your invoice':'Payment matched in full')+'</b><p>'+status+' · '+eta+'</p></div>'+link(due?'documents':'tracking',due?'Review balance':'Track shipment →')+'</div><div class="kpis">'+[['Active orders',n===6?0:1,'Highlander XLE'],['Paid in USD',money(paid),due?'Partial':'Fully matched'],['Vessels in transit',ship?Number(n===4):'—',eta],['Pending actions',due?1:0,due?'Review balance':'No payment due']].map(([k,x,t])=>'<article class="card"><h3>'+k+'</h3><strong>'+x+'</strong>'+badge(t,'blue')+'</article>').join('')+'</div><div class="overview">'+card('Orders & shipments','<table><thead><tr><th>Order reference</th><th>Vehicle</th><th>Destination</th><th>Stage</th><th>Action</th></tr></thead><tbody><tr><td>'+esc(quote)+'</td><td>'+esc(vehicle)+'</td><td>'+route+'</td><td>'+badge(status,'blue')+'</td><td>'+link('documents','Receipts')+'</td></tr></tbody></table>')+'<div class="stack">'+card('Recent updates',log+receipts.map(r=>line(money(r.amount)+' matched',date(r.date))).join('')+line('Agreement signed',date(signed)))+help+'</div></div>';
+ $('view').innerHTML=({overview,purchases:grid(card('My vehicle','<h3>'+esc(vehicle)+'</h3><p>'+route+'</p>'+badge(status,'blue')+'<p>VIN withheld · Inspection pending</p><div class="buttons">'+link('documents','View receipts')+link('tracking','Track shipment')+'</div>'),bills),tracking:grid(card('Shipment milestones',rail+'<p>'+status+' · '+eta+'</p>'+log),card('Port handoff','<h3>'+route+'</h3><p>Carrier, evidence and clearing agent details pending confirmation.</p><p>Local duties, handling and demurrage are settled at destination.</p>')+help),documents:grid(docs,bills),support:grid(help,card('Wire security','Never send funds for a staging order. Only reconciled amounts appear as paid.'))})[page];
+}
+</script></body></html>
