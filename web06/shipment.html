@@ -5,7 +5,9 @@ main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2
 @media(max-width:1650px){main,header,footer,.steps,.intro{width:91%}nav{gap:1.5vw}.panel{padding:1.3em}.pick{gap:.55em}.pick button{padding:.6em}.ship .radio{padding:.75em}.prices{gap:1em}}
 @media(max-width:1130px){main,header,footer,.steps,.intro{width:94%}.prices{display:grid;gap:.6em}.ship{grid-template-columns:1fr}.radio{min-height:44px}#menu{display:block;background:none;color:white;border-color:#666}header{padding:13px 0;flex-wrap:wrap}nav{display:none;width:100%;flex-wrap:wrap;gap:16px;padding:12px 0}nav.open{display:flex}nav a{padding:9px 0}}
 @media(max-width:850px){main{grid-template-columns:100%;gap:16px;padding:18px 0}.steps{font-size:12px;gap:5px;justify-content:space-between}.steps b,.steps a,.steps button{padding:12px 3px;text-align:center}.intro{padding:20px 0}h1{font-size:1.6em;line-height:1.16;margin:8px 0}.intro p{font-size:1em}.panel{padding:16px}.presets{flex-wrap:wrap;gap:4px}.presets button{font-size:12px;padding:.6em .42em}.pick button,select{min-height:42px}.prices{grid-template-columns:100%}.brand{font-size:12px}.line{flex-wrap:wrap}footer span{width:100%}.total{font-size:2em}}
-@media(min-width:1131px){nav{gap:1.25vw;font-size:.88em}}</style></head><body>
+@media(min-width:1131px){nav{gap:1.25vw;font-size:.88em}}#account #alerts input{display:inline;width:20px;height:20px;vertical-align:middle;margin:10px 6px}
+#alerts{margin-block:16px;border-top:1px solid #ddd}#alerts label{display:block;min-height:44px}#log p{padding:10px;background:#f3f6f7;margin:6px 0;font-size:14px}
+</style></head><body>
 <div class="top"><header><a href="https://lakacheautos.com/" class="brand"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><div><b>LAKACHE AUTO</b><span>CALIFORNIA WHOLESALE &amp; EXPORT</span></div></a>
 <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="https://lakacheautos.com/">HOME</a><a href="https://lakacheautos.com/builds.html">BUILDS</a><a href="https://lakacheautos.com/exclusive.html">EXCLUSIVE</a><a href="https://lakacheautos.com/cars-for-sale.html">CARS FOR SALE</a><a href="/web06/international-buyers">INTERNATIONAL</a><a href="/web06/estimator">ESTIMATOR</a><a class="active" aria-current="page" href="/web06/track">TRACK</a><a href="https://lakacheautos.com/shop.html">SHOP</a><a href="https://lakacheautos.com/about.html">ABOUT</a><a href="/web06/contact">CONTACT</a></nav></header><hr>
 
@@ -33,7 +35,7 @@ li.done:before{background:#087356;color:white}li.done{color:#1c252c}li span,#sta
 #login,#account{overflow-wrap:anywhere}#login{max-width:520px;margin:32px auto;width:94%}
 #info{margin-top:16px}.muted{font-size:14px;color:#515863}#message,#notice{color:#a51a11}#manage{border-top:1px solid #ddd;margin-top:18px;padding-top:12px}
 </style>
-<div class="bar"><div class="steps">Staging only · Synthetic Highlander orders · No live shipment or customer notifications</div></div>
+<div class="bar"><div class="steps">Staging only · Synthetic Highlander orders · Test alerts only · No live shipments</div></div>
 <section id="login" class="panel">
 <h2 id="title">Buyer sign-in</h2>
 <p id="hint">Use the email linked to your staging quotation. We’ll send a one-time code.</p>
@@ -56,7 +58,13 @@ li.done:before{background:#087356;color:white}li.done{color:#1c252c}li span,#sta
 <label id="dateLabel"><span id="dateText">Event date (UTC)</span><input type="date" id="date"></label>
 <button id="review" class="primary">Review update</button>
 <div hidden id="confirm"><p id="summary"></p><button class="primary" id="save">Confirm update</button><button id="cancel">Cancel</button></div>
-</section></div><button id="refresh">Refresh status</button></section>
+</section>
+<section id="alerts" hidden><h3>Shipment alerts</h3>
+<div id="prefs"><p class="muted">Choose how to receive test updates. Turn either option off and save to stop future alerts. Only approved test destinations can receive messages.</p>
+<label><input type="checkbox" id="mail"> Email</label>
+<label><input type="checkbox" id="wa"> WhatsApp</label>
+<button id="savePrefs">Save preferences</button></div>
+<div id="log"></div><p id="feedback" role="status"></p></section></div><button id="refresh">Refresh status</button></section>
 <section class="panel"><h2>Shipment timeline</h2><div id="stamp"></div><ol id="timeline"></ol></section></main>
 <div class="foot"><footer><span>© 2026 Lakache LLC · Antioch, CA</span><a href="https://lakacheautos.com/vehicle-disclosures.html">Vehicle Disclosures</a><a href="https://lakacheautos.com/website-terms.html">Shipping Terms</a><a href="https://wa.me/19254194122">WhatsApp Support: +1 (925) 419-4122</a></footer></div>
 
@@ -72,6 +80,7 @@ async function api(path,body,access=''){
  return r.status===204?{}:r.json();
 }
 function blank(){
+ $('alerts').hidden=true;$('log').replaceChildren();$('feedback').textContent='';$('mail').checked=$('wa').checked=false;
  records=[];change=null;$('private').hidden=$('confirm').hidden=true;
  for(const id of ['vehicle','badge','next','arrival','stamp','timeline','orders','summary','role','eta','action','notice'])$(id).replaceChildren();
  $('date').value='';
@@ -140,7 +149,28 @@ async function sync(update=null){
  finally{if(id===generation)$('refresh').disabled=false}
 }
 function current(){return records.find(x=>x.ref===$('orders').value)}
+async function alerts(save=false){
+ const id=generation,x=current(),r=x.ref;
+ const valid=()=>generation===id&&current()?.ref===r;
+ $('alerts').hidden=false;$('prefs').hidden=true;$('log').replaceChildren();$('feedback').textContent='Checking preferences…';
+ try{
+ const args=save?{r,mail:$('mail').checked,wa:$('wa').checked}:{r};
+ const d=await api('/rest/v1/rpc/crm_qa_ship_settings',args,token);
+ if(!valid())return;
+ $('mail').checked=d.email;$('wa').checked=d.whatsapp;$('prefs').hidden=staff;
+ $('feedback').textContent=save?'Preferences saved.':'';
+ if(staff){
+ const log=$('log'),line=text=>{const p=document.createElement('p');p.textContent=text;log.append(p)};
+ line('Email '+(d.email?'on':'off')+' · WhatsApp '+(d.whatsapp?'on':'off'));
+ const state={simulated:'Simulated · no send',queued:'Queued',sending:'Sending',blocked:'Blocked · check eligibility',accepted:'Provider accepted · delivery unconfirmed',cancelled:'Cancelled',unknown:'Verify with provider before retrying',failed:'Failed · staff follow-up needed'};
+ for(const a of d.history)line((a.channel==='email'?'Email':'WhatsApp')+' · '+(a.action==='advance'?stages[a.stage-1]:a.action==='delay'?'Delay':'Revised ETA')+' · '+state[a.state]+' · '+new Date(a.changed_at).toLocaleString());
+ if(!d.history.length)line('No alerts recorded yet.');
+ }
+ }catch{if(valid())$('feedback').textContent='Unable to verify alert settings. Refresh status to retry.'}
+}
+$('savePrefs').onclick=()=>alerts(true);
 function show(){
+ alerts();
  const x=current(),n=x.events.length;
  clearTimeout(timer);timer=setTimeout(()=>reset('Access expired. Sign in again.'),Math.max(0,Math.min(900000,Date.parse(x.expires)-Date.now())));
  $('vehicle').textContent=x.vehicle;$('badge').textContent=x.delayed?'Delayed':['Awaiting purchase','Purchased','At yard','Loaded','In transit','At port','Delivered'][n];

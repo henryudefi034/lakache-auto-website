@@ -45,7 +45,7 @@ const stages=['Vehicle purchased','Arrived at U.S. yard','Container loaded','Ves
 async function load(i){
  const id=++seq;selected=i;
  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
- $('timeline').replaceChildren();$('info').hidden=true;$('stamp').textContent='';$('notice').textContent='Checking status…';
+ $('previewAlerts').hidden=true;$('previewAlerts').open=false;$('timeline').replaceChildren();$('info').hidden=true;$('stamp').textContent='';$('notice').textContent='Checking status…';
  try{
  const r=await fetch('/api/tracker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sample:i}),signal:AbortSignal.timeout(10000)});
  const d=await r.json();if(id!==seq)return;
@@ -60,7 +60,10 @@ async function load(i){
  li.dataset.step=d.dates[n]?'✓':String(n+1);b.textContent=name;date.textContent=d.dates[n]||'Pending';
  li.append(b,date);$('timeline').append(li);
  });
- $('notice').textContent='';$('info').hidden=false;
+ const event=d.status==='Delayed'?'Schedule delayed. A new arrival estimate is pending.':stages[d.dates.length-1]+'.';
+ $('emailPreview').textContent='[STAGING] '+d.vehicle+' · '+event+' '+d.next;
+ $('waPreview').textContent='Lakache Auto test · '+event+' Sign in to view your shipment.';
+ $('previewAlerts').hidden=false;$('notice').textContent='';$('info').hidden=false;
  }catch{if(id===seq)$('notice').textContent='Status unavailable. Please refresh to try again.'}
 }
 buttons.forEach((b,i)=>b.onclick=()=>load(i));$('refresh').onclick=()=>load(selected);load(0);
