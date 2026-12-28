@@ -19,6 +19,7 @@ main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2
 <h3>Buyer Type</h3><div class="pick" id="buyer"></div></section>
 <aside class="panel" id="summary"><div class="line"><h2>ESTIMATED LANDED COST SUMMARY</h2><span class="tag">STAGING · USD</span></div><p id="route"></p>
 <div aria-live="polite"><div class="items" id="items"></div><div class="red" id="caption"></div><div class="total" id="total"></div><small id="detail"></small></div>
+<div id="wcs" hidden style="margin:14px 0"><button type="button" id="checkRate">Check West Coast Shipping rate</button><small role="status" id="rateStatus"></small></div>
 <button class="primary" id="go">Review &amp; Open Inquiry →</button><button id="pdf">Download Itemized PDF</button>
 <div class="note">⚠ Staging only. Use sample data only. Customs duties, port clearing and local delivery are paid separately to your agent.</div></aside></main>
 <div class="foot"><footer><span>© 2026 Lakache LLC · Antioch, CA</span><a href="https://lakacheautos.com/vehicle-disclosures.html">Vehicle Disclosures</a><a href="https://lakacheautos.com/website-terms.html">Shipping Terms</a><a href="https://wa.me/19254194122">WhatsApp Support: +1 (925) 419-4122</a></footer></div>
@@ -44,13 +45,32 @@ $('price').onfocus=e=>e.target.select();
 $('price').oninput=e=>{const raw=e.target.value.trim().replace(/^\$/,'');price=/^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})$/.test(raw)?Number(raw.replaceAll(',','')):0;render()};
 $('price').onblur=()=>{if(price>0&&price<=9999999)$('price').value=usd(price)};
 $('fuel').onchange=render;
+let revision=0;
+$('checkRate').onclick=async()=>{
+ const id=revision, out=$('rateStatus');
+ $('checkRate').disabled=true;out.textContent='Checking dedicated container pricing…';
+ try{
+  const r=await fetch('/api/wcs',{signal:AbortSignal.timeout(9000)});
+  const x=await r.json();
+  if(id!==revision)return;
+  if(x.status==='comparison'){
+   const a=document.createElement('a');a.href=x.url;a.rel='nofollow noopener';a.target='_blank';a.textContent=x.credit;
+   out.textContent='Test comparison only · '+usd(x.ocean)+' ocean freight for four cars in one container · '+x.checked.slice(0,10)+'. Excluded from subtotal. ';
+   out.append(a);
+  }else out.textContent=x.status==='pending'?'Awaiting test access. No West Coast Shipping quote yet.':'Route and rate require confirmation.';
+ }catch{if(id===revision)out.textContent='Provider unavailable. Request a manual quote.'}
+ finally{if(id===revision)$('checkRate').disabled=false}
+};
 function render(){
+ revision++;$('checkRate').disabled=false;$('rateStatus').textContent='';
  const lane=state.region===0&&state.port===0&&state.method===1;
  $('fuelRow').hidden=!lane;
  const freight=lane&&$('fuel').value==='gas'?6650:null;
  for(const k in options){const sel=$(k).querySelector('select');if(sel)sel.value=state[k];for(const b of $(k).querySelectorAll('button'))b.setAttribute('aria-pressed',k==='presets'?price===options.presets[b.dataset.i]:state[k]===+b.dataset.i)}
+
  $('slider').value=price;$('slider').style.visibility=price>=1000&&price<=50000?'visible':'hidden';
  $('route').textContent=options.vehicle[state.vehicle]+' to '+cities[state.port];
+ $('wcs').hidden=!freight||price<=0||price>9999999;
  const valid=price>0&&price<=9999999;
  for(const k of ['pdf','go','save'])$(k).disabled=!valid;
  $('price').setAttribute('aria-invalid',!valid);
@@ -60,7 +80,7 @@ function render(){
  const rows=[
  ['Stage 1: Acquisition',price+fee,'Vehicle '+usd(price)+' + Lakache fee '+usd(fee)+'. Seller or auction fees pending.'],
  ['Stage 2: US Inland Transport',null,'Pickup address and vehicle condition required.'],
- ['Stage 3: Ocean Freight & Export',freight,freight?'One full 40ft container, Oakland to Tin Can Island. Oct 30, 2026 quote.':lane?'Gasoline only. Other powertrains require a separate quote.':(state.region===0&&state.port===0?'Select Dedicated 40ft and gasoline for pricing. Other methods pending.':'Request pricing for this route and shipping method.')]];
+ ['Stage 3: Ocean Freight & Export',freight,freight?'Lakache reference, Oct 30, 2026. One 40ft container, Oakland to Tin Can Island.':lane?'Gasoline only. Other powertrains require a separate quote.':(state.region===0&&state.port===0?'Select Dedicated 40ft and gasoline for pricing. Other methods pending.':'Request pricing for this route and shipping method.')]];
  const sum=price+fee+(freight||0);
  lines=['STAGING SAMPLE - NOT A BINDING QUOTATION',...Object.keys(state).map(k=>options[k][state[k]]),'Purchase price: '+money(price)];
  if(lane)lines.push('Powertrain: '+($('fuel').value?$('fuel').selectedOptions[0].text:'Unconfirmed'));

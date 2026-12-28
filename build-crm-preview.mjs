@@ -21,6 +21,6 @@ for(const file of ['international-buyers','contact','estimator']){
  const html=fs.readFileSync('web06/'+file+'.html','utf8').replace(/\r\n?/g,'\n').replace(/<body[^>]*>/i,match=>match+redirect);
  fs.writeFileSync(out+'/web06/'+file+'.html',html);
  const integrity=[...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
- const policy=csp.replace(hashes.join(' '),integrity.join(' ')).replace("style-src 'unsafe-inline'", "media-src https://lakacheautos.com; style-src 'unsafe-inline' https://lakacheautos.com");
+ const policy=csp.replace("connect-src ",file==="estimator"?"connect-src 'self' ":"connect-src ").replace(hashes.join(' '),integrity.join(' ')).replace("style-src 'unsafe-inline'", "media-src https://lakacheautos.com; style-src 'unsafe-inline' https://lakacheautos.com");
  fs.appendFileSync(out+'/_headers','/web06/'+file+'*\n  Content-Security-Policy: '+policy+'\n');
 }
