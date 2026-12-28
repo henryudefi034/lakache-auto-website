@@ -11,7 +11,7 @@
 <label hidden id="codeLabel">Verification code<input id="code" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="10"></label>
 <div role="status" id="message"></div>
 <button class="red" id="submit">Send sign-in code</button><button hidden id="toggle">Staff sign-in</button>
-</section><section class="card" hidden id="account"><h2>Wire proof review</h2><div class="buttons"><button id="refresh">Refresh queue</button><button id="logout">Log out</button></div><p id="notice" role="status"></p><div id="queue"></div></section></main><script>
+</section><section class="card" hidden id="account"><h2>Wire proof review</h2><a class="btn" href="/web06/formal-owner" target="_blank" rel="noopener">Formal CRM review ↗</a><div class="buttons"><button id="refresh">Refresh queue</button><button id="logout">Log out</button></div><p id="notice" role="status"></p><div id="queue"></div></section></main><script>
 const $=id=>document.getElementById(id);
 const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),date=v=>new Date(v).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
 const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
