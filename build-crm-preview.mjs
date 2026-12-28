@@ -9,7 +9,16 @@ const feedback="<!doctype html><html lang=en><meta charset=utf-8><meta name=view
 fs.writeFileSync(out+'/feedback.html',feedback);
 const hashes=[...(page+feedback).matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
 const csp="default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src "+hashes.join(' ')+" https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'unsafe-inline'; img-src https://media.lakacheautos.com https://lakacheautos.com data:; connect-src https://wxaktlpviyzwxhfqsexq.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; upgrade-insecure-requests";
-fs.writeFileSync(out+'/_headers','/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Content-Security-Policy: '+csp+'\n');
+fs.writeFileSync(out+'/_headers','/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n/contact*\n  Content-Security-Policy: '+csp+'\n/feedback*\n  Content-Security-Policy: '+csp+'\n/\n  Content-Security-Policy: '+csp+'\n');
 fs.writeFileSync(out+'/_redirects','/ /contact.html 302\n');
 fs.writeFileSync(out+'/robots.txt','User-agent: *\nDisallow: /\n');
 console.log('Isolated Contact Center build; contact and feedback pages published');
+
+fs.mkdirSync(out+'/web06',{recursive:true});
+for(const file of ['international-buyers','contact']){
+ const html=fs.readFileSync('web06/'+file+'.html','utf8').replace(/\r\n?/g,'\n');
+ fs.writeFileSync(out+'/web06/'+file+'.html',html);
+ const integrity=[...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'");
+ const policy=csp.replace(hashes.join(' '),integrity.join(' ')).replace("style-src 'unsafe-inline'", "media-src https://lakacheautos.com; style-src 'unsafe-inline' https://lakacheautos.com");
+ fs.appendFileSync(out+'/_headers','/web06/'+file+'*\n  Content-Security-Policy: '+policy+'\n');
+}
