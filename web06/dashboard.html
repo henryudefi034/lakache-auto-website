@@ -6,7 +6,7 @@ button,input,select,.action{font:inherit;min-height:44px;border:1px solid #ccd0d
 </style><body>
 <header><a class="brand" href="#home"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><b>LAKACHE<em>AUTO</em></b><small>CLIENT PORTAL</small></a>
 <nav hidden id="nav"><a href="#home">Dashboard</a><a href="#orders">My Purchases</a><a href="#tracking">Shipment Tracking</a><a href="#docs">Documents</a><a href="#support">Help &amp; Support</a></nav><button hidden id="exit">Log out</button></header>
-<section class="panel" id="login"><span class="tag">STAGING · BUYER ACCESS</span><h1>Client dashboard</h1><p id="hint">Use the email linked to your staging quotation.</p><form id="auth"><label id="identity">Email address<input required type="email" autocomplete="email" id="email"></label><label hidden id="challenge">Verification code<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}"></label><button class="primary" id="send">Send sign-in code</button></form><button id="demo">Preview sample dashboard</button></section><div role="status" id="error"></div>
+<section class="panel" id="login"><span class="tag">STAGING · BUYER ACCESS</span><h1>Client dashboard</h1><p id="hint">Use the email linked to your staging quotation.</p><form id="auth"><label id="identity">Email address<input required type="email" autocomplete="email" id="email"></label><label hidden id="challenge">Verification code<input id="code" disabled inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}"></label><button class="primary" id="send">Send sign-in code</button></form><button id="demo">Preview sample dashboard</button></section><div role="status" id="error"></div>
 <div hidden id="account"><section class="strip" id="home"><div><span id="mode" class="tag"></span><h1>Buyer Agreement, Wire &amp; Receipt Hub</h1><label>My purchases &amp; quotations<select id="orders"></select></label></div><div class="steps" id="steps"></div></section>
 <main><section class="panel"><h2>Business wire instructions</h2><div id="balance"></div><div class="warning"><b>ANTI-FRAUD SECURITY NOTICE</b><br>Staging only. Never send funds or enter real bank details here. Verify payment instructions by calling Lakache Auto at +1 (925) 419-4122. Never pay a personal account or follow a change sent by chat.</div><div id="wire"></div><div id="tracking" class="support"></div></section>
 <section class="panel" id="docs"><h2>Documents &amp; history</h2><div id="history"></div><section id="support" class="support"><h3>Help &amp; Support</h3><p>Lakache Auto · Export support desk</p><a class="action green" href="https://wa.me/19254194122">Chat on WhatsApp</a><a class="action" href="tel:+19254194122">Call +1 (925) 419-4122</a></section><button id="refresh" style="margin-top:18px">Refresh dashboard</button></section></main></div>
@@ -28,22 +28,23 @@ function row(el,name,value,css=''){const r=add(el,'div','','row line '+css);add(
 function clear(){version++;for(const id of ['steps','balance','wire','history','tracking','error'])$(id).replaceChildren()}
 function end(msg=''){
  const old=token;token='';sample=false;clearTimeout(timer);clear();list=[];$('orders').replaceChildren();
- $('exit').hidden=$('nav').hidden=$('account').hidden=$('challenge').hidden=$('code').required=true;
+ $('exit').hidden=$('nav').hidden=$('account').hidden=$('challenge').hidden=true;
+ $('code').required=false;$('code').disabled=true;
  $('login').hidden=$('identity').hidden=$('send').disabled=false;$('auth').reset();$('send').textContent='Send sign-in code';$('error').textContent=msg;
  if(old)api('/auth/v1/logout?scope=local',{},old).catch(()=>{});
 }
-$('exit').onclick=()=>end();window.addEventListener('pagehide',()=>end());
+$('exit').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);end()};window.addEventListener('pagehide',()=>end());
 $('auth').onsubmit=async e=>{
- e.preventDefault();const v=++version,email=$('email').value.trim();$('send').disabled=true;$('error').textContent='Checking…';
+ e.preventDefault();const v=++version,email=$('email').value.trim();$('send').disabled=true;$('send').textContent=$('challenge').hidden?'Sending code…':'Verifying…';$('error').textContent='Checking…';
  try{
  if($('challenge').hidden){
  await api('/auth/v1/otp',{email,create_user:false});if(version!==v)return;
- $('identity').hidden=true;$('challenge').hidden=false;$('code').required=true;$('send').textContent='Verify code';$('code').focus();$('error').textContent='Check your email for the staging code.';
+ $('identity').hidden=true;$('challenge').hidden=false;$('code').disabled=false;$('code').required=true;$('send').textContent='Verify code';$('code').focus();$('error').textContent='Check your email for the staging code.';
  }else{
  const d=await api('/auth/v1/verify',{email,token:$('code').value.trim(),type:'email'});if(version!==v)return;if(!d.access_token)throw Error();token=d.access_token;$('auth').reset();openPortal();
  }
  }catch{if(version===v)$('error').textContent='Unable to verify. Check your email and try again.'}
- finally{$('send').disabled=false}
+ finally{$('send').disabled=false;$('send').textContent=$('challenge').hidden?'Send sign-in code':'Verify code'}
 };
 $('demo').onclick=()=>{sample=true;openPortal()};
 function openPortal(){
