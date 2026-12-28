@@ -7,6 +7,8 @@ fs.mkdirSync(out,{recursive:true});
 const image='images/builds/2021-lexus-gx460/2021-lexus-gx460-final-14.webp';
 fs.mkdirSync(out+image.slice(0,image.lastIndexOf('/')),{recursive:true});
 fs.copyFileSync(image,out+image);
+const deliveryDir='images/deliveries/completed-20261227';
+fs.cpSync(deliveryDir,out+deliveryDir,{recursive:true});
 const html=fs.readFileSync(page,'utf8').replace(/href="\/(?!contact\.html)/g,'href="https://lakacheautos.com/');
 fs.writeFileSync(out+page,html);
 fs.writeFileSync(out+'index.html',html);
