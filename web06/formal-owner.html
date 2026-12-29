@@ -67,7 +67,15 @@ $('submit').onclick=async()=>{
  finally{if(!$('login').hidden)$('submit').disabled=false}
 };
 $('login').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$('submit').click()};
-const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=multi?'multi_payment':'formal_payment';const review=args=>api('/rest/v1/rpc/crm_qa_'+endpoint,payload(args),token);
+const hl009=new URLSearchParams(location.search).get('order')==='HL-009';
+if(hl009){
+ document.title='HL-009 · formal-owner · Staging';
+ const notice=document.createElement('div');
+ notice.style.cssText='padding:12px;text-align:center;background:#fff1cc;color:#443211;font-weight:bold';
+ notice.textContent='HL-009 · Highlander · Staging only · No real payment';
+ document.querySelector('header').after(notice);
+}
+const multi=!hl009&&location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=hl009?'hl009_payment':multi?'multi_payment':'formal_payment';const review=args=>api('/rest/v1/rpc/crm_qa_'+endpoint,payload(args),token);
 async function sync(args={p_action:'queue'}){
  const g=++generation,box=$('queue');$('refresh').disabled=true;$('notice').textContent='Checking owner access…';
  try{
