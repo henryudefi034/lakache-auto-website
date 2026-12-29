@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Shipment tracker | Lakache Auto · Staging</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Shipment tracker | Lakache Auto · Staging · Session check</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f4f2;color:#1b2028;font:clamp(14px,.79vw,16px)/1.4 Arial,sans-serif;--red:#d92d20}main,header,footer,.steps,.intro{width:min(80%,1640px);margin:auto}a{color:inherit;text-decoration:none}header,.brand,nav,.steps,.line,.pick,.radio,.prices,footer,.presets{display:flex;align-items:center}header,footer,.line,.presets{justify-content:space-between}.top{background:#20232a;color:white}.brand{white-space:nowrap;gap:10px}.brand svg{width:4em}.brand div{border-left:2px solid #fff;padding-left:9px}.brand b{display:block;letter-spacing:.04em;font:900 1.43em/1 Arial;transform:scaleX(1.14);transform-origin:left}.brand span{font-size:.79em;letter-spacing:.045em;color:#c4c6ca}nav{gap:2.1vw;font-weight:600;color:#c3c6cb;font-size:.94em}nav a{padding:2.1em 0}nav a:hover,.active{color:#ff6457}.active{box-shadow:inset 0 -3px var(--red)}nav a:last-child,.primary{background:var(--red);color:white;border-radius:8px;padding:.74em 1.1em}hr{border:0;border-top:1px solid #ffffff20;margin:0}.intro{padding:2.1em 0 2.25em}.cap{color:#ff8274;font-size:.84em;letter-spacing:.04em;font-weight:bold}h1{font-size:2.05em;margin:.27em 0 .18em;letter-spacing:-.025em}.intro p{font-size:1.12em;color:#bdc2cb;margin:0}.bar{background:#303842}.steps{color:#c0c5cc;gap:1.1em}.steps button,.steps a{background:none;border:none;padding:1.1em .5em;color:inherit}.steps b{padding:1.1em .6em;color:white;box-shadow:inset 0 -4px var(--red)}.steps span{opacity:.35}
 main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2.1%;padding:2.65em 0;align-items:start}.panel{background:white;border:1px solid #dedfdf;border-radius:12px;padding:1.6em;box-shadow:0 2px 5px #161c2308;min-width:0}aside.panel{box-shadow:0 10px 20px #161c2314}h2{font-size:1.03em;margin:0}h3{font-size:1em;font-weight:500;margin:1.35em 0 .55em}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #d9dcdf;border-radius:7px;padding:.53em .83em;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#c6382a}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3d77c7;outline-offset:2px}button[aria-pressed=true]{background:#fff4f1;border-color:#c54637;box-shadow:0 1px 5px #d92d2018}.pick{gap:.8em;flex-wrap:wrap}.pick button{box-shadow:0 2px 6px #14233908}.ship{display:grid;grid-template-columns:repeat(3,1fr);gap:.8em}.radio{gap:.7em;text-align:left;padding:.9em;min-height:4.5em}.radio:before{content:'';border:1px solid #bfc6ce;width:1.15em;height:1.15em;border-radius:50%;flex:none;text-align:center;line-height:1.15}.radio[aria-pressed=true]{border:2px solid #c73523}.radio[aria-pressed=true]:before{content:'✓';background:var(--red);color:white;border-color:var(--red)}small{display:block;font-size:.85em;color:#535b65}.prices{gap:1.6em}.prices>div{flex:1}.prices label{flex:1.3;min-width:0}#price{width:100%;font-size:1.65em;font-weight:bold;cursor:text;padding:.33em .55em}.presets{gap:.5em}.presets button{font-size:.85em;border-radius:30px;padding:.28em .72em}.presets button[aria-pressed=true]{background:var(--red);color:white}#slider{width:100%;padding:0;accent-color:var(--red);display:block;margin:.5em 0 0}.line{gap:6px;align-items:baseline}.line strong{white-space:nowrap}.tag{background:#e5fbef;color:#106240;padding:.28em .55em;border-radius:5px;font-size:.69em;font-weight:bold;white-space:nowrap}p{margin:.32em 0;color:#4c545e}.items{border-block:1px solid #e0e2e5;margin:1.15em 0;padding:.1em 0 1.1em}.item{margin-top:1em}.item small{margin-top:.2em}.total{font-size:2.15em;font-weight:800;letter-spacing:-.02em}.red{color:#b32b1d;font-weight:bold;font-size:.9em}.primary,#pdf{display:block;width:100%;text-align:center;font-weight:bold;margin-top:.8em}.primary{font-size:1.08em;border:none}.note{margin-top:1.6em;border:1px solid #efd7a6;background:#fff9ee;color:#79410f;padding:.9em;border-radius:7px;font-size:.87em;text-align:center}footer{gap:1em;flex-wrap:wrap;color:#545d68;font-size:.96em;padding:1.45em 0}footer a:hover{text-decoration:underline}footer span{margin-right:auto}.foot{border-top:1px solid #ddd}#menu{display:none}
@@ -75,7 +75,7 @@ const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-ni
 const stages=['Vehicle purchased','Arrived at U.S. yard','Container loaded','Vessel departed','Arrived at Tin Can Island','Customer delivery confirmed'];
 let staff=false,step='start',token='',factor='',generation=0,records=[],timer,change=null;
 async function api(path,body,access=''){
- const r=await fetch(base+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',headers:{apikey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
+ const r=await fetch(base+path,{keepalive:path==='/auth/v1/logout?scope=local',method:body?'POST':'GET',redirect:'error',cache:'no-store',headers:{apikey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
  if(!r.ok)throw Error(String(r.status));
  return r.status===204?{}:r.json();
 }
@@ -86,15 +86,20 @@ function blank(){
  $('date').value='';
 }
 function reset(msg=''){
- generation++;clearTimeout(timer);blank();token=factor='';step='start';
+ const access=token,ended=++generation;
+ clearTimeout(timer);blank();token=factor='';step='start';
  $('account').hidden=$('codeLabel').hidden=true;$('login').hidden=$('identity').hidden=false;
  $('passwordLabel').hidden=!staff;$('email').value=$('password').value=$('code').value='';
  $('title').textContent=staff?'Staff sign-in':'Buyer sign-in';
  $('hint').textContent=staff?'Staging owners and sales managers only. Authenticator verification required.':'Use the email linked to your staging quotation. We’ll send a one-time code.';
  $('toggle').textContent=staff?'Buyer sign-in':'Staff sign-in';$('submit').textContent=staff?'Continue':'Send sign-in code';$('submit').disabled=false;$('message').textContent=msg;
+ // Lock immediately. Revoke only this session, even on automatic expiry.
+ if(access)api('/auth/v1/logout?scope=local',{},access).catch(()=>{
+   if(generation===ended)$('message').textContent='Page locked. Server sign-out could not be confirmed. Contact support.';
+ });
 }
 $('toggle').onclick=()=>{if(step==='start')staff=!staff;reset()};
-$('logout').onclick=()=>{const t=token;reset('Signed out on this page.');api('/auth/v1/logout?scope=local',{},t).catch(()=>{})};
+$('logout').onclick=()=>reset('Signed out on this page.');
 window.addEventListener('pagehide',()=>reset());
 $('submit').onclick=async()=>{
  const email=$('email').value.trim(),code=$('code').value.trim(),g=++generation;
