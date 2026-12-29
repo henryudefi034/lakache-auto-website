@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://wxaktlpviyzwxhfqsexq.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Account recovery | Lakache Auto staging</title>
+<style>*{box-sizing:border-box}body{margin:0;font:17px/1.5 system-ui;color:#20252b;background:#f5f5f4}header{background:#1f2328;color:white;padding:20px 6%;letter-spacing:1px;font-weight:800}span{color:#ff6553}main{max-width:480px;margin:6vh auto;padding:16px}section{background:white;border:1px solid #ddd;border-radius:14px;padding:clamp(18px,5vw,32px)}small{color:#9f281c;font-weight:700}h1{font-size:26px;line-height:1.2}input,button{display:block;width:100%;padding:13px;font:inherit;border-radius:7px;border:1px solid #89909a;margin:6px 0 18px}button{color:white;background:#be281a;border:none;font-weight:650;cursor:pointer}button:disabled{opacity:.6}p{overflow-wrap:anywhere}a{color:#9f281c}</style></head>
+<body><header>LAKACHE <span>AUTO</span></header><main><section><small>STAGING · TEST ACCOUNTS ONLY</small>
+<h1>Account recovery</h1><p id="status" role="status">Open your latest staging invitation or password reset link to continue.</p>
+<form hidden id="change" method="post"><label>New staging password<input type="password" required minlength="12" autocomplete="new-password" id="first"></label>
+<label>Confirm password<input type="password" required minlength="12" autocomplete="new-password" id="second"></label>
+<button id="save">Save password and sign out</button></form>
+<a href="/web06/shipment">Return to staging tracker</a></section></main>
+<script>
+(()=>{
+'use strict';
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+const $=id=>document.getElementById(id),form=$('change'),say=t=>$('status').textContent=t;
+let params=new URLSearchParams(location.hash.slice(1)),access=params.get('access_token'),kind=params.get('type'),bad=params.has('error')||location.search.length>0;
+history.replaceState(null,'',location.pathname);params=null;
+let timer,ended=false;
+async function request(path,method,body){
+ const r=await fetch(base+'/auth/v1/'+path,{method,headers:{apikey,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error(String(r.status));return r;
+}
+function clear(){ended=true;clearTimeout(timer);form.reset();form.hidden=true;access=null}
+window.addEventListener('pagehide',clear);
+function invalid(){clear();say('This link is invalid or has expired. Request a fresh staging link.')}
+if(window.self!==window.top||bad||!access||!['invite','recovery'].includes(kind)){if(bad||access||kind)invalid();else clear();return}
+timer=setTimeout(invalid,600000);
+request('user','GET').then(r=>r.json()).then(u=>{
+ if(ended)return;
+ if(!u.email||!u.email.toLowerCase().endsWith('+lakache-recovery@gmail.com'))return invalid();
+ $('status').textContent='Test account '+u.email+'. Use at least 12 characters and a unique password.';
+ form.hidden=false;
+}).catch(invalid);
+form.onsubmit=async e=>{
+ e.preventDefault();if(ended||form.hidden||$('save').disabled)return;
+ if($('first').value!==$('second').value){say('Passwords do not match. Please re-enter both.');form.reset();return}
+ $('save').disabled=true;
+ try{await request('user','PUT',{password:$('first').value})}
+ catch(e){if(ended)return;form.reset();$('save').disabled=false;if(['401','403'].includes(e.message))invalid();else say('Password update could not be confirmed. Use a unique password or request a fresh link.');return}
+ form.hidden=true;form.reset();clearTimeout(timer);
+ try{await request('logout?scope=global','POST');say('Password saved. Staging sessions signed out.')}catch{say('Password saved. Sign-out could not be confirmed. Contact the staging administrator.')}
+ clear();
+};
+})();
+</script></body></html>
