@@ -46,7 +46,15 @@ function end(reason=''){
  token='';$('exit').hidden=true;$('login').hidden=false;$('identity').hidden=false;$('challenge').hidden=true;$('code').disabled=true;$('auth').reset();$('send').textContent='Send sign-in code';$('error').textContent=reason;
 }
 $('hint').textContent=location.hash==='#isolation'?'Sign in with the separate test buyer to check access restrictions. No invoice details are displayed.':'Sign in to review test invoices and verify your WhatsApp number. No payment is due.';
-const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=multi?'multi_payment':'formal_payment';async function openPortal(){
+const hl009=new URLSearchParams(location.search).get('order')==='HL-009';
+if(hl009){
+ document.title='HL-009 · formal-buyer · Staging';
+ const notice=document.createElement('div');
+ notice.style.cssText='padding:12px;text-align:center;background:#fff1cc;color:#443211;font-weight:bold';
+ notice.textContent='HL-009 · Highlander · Staging only · No real payment';
+ document.querySelector('header').after(notice);
+}
+const multi=!hl009&&location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=hl009?'hl009_payment':multi?'multi_payment':'formal_payment';async function openPortal(){
  const v=++version;clearView();$('login').hidden=true;$('exit').hidden=false;$('error').textContent='Checking your order…';
  try{
  const rpc=(name,args={})=>api('/rest/v1/rpc/crm_qa_'+name,args,token);
@@ -83,7 +91,7 @@ function proofPanel(x){
  (x.submitted?line('Reported',money(x.declared)):'')+(x.state==='rejected'?'<p>Check the memo and amount. Submit a corrected proof.</p>':'')+
  (x.submitted?'<p>Uploaded '+date(x.submitted)+'</p>':'')+(x.reviewed?'<p>Reviewed '+date(x.reviewed)+'</p>':'')+
  '<p>Test files only. Never upload real bank details. Verify wire instructions by calling your known Lakache contact. No real funds are due.</p>'+
- (can?'<div class="box" id="drop"><label>Reported USD amount<input type="number" id="declared" min="0.01" step="0.01" max="100000" value="'+(x.state==='empty'&&(!multi||slot===4)?(x.amount-20000)/100:x.amount/100)+'"></label><p>Synthetic rehearsal only. Check the reported amount against this invoice. Use the exact outstanding amount for the replacement.</p><label>Drop or choose a test PDF, JPEG or PNG (1 MB)<input type="file" id="proofFile" accept="application/pdf,image/jpeg,image/png"></label><p>Or use the built-in synthetic confirmation.</p><button id="sampleProof">Use sample proof</button><p id="filename"></p><button class="red" id="uploadProof" disabled>Submit for owner review</button></div><p role="status" id="proofMsg"></p>':''));
+ (can?'<div class="box" id="drop"><label>Reported USD amount<input type="number" id="declared" min="0.01" step="0.01" max="100000" value="'+(!hl009&&x.state==='empty'&&(!multi||slot===4)?(x.amount-20000)/100:x.amount/100)+'"></label><p>Synthetic rehearsal only. Check the reported amount against this invoice. Use the exact outstanding amount for the replacement.</p><label>Drop or choose a test PDF, JPEG or PNG (1 MB)<input type="file" id="proofFile" accept="application/pdf,image/jpeg,image/png"></label><p>Or use the built-in synthetic confirmation.</p><button id="sampleProof">Use sample proof</button><p id="filename"></p><button class="red" id="uploadProof" disabled>Submit for owner review</button></div><p role="status" id="proofMsg"></p>':''));
 }
 function bindProof(){
  if(!$('drop'))return;
