@@ -33,7 +33,9 @@ const line=(l,r)=>`<div class="line"><div>${l}</div>${r}</div>`;
 let version=0,token='',data,timer,expiry;
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),date=v=>new Date(v).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
+let stopSync=()=>{};
 function clearView(){
+ stopSync();
  data=null;
  for(const id of ['heading','nav','view'])$(id).replaceChildren();
  $('heading').hidden=true;
@@ -97,23 +99,39 @@ function bindProof(){
 }
 
 
-async function paymentChoice(el=$('payPref'),request=body=>api('/rest/v1/rpc/crm_qa_payment_consent',body,token)){
+function paymentChoice(el=$('payPref'),request=body=>api('/rest/v1/rpc/crm_qa_payment_consent',body,token)){
  const v=version;
+ let last='',seq=0,writing=false,reading=false,closed=false;
+ const valid=()=>!closed&&el.isConnected&&version===v;
  async function change(body={}){
- if(!el.isConnected||version!==v)return;
- el.textContent='Checking payment alerts…';
+ const write='p_enabled' in body;
+ if(!valid()||writing||(!write&&reading))return;
+ const current=++seq;
+ writing=write;reading=!write;
+ if(write||!last)el.textContent='Checking payment alerts…';
  try{
  const p=await request(body);
- if(!el.isConnected||version!==v)return;
+ if(!valid()||current!==seq)return;
  if(typeof p.enabled!=='boolean'||!/^\d{4}$/.test(p.suffix)||!p.revision)throw Error();
+ const key=JSON.stringify([p.enabled,p.revision,p.suffix]);
+ if(!write&&last===key)return;
+ last=key;
  const desc=document.createElement('p'),btn=document.createElement('button');
  desc.textContent='WhatsApp payment alerts are '+(p.enabled?'on':'off')+' for •••• '+p.suffix+'. This covers all your staging invoices. Messages include vehicle, invoice reference and amount for proof rejection, payment approval and receipt availability. Turn off here or reply STOP.';
  btn.textContent=p.enabled?'Turn off payment alerts':'Turn on payment alerts';
  btn.onclick=()=>change({p_enabled:!p.enabled,p_revision:p.revision});
  el.replaceChildren(desc,btn);
- }catch{if(el.isConnected&&version===v)el.textContent='Could not confirm your preference. Refresh the invoice to check before trying again.'}
+ }catch{
+ if(valid()&&current===seq){last='';el.textContent='Payment alert status unavailable. Checking again shortly.'}
+ }finally{if(current===seq){reading=false;writing=false}}
  }
- await change();
+ const sync=()=>{if(!valid())return dispose();if(!document.hidden)change()};
+ const timerId=setInterval(sync,10000);
+ function dispose(){closed=true;clearInterval(timerId);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync)}
+ window.addEventListener('focus',sync);
+ document.addEventListener('visibilitychange',sync);
+ sync();
+ return dispose;
 }
 function render(){
  if(!data||Date.now()>=expiry)return end();
@@ -126,7 +144,7 @@ function render(){
  $('view').innerHTML='<div class="grid">'+card(esc(x.invoice),'<h3>'+esc(x.vehicle)+'</h3>'+line('Outstanding USD',money(x.amount))+(x.receipt?'<p>'+esc(x.receipt)+' · '+date(x.matched)+'</p><button id="pdf">Download test receipt PDF</button><p role="status" id="result"></p>':'<p>No final receipt yet. Owner verification required.</p>'))+proofPanel(x)+'</div>';
  $('view').insertAdjacentHTML('afterbegin','<section class="card" aria-live="polite"><h2>Payment updates</h2><div id="updates"></div><p>Private staging alerts · Email held · WhatsApp by consent</p><div id="payPref" role="status"></div></section>');
  showUpdates(x);
- paymentChoice();
+ stopSync();stopSync=paymentChoice();
  bindProof();
  if($('pdf'))$('pdf').onclick=async()=>{
  const v=version;
@@ -162,6 +180,17 @@ if(location.hash==='#alert-preview'){
  const preview=document.createElement('div');preview.setAttribute('role','status');
  demo.insertAdjacentHTML('beforeend','<h3>Payment preferences · Demo only</h3><p>Changes here reset on reload. No messages are sent.</p>');
  demo.append(preview);
- paymentChoice(preview,async body=>({enabled:body.p_enabled===true,suffix:'0000',revision:'sample'}));
+ let sample={enabled:false,suffix:'0000',revision:1};
+ paymentChoice(preview,async body=>{
+ if('p_enabled' in body){
+ if(body.p_revision!==sample.revision)throw Error();
+ sample={...sample,enabled:body.p_enabled,revision:sample.revision+1};
+ }
+ return sample;
+ });
+ const simulate=document.createElement('button');
+ simulate.textContent='Simulate incoming STOP';
+ simulate.onclick=()=>{sample={...sample,enabled:false,revision:sample.revision+1}};
+ demo.append(simulate);
 }
 </script></body></html>
