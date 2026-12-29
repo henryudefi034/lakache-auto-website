@@ -162,8 +162,8 @@ async function alerts(save=false){
  if(staff){
  const log=$('log'),line=text=>{const p=document.createElement('p');p.textContent=text;log.append(p)};
  line('Email '+(d.email?'on':'off')+' · WhatsApp '+(d.whatsapp?'on':'off'));
- const state={simulated:'Simulated · no send',queued:'Queued',sending:'Sending',blocked:'Blocked · check eligibility',accepted:'Provider accepted · delivery unconfirmed',cancelled:'Cancelled',unknown:'Verify with provider before retrying',failed:'Failed · staff follow-up needed'};
- for(const a of d.history)line((a.channel==='email'?'Email':'WhatsApp')+' · '+(a.action==='advance'?stages[a.stage-1]:a.action==='delay'?'Delay':'Revised ETA')+' · '+state[a.state]+' · '+new Date(a.changed_at).toLocaleString());
+ const state={delivered:'Delivered',held:'Held · no send',simulated:'Simulated · no send',queued:'Queued',sending:'Sending',blocked:'Blocked · check eligibility',accepted:'Provider accepted · delivery unconfirmed',cancelled:'Cancelled',unknown:'Verify with provider before retrying',failed:'Failed · staff follow-up needed'};
+ for(const a of d.history)line((a.channel==='email'?'Email':'WhatsApp')+' · '+(a.action==='advance'?stages[a.stage-1]:a.action==='delay'?'Delay':'Revised ETA')+' · '+ (state[a.state]||'Status pending') +' · '+new Date(a.changed_at).toLocaleString());
  if(!d.history.length)line('No alerts recorded yet.');
  }
  }catch{if(valid())$('feedback').textContent='Unable to verify alert settings. Refresh status to retry.'}
