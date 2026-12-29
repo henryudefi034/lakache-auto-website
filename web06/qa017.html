@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QA-017 · Lakache staging</title>
+<style>body{background:#f5f5f4;color:#20242a;font:16px/1.5 system-ui;margin:6vw auto;padding:16px;max-width:620px}main{background:white;padding:24px;border-top:5px solid #ce2819}input,button{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;margin:10px 0}button{background:#ba2518;color:white;border:none;border-radius:6px}pre{font:14px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<main><b>LAKACHE AUTO · STAGING ONLY</b><h1>QA-017 · Session check</h1>Use the isolated recovery account. This test signs out this session automatically. Keep this tab open and the device awake for the one-hour expiry check.
+<form id="test"><label id="label" for="entry">Test email</label><input id="entry" type="email" required autocomplete="off"><button>Send staging code</button></form><pre role="status"></pre></main>
+<script>
+(()=>{
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+if(location.hostname!=='preview-contact-center.lakache-crm-preview.pages.dev')return;
+const form=document.querySelector('form'),field=document.querySelector('input'),btn=document.querySelector('button'),log=s=>document.querySelector('pre').textContent+=new Date().toISOString().slice(11,19)+' UTC '+s+'\n';
+let email;
+async function req(path,data,key){
+return fetch(base+path,{method:data?'POST':'GET',cache:'no-store',credentials:'omit',redirect:'error',headers:{apikey,'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:data?JSON.stringify(data):undefined})}
+async function check(stage,key){
+for(const [name,path,data] of [['Auth','/auth/v1/user',null],['Dashboard','/rest/v1/rpc/crm_qa_highlander_dashboard',{}]]){
+try{const r=await req(path,data,key),j=await r.json().catch(()=>null);
+log(stage+' · '+name+' '+r.status+(!r.ok?(/expired/i.test(j?.message||j?.msg||'')?' · expired':' · denied/error'):data?(j==null||JSON.stringify(j)==='[]'?' · empty':' · response withheld'):''))}catch{log(stage+' · '+name+' unavailable')}}}
+form.onsubmit=async e=>{e.preventDefault();btn.disabled=true;
+try{if(!email){const addr=field.value.trim().toLowerCase();if(!/^[a-z0-9.]+\+lakache-recovery@gmail\.com$/.test(addr))throw Error();
+if(!(await req('/auth/v1/otp',{email:addr,create_user:false})).ok)throw Error();
+email=addr;field.value='';field.type='password';field.inputMode='numeric';document.querySelector('label').textContent='Staging email code';btn.textContent='Verify and start';log('Code requested');return}
+const res=await req('/auth/v1/verify',{email,type:'email',token:field.value.trim()});field.value='';if(!res.ok)throw Error();
+const {access_token:key,expires_at,expires_in}=await res.json();if(!key)throw Error();form.remove();
+const end=expires_at*1000||Date.now()+expires_in*1000;
+log('Lifetime '+expires_in+' seconds · expires '+new Date(end).toISOString());
+await check('Initial',key);
+const out=await req('/auth/v1/logout?scope=local',{},key);log('Local sign-out '+out.status);
+await check('After sign-out',key);
+log('Waiting until 65 seconds after expiry. Leave open.');
+setTimeout(async()=>{await check('After expiry',key);log('Complete · review results')},Math.max(0,end-Date.now()+65000))
+}catch{log('Step incomplete. Review staging access.')}finally{btn.disabled=false}}
+})();
+</script></html>
