@@ -4,7 +4,7 @@
 @media(max-width:1180px){header{padding-block:14px}nav{order:3;width:100%;justify-content:center}nav a{padding:8px 0}.purchase,.overview{grid-template-columns:1fr}.purchase>.stack{grid-template-columns:1fr 1fr}.tile img{max-width:210px}.kpis{grid-template-columns:1fr 1fr}.title .rail{flex-basis:100%}}
 @media(max-width:760px){.grid{grid-template-columns:100%}header,.title,main{padding:16px 4%}.card{padding:16px}.card>h2{margin:0 -16px 15px;padding:0 16px 15px}h1{font-size:22px}h2{font-size:18px}.logo{font-size:17px}.logo small{display:none}svg{width:40px}nav{gap:5px 14px;justify-content:flex-start;font-size:14px}nav a{padding:5px 0}header .btn{font-size:12px;padding:7px}.kpis{gap:9px;margin:14px 0}.kpis i{display:none}.kpis strong{font-size:clamp(17px,4.4vw,24px)}.kpis .card{padding:12px}.kpis h3{font-size:14px}table,tbody,tr,td{display:block}thead{display:none}tr{padding:12px 0;border-bottom:1px solid #ddd}td{padding:4px;border:0}td button{width:100%}.rail li{font-size:11px;overflow-wrap:anywhere}.tile{align-items:start}.tile h2{font-size:16px}.tile img{aspect-ratio:1}.buttons button{font-size:13px;padding:8px 11px}.banner{padding:14px}.stack,.grid,.overview{gap:14px}.line{font-size:14px}.purchase{grid-template-columns:100%}.stack>*{min-width:0}.buttons{gap:5px}select{width:100%}}
 [hidden]{display:none!important}#login,#error{max-width:460px;margin:32px auto}#login input,#send{width:100%;margin-top:10px}#login form{margin-top:20px}.line>div,.card{overflow-wrap:anywhere;min-width:0}nav:empty{display:none}.notice{text-align:center;background:#fff2d3;padding:9px;font-size:14px}
-</style><body><header><a href="#overview" class="logo"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><b>LAKACHE<span>AUTO</span></b><small>OWNER REVIEW</small></a><nav id="nav"></nav><button hidden class="btn" id="unused">Log out</button></header><div class="notice">Staging · Synthetic transaction only · No money or messages will be sent</div><div id="heading" hidden class="title row"></div><style>#queue,label{display:grid;gap:10px;overflow-wrap:anywhere}#account{max-width:740px;margin:auto}#queue>*{min-width:0}#login button{margin-top:12px}</style><main><section id="login" class="card"><h2 id="title">Buyer sign-in</h2>
+</style><body><header><a href="#overview" class="logo"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><b>LAKACHE<span>AUTO</span></b><small>OWNER REVIEW</small></a><nav id="nav"></nav><button hidden class="btn" id="unused">Log out</button></header><div class="notice">Staging · Synthetic transaction only · Test WhatsApp only · No real payment</div><div id="heading" hidden class="title row"></div><style>#queue,label{display:grid;gap:10px;overflow-wrap:anywhere}#account{max-width:740px;margin:auto}#queue>*{min-width:0}#login button{margin-top:12px}</style><main><section id="login" class="card"><h2 id="title">Buyer sign-in</h2>
 <p id="hint">Use the email linked to your staging quotation. We’ll send a one-time code.</p>
 <div id="identity"><label>Email address<input id="email" type="email" autocomplete="email" required></label>
 <label hidden id="passwordLabel">Staging password<input id="password" type="password" autocomplete="current-password"></label></div>
@@ -76,8 +76,8 @@ async function sync(args={p_action:'queue'}){
  const add=(tag,t)=>{const el=document.createElement(tag);el.textContent=t;box.append(el);return el};
  add('h2',x.vehicle);add('p','Invoice '+money(x.total)+' · Matched '+money(x.paid));add('p',x.invoice+' · Outstanding '+money(x.amount)+(x.receipt?' · Paid · '+x.receipt:' · Unpaid'));if(x.id)add('p','Reported '+money(x.declared));
  add('p','Memo · '+x.memo);
- add('p','Private portal alerts · Email and WhatsApp held');
- for(const a of x.alerts)add('p',date(a.at)+' · '+a.body);
+ add('p','Private portal alerts · Email held · WhatsApp by consent');
+ for(const a of x.alerts)add('p',date(a.at)+' · '+a.body+' · '+delivery(a));
  if(!x.id){add('p','No proof submitted. Refresh after the buyer uploads a test file.');return}
  add('h3','Evidence · '+x.state);add('p','Submitted '+date(x.submitted));
  if(x.reviewed)add('p','Reviewed '+date(x.reviewed));
@@ -93,7 +93,7 @@ async function sync(args={p_action:'queue'}){
  }catch{if(g===generation)$('notice').textContent='File unavailable. Refresh the queue.'}finally{inspect.disabled=false}
  };
  if(x.state!=='pending')return;
- add('p','Check the synthetic proof against the invoice. Approval reconciles the formal staging balance and issues a QA receipt. No external sends.');
+ add('p','Check the synthetic proof against the invoice. Approval reconciles the formal staging balance and issues a QA receipt. Test WhatsApp updates may follow.');
  const input=(t)=>{let label=add('label',t),field=document.createElement('input');label.append(field);return field};
  const memo=input('Confirmed memo'),amount=input('Confirmed amount in USD');amount.inputMode='decimal';
  const verify=add('button','Approve test payment and issue receipt');verify.className='red';verify.disabled=true;
@@ -103,4 +103,13 @@ async function sync(args={p_action:'queue'}){
  finally{if(g===generation)$('refresh').disabled=false}
 }
 $('refresh').onclick=()=>sync();reset();
+
+function delivery(a){return 'WhatsApp · '+({suppressed:'Not sent',failed:'Delivery failed',unknown:'Confirmation pending',waiting:'Waiting for approval delivery',blocked:'Not sent'}[a.delivery]||a.delivery||'Held')}
+if(location.hash==='#alert-preview'){
+ const demo=document.createElement('section');demo.className='card';demo.style.cssText='margin:1rem auto;max-width:36rem;overflow-wrap:anywhere';
+ demo.innerHTML='<h2>Sample alerts · Layout preview</h2>';
+ for(const [title,state] of [['Proof rejected','delivered'],['Payment approved','failed'],['Receipt available','waiting'],['Alerts disabled','suppressed']]){
+ const p=document.createElement('p');p.textContent=title+' · '+delivery({delivery:state});demo.append(p)}
+ document.querySelector('main').prepend(demo);
+}
 </script></body></html>
