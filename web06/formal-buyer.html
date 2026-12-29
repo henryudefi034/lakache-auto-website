@@ -45,6 +45,7 @@ function end(reason=''){
  if(token)api('/auth/v1/logout?scope=local',{},token).catch(()=>{});
  token='';$('exit').hidden=true;$('login').hidden=false;$('identity').hidden=false;$('challenge').hidden=true;$('code').disabled=true;$('auth').reset();$('send').textContent='Send sign-in code';$('error').textContent=reason;
 }
+$('hint').textContent=location.hash==='#isolation'?'Sign in with the separate test buyer to check access restrictions. No invoice details are displayed.':'Sign in to review test invoices and verify your WhatsApp number. No payment is due.';
 const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=multi?'multi_payment':'formal_payment';async function openPortal(){
  const v=++version;clearView();$('login').hidden=true;$('exit').hidden=false;$('error').textContent='Checking your order…';
  try{
@@ -53,7 +54,7 @@ const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...ar
  expiry=Date.now()+900000;timer=setTimeout(()=>end(),900000);
  const run=async()=>{
  const lines=[];
- for(const [label,name,args] of [['HL-004','multi_payment',{p_action:'status',p_slot:4}],['HL-005','multi_payment',{p_action:'status',p_slot:5}],['Payment preferences','payment_consent',{}],['Owner dashboard','failure_dashboard',{}]]){
+ for(const [label,name,args] of [['HL-004','multi_payment',{p_action:'status',p_slot:4}],['HL-005','multi_payment',{p_action:'status',p_slot:5}],['HL-004 receipt','multi_payment',{p_action:'receipt',p_slot:4}],['HL-005 receipt','multi_payment',{p_action:'receipt',p_slot:5}],['Payment preferences','payment_consent',{}],['Owner dashboard','failure_dashboard',{}]]){
  if(version!==v)return;
  try{await rpc(name,args);lines.push(label+' · Access granted')}catch(err){lines.push(label+' · '+(err.message==='403'?'Denied':('Check response '+err.message.slice(0,3))))}
  }
