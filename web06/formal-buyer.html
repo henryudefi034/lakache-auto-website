@@ -49,6 +49,21 @@ const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...ar
  const v=++version;clearView();$('login').hidden=true;$('exit').hidden=false;$('error').textContent='Checking your order…';
  try{
  const rpc=(name,args={})=>api('/rest/v1/rpc/crm_qa_'+name,args,token);
+ if(location.hash==='#isolation'){
+ expiry=Date.now()+900000;timer=setTimeout(()=>end(),900000);
+ const run=async()=>{
+ const lines=[];
+ for(const [label,name,args] of [['HL-004','multi_payment',{p_action:'status',p_slot:4}],['HL-005','multi_payment',{p_action:'status',p_slot:5}],['Payment preferences','payment_consent',{}],['Owner dashboard','failure_dashboard',{}]]){
+ if(version!==v)return;
+ try{await rpc(name,args);lines.push(label+' · Access granted')}catch(err){lines.push(label+' · '+(err.message==='403'?'Denied':('Check response '+err.message.slice(0,3))))}
+ }
+ if(version!==v)return;
+ $('error').textContent='';const panel=document.createElement('section');panel.className='card';
+ const title=document.createElement('h2');title.textContent='Staging access checks';panel.append(title);
+ for(const line of lines){const p=document.createElement('p');p.textContent=line;panel.append(p)}
+ const retry=document.createElement('button');retry.textContent='Repeat access checks';retry.onclick=()=>{retry.disabled=true;run()};panel.append(retry);$('view').replaceChildren(panel);
+ };await run();return;
+ }
  const order=await rpc(endpoint,payload({p_action:'status'}));if(v!==version)return;
  if(!order)return end('No current transaction is available for this login.');
  expiry=Math.min(Date.now()+900000,Date.parse(order.expires));
@@ -113,14 +128,32 @@ function paymentChoice(el=$('payPref'),request=body=>api('/rest/v1/rpc/crm_qa_pa
  const p=await request(body);
  if(!valid()||current!==seq)return;
  if(typeof p.enabled!=='boolean'||!/^\d{4}$/.test(p.suffix)||!p.revision)throw Error();
- const key=JSON.stringify([p.enabled,p.revision,p.suffix]);
+ const key=JSON.stringify([p.enabled,p.revision,p.suffix,p.verified]);
  if(!write&&last===key)return;
  last=key;
  const desc=document.createElement('p'),btn=document.createElement('button');
  desc.textContent='WhatsApp payment alerts are '+(p.enabled?'on':'off')+' for •••• '+p.suffix+'. This covers all your staging invoices. Messages include vehicle, invoice reference and amount for proof rejection, payment approval and receipt availability. Turn off here or reply STOP.';
  btn.textContent=p.enabled?'Turn off payment alerts':'Turn on payment alerts';
  btn.onclick=()=>change({p_enabled:!p.enabled,p_revision:p.revision});
+ if(p.verified===false){
+ desc.textContent='Payment alerts are off. Verify your WhatsApp number ending in '+p.suffix+' to unlock the alert settings. Verification keeps alerts off.';
+ btn.textContent='Verify my phone';
+ const hint=document.createElement('p');hint.style.overflowWrap='anywhere';
+ btn.onclick=async()=>{
+ btn.disabled=true;
+ try{
+ const result=await api('/rest/v1/rpc/crm_qa_phone_start',{},token);
+ if(!valid()||!btn.isConnected)return;
+ if(!/^[A-F0-9]{12}$/.test(result.challenge))throw Error();
+ hint.textContent='From your registered phone, send VERIFY '+result.challenge+' to the WhatsApp test chat +1 (555) 167-3203 within five minutes. Keep this page open. Never forward this code to anyone else.';
+ setTimeout(()=>{if(hint.isConnected){hint.textContent='Code expired. Request another code.';btn.disabled=false}},Math.max(0,Date.parse(result.expires)-Date.now()));
+ }catch{hint.textContent='Unable to start verification. Wait one minute and try again.';btn.disabled=false}
+ };
+ el.replaceChildren(desc,btn,hint);
+ }else{
+ if(p.verified===true)desc.textContent='Phone verified. '+desc.textContent;
  el.replaceChildren(desc,btn);
+ }
  }catch{
  if(valid()&&current===seq){last='';el.textContent='Payment alert status unavailable. Checking again shortly.'}
  }finally{if(current===seq){reading=false;writing=false}}
