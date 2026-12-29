@@ -43,11 +43,11 @@ function end(reason=''){
  if(token)api('/auth/v1/logout?scope=local',{},token).catch(()=>{});
  token='';$('exit').hidden=true;$('login').hidden=false;$('identity').hidden=false;$('challenge').hidden=true;$('code').disabled=true;$('auth').reset();$('send').textContent='Send sign-in code';$('error').textContent=reason;
 }
-async function openPortal(){
+const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=multi?'multi_payment':'formal_payment';async function openPortal(){
  const v=++version;clearView();$('login').hidden=true;$('exit').hidden=false;$('error').textContent='Checking your order…';
  try{
  const rpc=(name,args={})=>api('/rest/v1/rpc/crm_qa_'+name,args,token);
- const order=await rpc('formal_payment',{p_action:'status'});if(v!==version)return;
+ const order=await rpc(endpoint,payload({p_action:'status'}));if(v!==version)return;
  if(!order)return end('No current transaction is available for this login.');
  expiry=Math.min(Date.now()+900000,Date.parse(order.expires));
  if(!(expiry>Date.now()))return end('Access expired.');
@@ -56,7 +56,7 @@ async function openPortal(){
  $('error').textContent='';render();
  }catch{if(v===version)end('Order unavailable. Please sign in again.')}
 }
-const proofApi=args=>api('/rest/v1/rpc/crm_qa_formal_payment',args,token);
+const proofApi=args=>api('/rest/v1/rpc/crm_qa_'+endpoint,payload(args),token);
 function proofPanel(x){
  if(!x)return card('Wire confirmation','Proof service unavailable. Refresh the order.');
  const can=x.amount>0&&!x.held&&['empty','rejected'].includes(x.state);
@@ -65,7 +65,7 @@ function proofPanel(x){
  (x.submitted?line('Reported',money(x.declared)):'')+(x.state==='rejected'?'<p>Check the memo and amount. Submit a corrected proof.</p>':'')+
  (x.submitted?'<p>Uploaded '+date(x.submitted)+'</p>':'')+(x.reviewed?'<p>Reviewed '+date(x.reviewed)+'</p>':'')+
  '<p>Test files only. Never upload real bank details. Verify wire instructions by calling your known Lakache contact. No real funds are due.</p>'+
- (can?'<div class="box" id="drop"><label>Reported USD amount<input type="number" id="declared" min="0.01" step="0.01" max="100000" value="'+(x.state==='empty'?(x.amount-20000)/100:x.amount/100)+'"></label><p>Synthetic rehearsal only. The first sample is $200 short. Use the exact outstanding amount for the replacement.</p><label>Drop or choose a test PDF, JPEG or PNG (1 MB)<input type="file" id="proofFile" accept="application/pdf,image/jpeg,image/png"></label><p>Or use the built-in synthetic confirmation.</p><button id="sampleProof">Use sample proof</button><p id="filename"></p><button class="red" id="uploadProof" disabled>Submit for owner review</button></div><p role="status" id="proofMsg"></p>':''));
+ (can?'<div class="box" id="drop"><label>Reported USD amount<input type="number" id="declared" min="0.01" step="0.01" max="100000" value="'+(x.state==='empty'&&(!multi||slot===4)?(x.amount-20000)/100:x.amount/100)+'"></label><p>Synthetic rehearsal only. Check the reported amount against this invoice. Use the exact outstanding amount for the replacement.</p><label>Drop or choose a test PDF, JPEG or PNG (1 MB)<input type="file" id="proofFile" accept="application/pdf,image/jpeg,image/png"></label><p>Or use the built-in synthetic confirmation.</p><button id="sampleProof">Use sample proof</button><p id="filename"></p><button class="red" id="uploadProof" disabled>Submit for owner review</button></div><p role="status" id="proofMsg"></p>':''));
 }
 function bindProof(){
  if(!$('drop'))return;
@@ -103,6 +103,7 @@ function render(){
  if(!x)return end('Test invoice unavailable.');
  $('heading').hidden=false;
  $('heading').innerHTML='<h1>Highlander · Formal payments</h1><button id="refresh">Refresh invoice</button>';
+ if(multi){let t=document.createElement('button');t.textContent='Switch to HL-00'+(slot===4?5:4);t.onclick=()=>{slot=slot===4?5:4;clearTimeout(timer);openPortal()};$('heading').append(t)}
  $('refresh').onclick=()=>{clearTimeout(timer);openPortal()};
  $('view').innerHTML='<div class="grid">'+card(esc(x.invoice),'<h3>'+esc(x.vehicle)+'</h3>'+line('Outstanding USD',money(x.amount))+(x.receipt?'<p>'+esc(x.receipt)+' · '+date(x.matched)+'</p><button id="pdf">Download test receipt PDF</button><p role="status" id="result"></p>':'<p>No final receipt yet. Owner verification required.</p>'))+proofPanel(x)+'</div>';
  $('view').insertAdjacentHTML('afterbegin','<section class="card" aria-live="polite"><h2>Payment updates</h2><div id="updates"></div><p>Private staging alerts · Email held · WhatsApp by consent</p></section>');
@@ -114,7 +115,7 @@ function render(){
  const doc=await proofApi({p_action:'receipt'});
  if(v!==version||!data||doc.receipt!==x.receipt||Date.now()>=expiry)return;
  const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(doc.file),c=>c.charCodeAt(0))],{type:'application/pdf'}));
- const a=document.createElement('a');a.href=url;a.download='Lakache-QA-final-receipt.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ const a=document.createElement('a');a.href=url;a.download=x.receipt+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  $('result').textContent='Test receipt prepared.';
  }catch{if($('result'))$('result').textContent='Receipt unavailable. Refresh invoice.'}
  };

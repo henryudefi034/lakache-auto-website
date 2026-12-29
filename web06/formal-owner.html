@@ -11,7 +11,7 @@
 <label hidden id="codeLabel">Verification code<input id="code" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="10"></label>
 <div role="status" id="message"></div>
 <button class="red" id="submit">Send sign-in code</button><button hidden id="toggle">Staff sign-in</button>
-</section><section class="card" hidden id="account"><h2>Formal payment review</h2><div class="buttons"><button id="refresh">Refresh queue</button><button id="logout">Log out</button></div><p id="notice" role="status"></p><div id="queue"></div></section></main><script>
+</section><section class="card" hidden id="account"><h2>Formal payment review</h2><div class="buttons"><button id="refresh">Refresh queue</button><button id="logout">Log out</button></div><p id="notice" role="status"></p><div id="queue"></div><hr><button id="refreshAlerts">Refresh alerts</button><div id="monitor"></div></section></main><script>
 const $=id=>document.getElementById(id);
 const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),date=v=>new Date(v).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
 const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
@@ -22,7 +22,7 @@ async function api(path,body,access=''){
  if(!r.ok)throw Error(String(r.status));
  return r.status===204?{}:r.json();
 }
-function blank(){$('queue').replaceChildren();$('notice').textContent=''}
+function blank(){$('monitor').replaceChildren();$('queue').replaceChildren();$('notice').textContent=''}
 function reset(msg=''){
  generation++;clearTimeout(timer);blank();token=factor='';step='start';
  $('account').hidden=$('codeLabel').hidden=true;$('login').hidden=$('identity').hidden=false;
@@ -67,13 +67,14 @@ $('submit').onclick=async()=>{
  finally{if(!$('login').hidden)$('submit').disabled=false}
 };
 $('login').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')$('submit').click()};
-const review=args=>api('/rest/v1/rpc/crm_qa_formal_payment',args,token);
+const multi=location.hash==='#multi';let slot=4;const payload=args=>multi?{...args,p_slot:slot}:args;const endpoint=multi?'multi_payment':'formal_payment';const review=args=>api('/rest/v1/rpc/crm_qa_'+endpoint,payload(args),token);
 async function sync(args={p_action:'queue'}){
  const g=++generation,box=$('queue');$('refresh').disabled=true;$('notice').textContent='Checking owner access…';
  try{
- const x=await review(args);if(g!==generation)return;
+ monitor();const x=await review(args);if(g!==generation)return;
  $('notice').textContent='';box.replaceChildren();
  const add=(tag,t)=>{const el=document.createElement(tag);el.textContent=t;box.append(el);return el};
+ if(multi){const toggle=add('button','Switch to HL-00'+(slot===4?5:4));toggle.onclick=()=>{slot=slot===4?5:4;box.replaceChildren();sync()}}
  add('h2',x.vehicle);add('p','Invoice '+money(x.total)+' · Matched '+money(x.paid));add('p',x.invoice+' · Outstanding '+money(x.amount)+(x.receipt?' · Paid · '+x.receipt:' · Unpaid'));if(x.id)add('p','Reported '+money(x.declared));
  add('p','Memo · '+x.memo);
  add('p','Private portal alerts · Email held · WhatsApp by consent');
@@ -111,5 +112,36 @@ if(location.hash==='#alert-preview'){
  for(const [title,state] of [['Proof rejected','delivered'],['Payment approved','failed'],['Receipt available','waiting'],['Alerts disabled','suppressed']]){
  const p=document.createElement('p');p.textContent=title+' · '+delivery({delivery:state});demo.append(p)}
  document.querySelector('main').prepend(demo);
+}
+let historyRows=[],filterMode='Needs attention';
+function dashboard(rows,target){
+ const trouble=r=>['failed','unknown','blocked','overdue'].includes(r.state)&&!r.recovered;
+ const done=r=>['read','delivered'].includes(r.state);
+ const tips={failed:'Check the next attempt before contacting the buyer.',suppressed:'Check consent and eligibility. Do not resend.',blocked:'Check test sender settings.',unknown:'Confirm delivery with Meta before retrying.',overdue:'Check the provider status and preceding alert.'};
+ const add=(root,tag,str)=>{const el=document.createElement(tag);el.textContent=str;root.append(el);return el};
+ target.replaceChildren();add(target,'h2','WhatsApp delivery monitor');
+ add(target,'p','Staging only · Updated '+date(new Date()));
+ const bar=add(target,'div','');bar.className='buttons';
+ const filters={'Needs attention':trouble,'Recovered':r=>r.recovered,'Suppressed':r=>r.state==='suppressed','Delivered':done,'All attempts':()=>true};
+ for(const [name,fn] of Object.entries(filters)){
+ const btn=add(bar,'button',name+' ('+rows.filter(fn).length+')');btn.className=filterMode===name?'red':'';btn.setAttribute('aria-pressed',String(filterMode===name));btn.onclick=()=>{filterMode=name;dashboard(rows,target)}
+ }
+ const list=rows.filter(filters[filterMode]);if(!list.length)add(target,'p','No matching alerts.');
+ for(const r of list){
+ const box=add(target,'article','');box.style.cssText='padding:12px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere';
+ add(box,'strong',r.invoice+' · '+r.event+' · '+(r.recovered?'Recovered':r.state));
+ add(box,'div','Attempt '+r.attempt+' · '+date(r.at));
+ if(!r.recovered&&tips[r.state])add(box,'p',tips[r.state]);
+ }
+}
+async function monitor(){
+ const session=token,box=$('monitor');if(!session)return;
+ try{const rows=await api('/rest/v1/rpc/crm_qa_failure_dashboard',{},session);if(session===token)dashboard(rows,box)}
+ catch{if(session===token)box.textContent='Delivery history unavailable. Check owner access and refresh.'}
+}
+$('refreshAlerts').onclick=monitor;
+if(location.hash==='#monitor-preview'){
+ const box=document.createElement('section');box.className='card';document.querySelector('main').prepend(box);
+ const demo=['failed','unknown','suppressed','delivered','failed'].map((state,i)=>({state,invoice:'SAMPLE '+(i+1),event:'approval',attempt:1,recovered:i===4,at:new Date()}));dashboard(demo,box);
 }
 </script></body></html>
