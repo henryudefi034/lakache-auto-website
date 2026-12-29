@@ -5,7 +5,8 @@ main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2
 @media(max-width:1650px){main,header,footer,.steps,.intro{width:91%}nav{gap:1.5vw}.panel{padding:1.3em}.pick{gap:.55em}.pick button{padding:.6em}.ship .radio{padding:.75em}.prices{gap:1em}}
 @media(max-width:1130px){main,header,footer,.steps,.intro{width:94%}.prices{display:grid;gap:.6em}.ship{grid-template-columns:1fr}.radio{min-height:44px}#menu{display:block;background:none;color:white;border-color:#666}header{padding:13px 0;flex-wrap:wrap}nav{display:none;width:100%;flex-wrap:wrap;gap:16px;padding:12px 0}nav.open{display:flex}nav a{padding:9px 0}}
 @media(max-width:850px){main{grid-template-columns:100%;gap:16px;padding:18px 0}.steps{font-size:12px;gap:5px;justify-content:space-between}.steps b,.steps a,.steps button{padding:12px 3px;text-align:center}.intro{padding:20px 0}h1{font-size:1.6em;line-height:1.16;margin:8px 0}.intro p{font-size:1em}.panel{padding:16px}.presets{flex-wrap:wrap;gap:4px}.presets button{font-size:12px;padding:.6em .42em}.pick button,select{min-height:42px}.prices{grid-template-columns:100%}.brand{font-size:12px}.line{flex-wrap:wrap}footer span{width:100%}.total{font-size:2em}}
-@media(min-width:1131px){nav{gap:1.25vw;font-size:.88em}}</style></head><body>
+@media(min-width:1131px){nav{gap:1.25vw;font-size:.88em}}#rates{margin-top:1em;padding:1em;background:#f6f8fa;border:1px solid #dce1e6;border-radius:9px}#rates p{margin:.45em 0;font-size:.93em;line-height:1.5}#rates summary{cursor:pointer;font-weight:600;color:#992017}#rates details{margin-top:.7em}#fuelRow label{display:block;margin:.6em 0 .3em}#fuelRow select{width:100%;min-height:44px}.cargo{display:grid;gap:1em;grid-template-columns:1fr 1fr}.cargo>div{min-width:0}@media(max-width:700px){.cargo{grid-template-columns:1fr;gap:0}}#rates[hidden],#fuelRow[hidden]{display:none}
+</style></head><body>
 <div class="top"><header><a href="https://lakacheautos.com/" class="brand"><svg viewBox="0 0 154 144" aria-hidden="true"><path fill="#e22920" d="M0 144 82 0 100 26 30 144 64 116H116L68 144Z"/><path fill="white" d="M62 144 106 66 154 144H128L106 104 88 144ZM82 92 106 66 122 92Z"/></svg><div><b>LAKACHE AUTO</b><span>CALIFORNIA WHOLESALE &amp; EXPORT</span></div></a>
 <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button><nav id="nav"><a href="https://lakacheautos.com/">HOME</a><a href="https://lakacheautos.com/builds.html">BUILDS</a><a href="https://lakacheautos.com/exclusive.html">EXCLUSIVE</a><a href="https://lakacheautos.com/cars-for-sale.html">CARS FOR SALE</a><a href="/web06/international-buyers">INTERNATIONAL</a><a class="active" aria-current="page" href="#estimate">ESTIMATOR</a><a href="/web06/track">TRACK</a><a href="https://lakacheautos.com/shop.html">SHOP</a><a href="https://lakacheautos.com/about.html">ABOUT</a><a href="/web06/contact">CONTACT</a></nav></header><hr>
 <div class="intro"><div class="cap">LAKACHE AUTO EXPORT TOOLS</div><h1>USD LANDED COST &amp; SHIPPING ESTIMATOR</h1><p>Estimate U.S. acquisition and shipping costs to West African ports. Destination charges are separate.</p></div></div>
@@ -14,18 +15,30 @@ main{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(385px,1fr);gap:2
 <h3>Vehicle Category / Class</h3><div class="pick" id="vehicle"></div>
 <h3>US Auction &amp; Pickup Region</h3><div class="pick" id="region"></div>
 <h3>Shipping Method <small style="display:inline">· Preference only</small></h3><div class="ship" id="method"></div>
-<div id="fuelRow" hidden><h3>Vehicle powertrain</h3><select id="fuel" aria-label="Vehicle powertrain"><option value="">Select to check freight</option><option value="gas">Gasoline only</option><option value="other">Hybrid, electric, diesel or other</option></select></div><h3>Destination Port of Arrival</h3><div class="pick" id="port"></div>
+<div id="rates" hidden>
+<strong>West Coast Shipping · Oakland to Tin Can Island</strong>
+<p>40 ft container · 3 cars <b>$5,800</b> · 4 cars <b>$6,100</b></p>
+<small>Written rates, Dec 28–29, 2026 · Subject to fit and reconfirmation. No live API pricing.</small>
+<p id="guide">Choose Dedicated 40ft to include the full container charge. Shared rates are pending.</p>
+<div id="fuelRow" hidden><div class="cargo">
+<div><label for="load">Cars in the container</label><select id="load"><option value="">Select load size</option><option value="3">3 cars</option><option value="4">4 cars</option><option value="other">Other / unsure</option></select></div>
+<div><label for="fuel">Powertrain for all cars</label><select id="fuel"><option value="">Select powertrain</option><option value="gas">Gasoline only</option><option value="ice">Non-hybrid gas / diesel</option><option value="haz">Includes hybrid or EV</option><option value="other">Other / unsure</option></select></div>
+</div><p id="allocation"></p></div>
+<details><summary>Receiving, transit &amp; exclusions</summary>
+<p>Richmond yard · 1200 Wright Avenue, Richmond, CA. Send vehicle details at least 24 hours ahead for a delivery reference. No appointment required. Intake photos and report within 24 hours. First 30 days of storage free per car.</p>
+<p>About 70 days port to port. Mixed SUVs and sedans subject to fit. No 45 ft service to Nigeria. No non-runner surcharge. Confirm salvage eligibility separately.</p>
+<p>Hybrids and EVs require floor loading, usually up to two. $300 surcharge per hazardous container. Optional cargo protection costs 2% of declared cargo value with a $500 deductible.</p></details></div><h3>Destination Port of Arrival</h3><div class="pick" id="port"></div>
 <h3><label for="price">Estimated Auction Purchase Price (USD)</label></h3><div class="prices"><label><input id="price" inputmode="numeric" value="$24,000" maxlength="12"></label><div><div class="presets" id="presets"></div><input type="range" min="1000" max="50000" step="100" value="24000" aria-label="Purchase price slider" id="slider"></div></div>
 <h3>Buyer Type</h3><div class="pick" id="buyer"></div></section>
 <aside class="panel" id="summary"><div class="line"><h2>ESTIMATED LANDED COST SUMMARY</h2><span class="tag">STAGING · USD</span></div><p id="route"></p>
 <div aria-live="polite"><div class="items" id="items"></div><div class="red" id="caption"></div><div class="total" id="total"></div><small id="detail"></small></div>
-<div id="wcs" hidden style="margin:14px 0"><button type="button" id="checkRate">Check West Coast Shipping rate</button><small role="status" id="rateStatus"></small></div>
+<div id="wcs" hidden style="margin:14px 0"><button type="button" id="checkRate">Check API comparison</button><small role="status" id="rateStatus"></small></div>
 <button class="primary" id="go">Review &amp; Open Inquiry →</button><button id="pdf">Download Itemized PDF</button>
-<div class="note">⚠ Staging only. Use sample data only. Customs duties, port clearing and local delivery are paid separately to your agent.</div></aside></main>
+<div class="note">⚠ Staging only. Use sample data only. Customs duties, terminal handling, port clearing and local delivery are paid separately to your agent.</div></aside></main>
 <div class="foot"><footer><span>© 2026 Lakache LLC · Antioch, CA</span><a href="https://lakacheautos.com/vehicle-disclosures.html">Vehicle Disclosures</a><a href="https://lakacheautos.com/website-terms.html">Shipping Terms</a><a href="https://wa.me/19254194122">WhatsApp Support: +1 (925) 419-4122</a></footer></div>
 <script>
 const $=id=>document.getElementById(id), usd=n=>'$'+n.toLocaleString('en-US'), money=n=>usd(n)+'.00';
-const options={vehicle:['3-Row SUV / Truck / Full-Size','Sedan','Compact SUV','Mid-Size SUV','Luxury'],region:['California — Oakland','Texas/Gulf','East Coast (NJ/GA)','Midwest','California — Los Angeles'],method:['Consolidated 40ft Container','Dedicated 40ft High Cube','RoRo (Roll-On / Roll-Off)'],port:['Lagos — Tin Can Island (Nigeria)','Tema (Ghana)','Cotonou (Benin)','Lagos — Apapa (Nigeria)'],buyer:['Private Buyer (Single Unit)','Dealer / Fleet (3+ Units)'],presets:[10000,18000,24000,35000,45000]};
+const options={vehicle:['3-Row SUV / Truck / Full-Size','Sedan','Compact SUV','Mid-Size SUV','Luxury'],region:['California — Oakland','Texas/Gulf','East Coast (NJ/GA)','Midwest','California — Los Angeles'],method:['Consolidated 40ft Container','Dedicated 40ft Container','RoRo (Roll-On / Roll-Off)'],port:['Lagos — Tin Can Island (Nigeria)','Tema (Ghana)','Cotonou (Benin)','Lagos — Apapa (Nigeria)'],buyer:['Private Buyer (Single Unit)','Dealer / Fleet (3+ Units)'],presets:[10000,18000,24000,35000,45000]};
 let state={vehicle:0,region:0,method:0,port:0,buyer:0},price=24000,lines=[],handoff='';
 const cities=['Lagos','Tema','Cotonou','Lagos'],countries=['Nigeria','Ghana','Benin','Nigeria'];
 $('menu').onclick=()=>$('menu').setAttribute('aria-expanded',$('nav').classList.toggle('open'));
@@ -44,7 +57,7 @@ $('slider').oninput=e=>setPrice(+e.target.value);
 $('price').onfocus=e=>e.target.select();
 $('price').oninput=e=>{const raw=e.target.value.trim().replace(/^\$/,'');price=/^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})$/.test(raw)?Number(raw.replaceAll(',','')):0;render()};
 $('price').onblur=()=>{if(price>0&&price<=9999999)$('price').value=usd(price)};
-$('fuel').onchange=render;
+$('load').onchange=$('fuel').onchange=render;
 let revision=0;
 $('checkRate').onclick=async()=>{
  const id=revision, out=$('rateStatus');
@@ -57,20 +70,24 @@ $('checkRate').onclick=async()=>{
    const a=document.createElement('a');a.href=x.url;a.rel='nofollow noopener';a.target='_blank';a.textContent=x.credit;
    out.textContent='Test comparison only · '+usd(x.ocean)+' ocean freight for four cars in one container · '+x.checked.slice(0,10)+'. Excluded from subtotal. ';
    out.append(a);
-  }else out.textContent=x.status==='pending'?'Awaiting test access. No West Coast Shipping quote yet.':'Route and rate require confirmation.';
+  }else out.textContent=x.status==='pending'?'Live API comparison pending. Written rates shown above.':'Route and rate require confirmation.';
  }catch{if(id===revision)out.textContent='Provider unavailable. Request a manual quote.'}
  finally{if(id===revision)$('checkRate').disabled=false}
 };
 function render(){
  revision++;$('checkRate').disabled=false;$('rateStatus').textContent='';
- const lane=state.region===0&&state.port===0&&state.method===1;
- $('fuelRow').hidden=!lane;
- const freight=lane&&$('fuel').value==='gas'?6650:null;
+ const route=state.region===0&&state.port===0,lane=route&&state.method===1;
+ $('rates').hidden=!route;$('fuelRow').hidden=!lane;$('guide').hidden=lane;
+ const count=$('load').value,fuel=$('fuel').value;
+ const freight=lane&&['gas','ice'].includes(fuel)?(count==='3'?5800:count==='4'?6100:null):null;
+ const share=freight?'Average freight per car: '+(freight/Number(count)).toLocaleString('en-US',{style:'currency',currency:'USD'})+' (illustrative only).':'';
+ const pending=fuel==='haz'?'Manual quote. Add $300 per hazardous container to a confirmed base. Floor loading, usually up to two.':count==='other'||fuel==='other'?'Manual quote required for this load.':'Select load size and powertrain for a container estimate.';
+ $('allocation').textContent=share||pending;
  for(const k in options){const sel=$(k).querySelector('select');if(sel)sel.value=state[k];for(const b of $(k).querySelectorAll('button'))b.setAttribute('aria-pressed',k==='presets'?price===options.presets[b.dataset.i]:state[k]===+b.dataset.i)}
 
  $('slider').value=price;$('slider').style.visibility=price>=1000&&price<=50000?'visible':'hidden';
  $('route').textContent=options.vehicle[state.vehicle]+' to '+cities[state.port];
- $('wcs').hidden=!freight||price<=0||price>9999999;
+ $('wcs').hidden=count!=='4'||fuel!=='gas'||!freight||price<=0||price>9999999;
  const valid=price>0&&price<=9999999;
  for(const k of ['pdf','go','save'])$(k).disabled=!valid;
  $('price').setAttribute('aria-invalid',!valid);
@@ -80,29 +97,29 @@ function render(){
  const rows=[
  ['Stage 1: Acquisition',price+fee,'Vehicle '+usd(price)+' + Lakache fee '+usd(fee)+'. Seller or auction fees pending.'],
  ['Stage 2: US Inland Transport',null,'Pickup address and vehicle condition required.'],
- ['Stage 3: Ocean Freight & Export',freight,freight?'Lakache reference, Oct 30, 2026. One 40ft container, Oakland to Tin Can Island.':lane?'Gasoline only. Other powertrains require a separate quote.':(state.region===0&&state.port===0?'Select Dedicated 40ft and gasoline for pricing. Other methods pending.':'Request pricing for this route and shipping method.')]];
+ ['Stage 3: Ocean Freight & Export',freight,freight?'West Coast Shipping, Dec 28–29, 2026. '+count+' cars, one 40 ft container. Includes origin charges, loading, bracing, export documents, US customs and ocean freight.':lane?pending:route?'Dedicated 40 ft rates only. Shared and RoRo pricing pending.':'Request pricing for this route and shipping method.']];
  const sum=price+fee+(freight||0);
  lines=['STAGING SAMPLE - NOT A BINDING QUOTATION',...Object.keys(state).map(k=>options[k][state[k]]),'Purchase price: '+money(price)];
- if(lane)lines.push('Powertrain: '+($('fuel').value?$('fuel').selectedOptions[0].text:'Unconfirmed'));
+ if(lane)lines.push('Container load: '+$('load').selectedOptions[0].text,'Powertrain: '+($('fuel').value?$('fuel').selectedOptions[0].text:'Unconfirmed'));
  for(const [title,v,hint] of rows){
  const box=document.createElement('div');box.className='item';const line=document.createElement('div');line.className='line';const value=document.createElement('strong');value.textContent=v===null?'Pending':money(v);line.append(title,value);const sm=document.createElement('small');sm.textContent=hint;box.append(line,sm);$('items').append(box);lines.push(title+'   '+value.textContent,hint)}
  $('caption').textContent='USD SUBTOTAL · ONE VEHICLE'+(freight?' + ONE CONTAINER':'');
  $('total').textContent=money(sum);
  const notes=['Pending charges are excluded. Confirm pricing before purchase.'];
- if(freight)notes.push('Full container charge applies once. Vehicle fit and sailing require confirmation.','Special racking and cargo insurance are extra.');
+ if(freight)notes.push(share,'One purchase plus full freight. Other vehicles excluded. Fit and sailing subject to confirmation.','Optional protection excluded: 2% of declared cargo value, $500 deductible.');
  if(state.buyer)notes.push('Additional vehicles and fleet pricing require a separate quote.');
  $('detail').textContent=notes.join(' ');
  $('go').textContent='Request a Full Quote →';
- lines.push($('caption').textContent+'   '+$('total').textContent,...notes,'Excludes duties, destination clearing and local delivery.');
- handoff=lines.join('\n');
+ lines.push($('caption').textContent+'   '+$('total').textContent,...notes,'Excludes duties, terminal handling, destination clearing and local delivery.');
+ handoff=lines.filter(l=>!notes.includes(l)||l.startsWith('One purchase')).join('\n');
 }
 $('go').onclick=()=>{const p=new URLSearchParams({city:cities[state.port],country:countries[state.port],estimate:handoff});location.assign('/web06/international-buyers#'+p)};
-$('save').onclick=()=>{try{localStorage.setItem('la-web07-r2',JSON.stringify({state,price,fuel:$('fuel').value}));$('save').textContent='✓ Saved on this device'}catch{$('save').textContent='Use PDF to save'}};
-try{const a=JSON.parse(localStorage.getItem('la-web07-r2'));if(a&&Object.keys(state).every(k=>Number.isInteger(a.state[k])&&options[k][a.state[k]])&&Number.isInteger(a.price)&&a.price>0&&a.price<=9999999){for(const k in state)state[k]=a.state[k];price=a.price;$('fuel').value=a.fuel||""}}catch{}
+$('save').onclick=()=>{try{localStorage.setItem('la-web07-r2',JSON.stringify({state,price,load:$('load').value,fuel:$('fuel').value}));$('save').textContent='✓ Saved on this device'}catch{$('save').textContent='Use PDF to save'}};
+try{const a=JSON.parse(localStorage.getItem('la-web07-r2'));if(a&&Object.keys(state).every(k=>Number.isInteger(a.state[k])&&options[k][a.state[k]])&&Number.isInteger(a.price)&&a.price>0&&a.price<=9999999){for(const k in state)state[k]=a.state[k];price=a.price;$('load').value=a.load||'';$('fuel').value=a.fuel||""}}catch{}
 $('pdf').onclick=()=>{
  const clean=s=>s.replace(/[^ -~]/g,'-').replace(/[()\\]/g,'\\$&');
  let stream='0.12 0.14 0.17 rg 0 750 612 42 re f BT /F 17 Tf 1 1 1 rg 36 764 Td (LAKACHE AUTO    /    USD ESTIMATE) Tj ET\n';
- lines.forEach((l,i)=>{stream+=(i===0?'0.75 0.12 0.08':'0.12 0.14 0.17')+' rg BT /F 10 Tf 36 '+(710-i*30)+' Td ('+clean(l)+') Tj ET\n'});
+ lines.flatMap(l=>l.match(/.{1,88}(?:\s|$)/g)||[l]).forEach((l,i)=>{stream+=(i===0?'0.75 0.12 0.08':'0.12 0.14 0.17')+' rg BT /F 10 Tf 36 '+(710-i*21)+' Td ('+clean(l)+') Tj ET\n'});
  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream'];
  let file='%PDF-1.4\n',xref='xref\n0 6\n0000000000 65535 f \n';objs.forEach((o,i)=>{xref+=String(file.length).padStart(10,'0')+' 00000 n \n';file+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});file+=xref+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+file.length+'\n%%EOF';
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));link.download='Lakache-Estimate-Sample.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)};
