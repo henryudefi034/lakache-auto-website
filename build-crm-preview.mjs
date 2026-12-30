@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const out='crm-preview-dist';
 const origin='https://crm-preview.lakacheautos.com';
 const url='https://wxaktlpviyzwxhfqsexq.supabase.co';
-const files=['crm.html','crm.css','crm.js','crm-acquisition.css','crm-acquisition.js','vehicle-recommendations.html','vehicle-recommendations.css','vehicle-recommendations.js','crm-customer-quote.html','crm-customer-quote.css','crm-customer-quote.js','crm-customer-quote-config.js'];
+const files=['la-staff.svg','crm.html','crm.css','crm.js','crm-acquisition.css','crm-acquisition.js','vehicle-recommendations.html','vehicle-recommendations.css','vehicle-recommendations.js','crm-customer-quote.html','crm-customer-quote.css','crm-customer-quote.js','crm-customer-quote-config.js'];
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
 for(const f of files){fs.copyFileSync(f,out+'/'+f)}
 const config={url,publishableKey:"sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w",acquisitionEnabled:true,quoteDraftEnabled:true,transactionDashboardEnabled:true,numberedQuotePreparationEnabled:true,numberedQuoteReviewEnabled:true,customerQuotePreviewEnabled:true,staffMfaEnrollmentEnabled:true,acquisitionOrigin:origin,acquisitionProjectUrl:url};
