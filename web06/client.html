@@ -54,7 +54,7 @@ async function openPortal(){
  expiry=Math.min(Date.now()+900000,Date.parse(order.expires));
  if(!(expiry>Date.now()))return end('Access expired.');
  timer=setTimeout(()=>end('Please sign in again.'),expiry-Date.now());
- const proof=await proofApi({p_action:'status'}).catch(()=>null);if(v!==version)return;data={...order,proof,ship:tracker?.items?.find(t=>t.ref===order.ref)};
+ const proof=await wireStatus(order);if(v!==version)return;data={...order,proof,ship:tracker?.items?.find(t=>t.ref===order.ref)};
  $('error').textContent='';render();
  }catch{if(v===version)end('Order unavailable. Please sign in again.')}
 }
@@ -139,7 +139,20 @@ $('view').addEventListener('click',async e=>{
 });
 
 const proofApi=args=>api('/rest/v1/rpc/crm_qa_wire_proof',args,token);
+async function wireStatus(order){
+ if(!order?.ref||!order.invoice||!order.quote)return null;
+ const status=await proofApi({p_action:'status'}).catch(()=>null);
+ if(status?.invoice!==order.invoice||status?.ref!==order.ref)return null;
+ if(['settled','not_applicable'].includes(status.state)){
+  const amount=order.receipts.reduce((sum,r)=>sum+Number(r.amount),0);
+  if(!Number.isSafeInteger(amount)||amount!==status.amount||amount>order.total||
+     (status.state==='settled')!==(amount===order.total))return null;
+ }
+ return status;
+}
 function proofPanel(x){
+ if(x?.state==='settled')return card('Wire confirmation',badge('Paid in full')+line('Matched receipts',money(x.amount))+line('Balance',money(0))+'<p>No additional wire proof is required.</p>');
+ if(x?.state==='not_applicable')return card('Wire confirmation','Wire proof upload is unavailable for this practice order.');
  if(!x)return card('Wire confirmation','Proof service unavailable. Refresh the order.');
  const can=['empty','rejected'].includes(x.state);
  return card('Wire confirmation',badge(({empty:'Optional evidence',pending:'Awaiting owner review',verified:'Evidence verified',rejected:'Replacement requested'})[x.state],x.state==='verified'?'':'amber')+
