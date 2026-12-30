@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QA-096 · Lakache staging</title>
+<style>body{background:#f5f5f4;color:#20242a;font:16px/1.5 system-ui;margin:6vw auto;padding:16px;max-width:620px}main{background:white;padding:24px;border-top:5px solid #ce2819}input,button{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;margin:10px 0}button{background:#ba2518;color:white;border:none;border-radius:6px}pre{font:14px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<main><b>LAKACHE AUTO · STAGING ONLY</b><h1>QA-096 · Older session</h1>
+<p>Use the isolated QA-014 alias and its latest test password. Leave this tab open for 24 hours and 5 minutes. Reloading or closing it loses the test. No password is saved by this page.</p>
+<form method="post" id="login"><label>QA email<input type="email" required id="email" autocomplete="username"></label><label>Current test password<input type="password" required id="pwd" autocomplete="current-password"></label><button disabled>Start session</button></form>
+<pre role="status"></pre><button id="check" hidden>Check elapsed time</button>
+<form hidden method="post" id="change"><p>Test one password update without a verification code. If the service accepts it, the test account password will change. No code will be sent by this form.</p>
+<label>Current test password<input type="password" required id="old" autocomplete="current-password"></label><label>New test password<input type="password" required minlength="16" id="next" autocomplete="new-password"></label><label>Confirm new test password<input type="password" required minlength="16" id="again" autocomplete="new-password"></label><button>Check reauthentication and sign out</button></form>
+<button hidden id="end">End session</button></main><script>
+(()=>{
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+if(location.hostname!=='preview-contact-center.lakache-crm-preview.pages.dev')return;
+
+
+const $=id=>document.getElementById(id),say=s=>document.querySelector('pre').textContent=s,delay=86700000;
+let session=null,ready=0,busy=false;
+const fixture=u=>u&&Date.parse(u.invited_at)===Date.parse('2026-12-29T11:01:34.383Z')&&!u.factors?.length;
+async function call(path,body,access){
+ const headers={apikey,'Content-Type':'application/json'};
+ if(access)headers.Authorization='Bearer '+access;
+ const r=await fetch(base+'/auth/v1/'+path,{method:path==='user'?'PUT':'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
+ return {ok:r.ok,data:await r.json().catch(()=>({}))}
+}
+function check(){
+ if(!session||busy)return;
+ const due=Date.now()>=ready;
+ $('change').hidden=!due;
+ say(due?'Ready for private entry.':'Session started. Return after '+new Date(ready).toLocaleString()+'. Keep this tab open.');
+}
+async function renew(){
+ const r=await call('token?grant_type=refresh_token',{refresh_token:session.refresh_token});
+ if(!r.ok||!r.data.access_token||r.data.user?.id!==session.user.id)throw Error();
+ session=r.data;
+}
+async function finish(msg){
+ let ok=false;
+ try{if(session){if(session.expires_at*1000<=Date.now())await renew();ok=(await call('logout?scope=local',{},session.access_token)).ok}}catch{}
+ session=null;busy=false;$('change').reset();$('change').hidden=$('check').hidden=$('end').hidden=true;
+ say(msg+(ok?' Signed out.':' Sign-out unconfirmed.'));
+}
+$('login').onsubmit=async e=>{
+ e.preventDefault();if(busy||session)return;
+ const email=$('email').value.trim(),password=$('pwd').value;
+ $('login').reset();if(!email.includes('+')){say('Use the isolated alias.');return}
+ busy=true;
+ try{
+ const r=await call('token?grant_type=password',{email,password});
+ if(!r.ok||!r.data.access_token){say('Sign-in failed.');return}
+ session=r.data;
+ if(!fixture(session.user))return await finish('Wrong fixture.');
+ ready=Date.now()+delay;$('login').hidden=true;$('end').hidden=$('check').hidden=false;
+ }catch{say('Sign-in unavailable.')}finally{busy=false;check()}
+};
+$('check').onclick=check;
+$('end').onclick=async()=>{if(!busy){busy=true;await finish('Test ended.')}};
+$('change').onsubmit=async e=>{
+ e.preventDefault();if(!session||busy||Date.now()<ready)return;
+ const current_password=$('old').value,password=$('next').value;
+ if(password!==$('again').value||current_password===password){say('Confirm a different password.');return}
+ $('change').reset();busy=true;
+ let msg='Session refresh failed. No change requested.';
+ try{
+ await renew();if(!fixture(session.user))throw Error();
+ msg='Password change response unavailable.';
+ const r=await call('user',{current_password,password},session.access_token);
+ msg=r.ok?'Password changed without extra challenge. Review policy.':r.data.error_code==='reauthentication_needed'?'Reauthentication required. Password unchanged.':'Inconclusive response. Review staging Auth.';
+ }catch{}finally{await finish(msg)}
+};
+$('login').querySelector('button').disabled=false;
+setInterval(check,60000);
+})();</script></html>
