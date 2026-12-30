@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sell your vehicle | Lakache Auto</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f6f5f2;color:#202328;font:16px/1.5 system-ui}header{background:#1d2025;color:white;padding:20px 6%;font-weight:800}header a{float:right;color:white;font-weight:500}main{width:min(92%,900px);margin:32px auto}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.04em;line-height:1.1;margin:18px 0}h2{font-size:21px;margin:0 0 12px}section{padding:clamp(16px,3vw,28px);background:white;border:1px solid #ddd;border-radius:12px;margin:18px 0}.fields,#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:16px}label{display:block;font-weight:600;min-width:0}input,textarea,select,button{width:100%;font:inherit;font-weight:400;padding:11px;border:1px solid #aaa;background:white;border-radius:6px;margin-top:5px}button{cursor:pointer;font-weight:700}button:disabled{opacity:.55;cursor:default}.red{background:#b42125;color:white;border:0}#gallery img{width:100%;border-radius:6px}#gallery{margin:16px 0}#notice{background:#fff0c9;padding:12px;border-radius:6px}#result{font-weight:700;overflow-wrap:anywhere;white-space:pre-line}#challenge{margin-top:14px}small{color:#b42125;font-weight:800;letter-spacing:.06em}</style>
+<header>LAKACHE AUTO <a href="/contact">Contact</a></header><main><small>SELL YOUR VEHICLE</small><h1>Tell us about your car.</h1>
+<p id="notice">Staging only · Use sample details and test photos. No purchase, offer or email will be issued.</p>
+<form id="seller" autocomplete="off"><section><h2>01 &nbsp; Seller information</h2><div class="fields"><label>Test name<input name="name" readonly></label><label>Test email<input name="email" readonly></label><label>City and state<input name="Location" required maxlength="90" placeholder="Antioch, CA"></label></div><button type="button" id="sample">Fill sample details</button></section>
+<section><h2>02 &nbsp; Vehicle details</h2><div class="fields">
+<label>Year<input required name="Year" maxlength="65" inputmode="numeric" pattern="[0-9]{4}"></label><label>Make<input required name="Make" maxlength="65" ></label><label>Model and trim<input required name="Model" maxlength="65" ></label><label>Mileage in miles<input required name="Mileage" maxlength="65" inputmode="numeric" pattern="[0-9]{1,7}"></label><label>Title status<select required name="Title"><option value="">Choose one</option><option>Clean</option><option>Salvage</option><option>Rebuilt</option><option>Other or unsure</option></select></label><label>Running condition<select required name="Running"><option value="">Choose one</option><option>Runs and drives</option><option>Non-running</option><option>Needs repairs</option><option>Unsure</option></select></label><label>Asking price in USD or best offer<input required name="Price" maxlength="65" ></label><label>Service records<select required name="Records"><option value="">Choose one</option><option>Available</option><option>Partial</option><option>None</option><option>Unsure</option></select></label></div></section>
+<section><h2>03 &nbsp; History and condition</h2><label>Damage, title history and repairs<textarea rows="3" name="History" required maxlength="900"></textarea></label><label>Mechanical condition and known issues<textarea rows="3" name="Condition" required maxlength="900"></textarea></label><label>Reason for selling, modifications and recent service<textarea rows="3" name="Story" required maxlength="900"></textarea></label></section>
+<section><h2>04 &nbsp; Vehicle photos</h2>Optional · Up to four JPEG, PNG or WebP images, 10 MB each. Show the exterior, interior and any damage. Exclude people, registration papers and personal information.
+<label>Add photos<input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp"></label><div id="gallery"></div><div id="photoStatus" role="status"></div></section>
+<section><h2>05 &nbsp; Submit for review</h2>Only share test photos you have permission to provide. Authorized CRM staff can review them with your inquiry.<div id="challenge"></div><button id="send" class="red" disabled>Submit test vehicle →</button></section></form><p id="result" role="status"></p></main>
+<script>
+const $=id=>document.getElementById(id),form=$('seller'),field=k=>form.elements.namedItem(k),id=crypto.randomUUID();
+field('name').value='STAGING QA Seller';field('email').value='seller-'+id.slice(0,8)+'@example.invalid';
+$('sample').onclick=()=>Object.entries({Location:'Antioch, CA',Year:'2017',Make:'Volkswagen',Model:'Golf GTI',Mileage:'80000',Title:'Rebuilt',Running:'Runs and drives',Price:'12000',Records:'Partial',History:'Test front bumper repair',Condition:'Test vehicle runs',Story:'Synthetic trade-in review'}).forEach(([k,v])=>field(k).value=v);
+let photos=[],busy=false,token='',widget,locked=false;
+function sync(){$('send').disabled=busy||!token;$('files').disabled=busy||locked}
+function show(){
+ $('gallery').replaceChildren();
+ photos.forEach((src,i)=>{let box=document.createElement('div'),im=new Image(),b=document.createElement('button');im.src=src;im.alt='Vehicle photo '+(i+1);b.type='button';b.textContent='Remove photo '+(i+1);b.disabled=busy||locked;b.onclick=()=>{photos.splice(i,1);show()};box.append(im,b);$('gallery').append(box)});
+ $('photoStatus').textContent=photos.length+' of 4 attached';sync()
+}
+async function convert(f){
+ if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10485760)throw Error();
+ const im=await createImageBitmap(f);
+ try{if(Math.min(im.width,im.height)<32)throw Error();
+ const c=document.createElement('canvas');
+ for(const size of [900,700,500]){let ratio=Math.min(1,size/Math.max(im.width,im.height));c.width=Math.round(im.width*ratio);c.height=Math.round(im.height*ratio);if(Math.min(c.width,c.height)<32)throw Error();let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);let jpg=c.toDataURL('image/jpeg',.8);if(jpg.length<460000)return jpg}throw Error()
+ }finally{im.close()}
+}
+$('files').onchange=async e=>{let list=Array.from(e.target.files);e.target.value='';busy=true;show();let next=[];
+ try{if(list.length+photos.length>4)throw Error();for(let f of list)next.push(await convert(f));photos.push(...next);$('result').textContent=''}
+ catch{$('result').textContent='Selection not added. Choose up to four readable photos within the size limits.'}
+ finally{busy=false;show()}};
+window.readySeller=()=>{widget=turnstile.render('#challenge',{sitekey:'0x4AAAAAAHBDdb05JtnNOEUx',action:'seller_staging',size:'flexible',callback:v=>{token=v;sync()},'expired-callback':()=>{token='';sync()},'error-callback':()=>{token='';sync();$('result').textContent='Security check unavailable. Please retry.'}})};
+let payload;
+form.onsubmit=async e=>{e.preventDefault();if(!token||busy)return;
+ if(!payload){payload={...Object.fromEntries(new FormData(form)),submission_id:id,photos:photos.map(x=>x.split(',')[1])};locked=true;form.querySelectorAll('input,select,textarea,#sample').forEach(x=>x.disabled=true)}
+ busy=true;show();$('result').textContent='Sending for review…';
+ try{let r=await fetch('https://wxaktlpviyzwxhfqsexq.supabase.co/functions/v1/seller-intake-staging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,turnstile_token:token}),signal:AbortSignal.timeout(30000)}),j=await r.json();
+ if(!r.ok||!j.ok||j.reference!==id){if(r.status===400){payload=null;locked=false;form.querySelectorAll('input,select,textarea,#sample').forEach(x=>x.disabled=false)}throw Error(j.error)}
+ form.hidden=true;$('result').textContent='Test vehicle received. Reference '+id+' · '+photos.length+' photos.';form.remove();photos=[];payload=null
+ }catch(err){$('result').textContent='Submission unconfirmed. '+(locked?'Repeat the security check to retry the same request.':'Check your details and photos, then retry.');token='';busy=false;show();turnstile.reset(widget)}};
+</script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=readySeller&render=explicit" async defer></script></html>
