@@ -10,7 +10,7 @@ function reset(){clear();token='';clearTimeout(expires);$('auth').hidden=false;$
 async function api(path,body){
  const r=await fetch(base+path,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000),headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
  if(!r.ok)throw Error(String(r.status));
- return r.status===204?null:r.json()
+ const text=await r.text();return text?JSON.parse(text):null
 }
 async function work(fn){
  $('notice').textContent='Please wait…';
@@ -43,7 +43,7 @@ for(const id of ['signup','login'])$(id).onclick=()=>{
  work(async()=>{
  const body={email:$('email').value.trim(),password:$('pw').value};$('pw').value='';
  const result=await api(signup?'/auth/v1/signup?redirect_to='+encodeURIComponent(location.origin+'/garage.html'):'/auth/v1/token?grant_type=password',body);
- if(!result.access_token){$('notice').textContent='Check your test inbox for confirmation instructions, then sign in here.';return}
+ if(!result?.access_token){$('notice').textContent='Check your test inbox for confirmation instructions, then sign in here.';return}
  token=result.access_token;expires=setTimeout(reset,Math.min(900,result.expires_in||900)*1000);
  $('logout').hidden=false;$('auth').hidden=true;
  await action('join')
@@ -54,5 +54,5 @@ $('reveal').onclick=()=>work(()=>action($('number').textContent?'read':'vin'));
 $('save').onclick=()=>work(()=>action(state.saved?'remove':'save'));
 $('alert').onclick=()=>work(()=>action(state.alerts?'unsubscribe':'subscribe'));
 $('quote').onclick=()=>work(()=>action('quote'));
-addEventListener('pagehide',reset);
+addEventListener('pagehide',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden&&state){$('number').textContent='';$('reveal').textContent='Show full VIN'}});
 if(location.hash){history.replaceState(null,'',location.pathname);$('notice').textContent='Sign in to continue. If verification expired, request a fresh link.'}
