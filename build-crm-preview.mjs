@@ -1,3 +1,4 @@
+import {brand} from './staging-brand.mjs';
 // Isolated static review only. Exclude this file from any release.
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs'
 if(process.env.CF_PAGES_BRANCH!=='preview/october-review-1230') throw Error('Review branch only')
@@ -8,7 +9,7 @@ for(const file of ["ownership.html","build-vw-gti-2017.html","vehicle-listing-hy
   writeFileSync(out+file,'<!doctype html><meta charset=utf-8><title>Seller intake</title><meta http-equiv="refresh" content="0;url=https://preview-contact-center.lakache-crm-preview.pages.dev/seller"><a href="https://preview-contact-center.lakache-crm-preview.pages.dev/seller">Continue to staging seller intake</a>')
   continue
  }
- let html=readFileSync(file,'utf8')
+ let html=brand(readFileSync(file,'utf8'),'catalog')
  .replaceAll('https://lakacheautos.com/vehicle-intake.html','https://preview-contact-center.lakache-crm-preview.pages.dev/seller')
  .replaceAll('href="vehicle-intake.html"','href="https://preview-contact-center.lakache-crm-preview.pages.dev/seller"')
  .replace("upload the details and photos", "share the details and up to four photos")
