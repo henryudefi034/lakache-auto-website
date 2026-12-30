@@ -1,1 +1,1 @@
-const car=new URLSearchParams(location.search).get('car');location.replace('https://preview-contact-center.lakache-crm-preview.pages.dev/web06/client'+(['gti','bmw550i','elantra2017'].includes(car)?'?car='+car:'')+'#garage');
+location.replace('https://preview-contact-center.lakache-crm-preview.pages.dev/web06/portal');
