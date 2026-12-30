@@ -33,7 +33,7 @@ const line=(l,r)=>`<div class="line"><div>${l}</div>${r}</div>`;
 let version=0,token='',data,timer,expiry;
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),date=v=>new Date(v).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
-function clearView(){
+function clearView(){clearPhoto();
  data=null;
  for(const id of ['heading','nav','view'])$(id).replaceChildren();
  $('heading').hidden=true;
@@ -57,7 +57,7 @@ async function openPortal(){
  expiry=Math.min(Date.now()+900000,Date.parse(order.expires));
  if(!(expiry>Date.now()))return end('Access expired.');
  timer=setTimeout(()=>end('Please sign in again.'),expiry-Date.now());
- const proof=await wireStatus(order);if(v!==version)return;data={...order,proof,ship:tracker?.items?.find(t=>t.ref===order.ref)};
+ const proof=await wireStatus(order);if(v!==version)return;const files=await shipmentFile(order.ref,'list').catch(()=>null);if(v!==version)return;data={...order,files,proof,ship:tracker?.items?.find(t=>t.ref===order.ref)};
  $('error').textContent='';render();
  }catch{if(v===version)end('Order unavailable. Please sign in again.')}
 }
@@ -194,7 +194,59 @@ function bindProof(){
  };
 }
 
-function render(){
+const clearanceNames=['U.S. title and export clearance','Final bill of lading','Vessel arrival and terminal handoff','Clearing agent assignment','Customs assessment and gate release'];
+const clearanceSlots=['title','bill','terminal','agent','customs'];
+const photoSlots=['yard','loading','seal'];
+let imageUrl='',imageRequest=0;
+function clearPhoto(){
+ ++imageRequest;
+ if(imageUrl)URL.revokeObjectURL(imageUrl);
+ imageUrl='';
+}
+const shipmentFile=(ref,slot)=>api('/rest/v1/rpc/crm_qa_buyer_shipment_file',{p_ref:ref,p_slot:slot},token);
+function clearanceRows(){
+ return clearanceSlots.map((slot,i)=>{
+  const file=data.files?.[slot];
+  return '<section style="padding:12px 0;border-bottom:1px solid #ddd"><strong>'+clearanceNames[i]+'</strong><p>'+
+   (file?(file.sample?'Sample only · No clearance granted':'Document available'):(data.files?'Unconfirmed':'File status unavailable'))+'</p>'+
+   (file?'<button data-clearance="'+slot+'">Download '+(file.sample?'sample ':'')+'PDF · '+clearanceNames[i]+'</button><p role="status"></p>':'')+'</section>'
+ }).join('')
+}
+async function openShipment(slot,out,button){
+ const versionAtStart=version,order=data,photo=photoSlots.includes(slot);
+ if(photo){clearPhoto();out.replaceChildren()}
+ const request=imageRequest;
+ const current=()=>order===data&&versionAtStart===version&&out.isConnected&&Date.now()<expiry&&(!photo||request===imageRequest);
+ if(!current())return;
+ if(!order.files?.[slot]){out.textContent=order.files?'No verified photos available for this stage.':'Photo status unavailable. Refresh order.';return}
+ if(button)button.disabled=true;
+ out.textContent='Checking access…';
+ try{
+  const f=await shipmentFile(order.ref,slot);
+  if(!current())return;
+  if(!f||f.sample!==order.files[slot].sample)throw Error();
+  const bytes=Uint8Array.from(atob(f.bytes),c=>c.charCodeAt(0));
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(!current())return;
+  if(hash!==f.sha)throw Error();
+  const url=URL.createObjectURL(new Blob([bytes],{type:photo?'image/jpeg':'application/pdf'}));
+  if(photo){
+   imageUrl=url;
+   const img=document.createElement('img');
+   img.style.cssText='display:block;width:100%;height:auto;margin-top:10px';
+   img.alt=(f.sample?'Test illustration · ':'')+slot;
+   img.onerror=()=>{if(current())out.textContent='Unable to display this image.'};
+   out.textContent=f.sample?'Test illustration only · No actual shipment photo.':'Shipment photo';
+   img.src=url;out.append(img)
+  }else{
+   const a=document.createElement('a');a.href=url;a.download='Lakache-'+(f.sample?'SAMPLE-':'')+slot+'.pdf';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   out.textContent=f.sample?'Sample PDF prepared':'PDF prepared'
+  }
+ }catch{if(current())out.textContent='File unavailable. Refresh order to check access.'}
+ finally{if(button)button.disabled=false}
+}
+function render(){clearPhoto();
  if(!data)return;
  if(Date.now()>=expiry)return end();
  const section=location.hash.slice(1);
@@ -229,13 +281,15 @@ function render(){
  line('Carrier / vessel','Unconfirmed')+line('Container / booking','Unconfirmed')+
  line('Departure',events[3]?esc(events[3]):'Unconfirmed')+
  line(events[4]?'Arrival':'Estimated arrival',events[4]?esc(events[4]):esc(ship?.eta||'Unconfirmed'))+
- '<div class="box">Shipment milestones'+(ship?'<progress max="6" value="'+n+'"></progress><small>'+n+' of 6 reached</small>':'<p>Tracking unavailable</p>')+log+'</div><br><div class="buttons">'+['Yard inspection','Loading &amp; chocking','Container seal check'].map((x,j)=>'<button data-photo="'+j+'" aria-pressed="'+(j===0)+'">'+x+'</button>').join('')+'</div><p id="evidence" role="status">No verified yard inspection photos available here.</p>');
- const clearing=card('Port arrival & clearing checklist',['U.S. title and export clearance','Final bill of lading','Vessel arrival and terminal handoff','Clearing agent assignment','Customs assessment and gate release'].map(t=>line(t,badge('Unconfirmed','amber'))).join('')+'<div class="banner"><b>Destination charges</b><p>Arrange duties, terminal handling, local clearing and any demurrage with your clearing agent at '+route+'.</p></div><div class="box"><h3>Export specialist</h3><p>Lakache Auto · Export support desk</p><div class="buttons"><a class="btn green" href="#support">WhatsApp draft ↗</a><a class="btn" href="tel:+19254194122">+1 (925) 419-4122</a></div></div>');
+ '<div class="box">Shipment milestones'+(ship?'<progress max="6" value="'+n+'"></progress><small>'+n+' of 6 reached</small>':'<p>Tracking unavailable</p>')+log+'</div><br><div class="buttons">'+['Yard inspection','Loading &amp; chocking','Container seal check'].map((x,j)=>'<button data-photo="'+j+'" aria-pressed="'+(j===0)+'">'+x+'</button>').join('')+'</div><p id="evidence" role="status">Checking photos…</p>');
+ const clearing=card('Port arrival & clearing checklist',clearanceRows()+'<div class="banner"><b>Destination charges</b><p>Arrange duties, terminal handling, local clearing and any demurrage with your clearing agent at '+route+'.</p></div><div class="box"><h3>Export specialist</h3><p>Lakache Auto · Export support desk</p><div class="buttons"><a class="btn green" href="#support">WhatsApp draft ↗</a><a class="btn" href="tel:+19254194122">+1 (925) 419-4122</a></div></div>');
  const overview='<div class="banner row"><div><b>'+(due?'Review your invoice':'Payment matched in full')+'</b><p>'+status+' · '+eta+'</p></div>'+link(due?'documents':'tracking',due?'Review balance':'Track shipment →')+'</div><div class="kpis">'+[['Active orders',n===6?0:1,esc(vehicle)],['Paid in USD',money(paid),due?'Partial':'Fully matched'],['Vessels in transit',ship?Number(n===4):'—',n===6?'Delivered · '+eta:eta],['Pending actions',due?1:0,due?'Review balance':'No payment due']].map(([k,x,t])=>'<article class="card"><h3>'+k+'</h3><strong>'+x+'</strong>'+badge(t,'blue')+'</article>').join('')+'</div><div class="overview">'+card('Orders & shipments','<table><thead><tr><th>Order reference</th><th>Vehicle</th><th>Destination</th><th>Stage</th><th>Action</th></tr></thead><tbody><tr><td>'+esc(quote)+'</td><td>'+esc(vehicle)+'</td><td>'+route+'</td><td>'+badge(status,'blue')+'</td><td>'+link('documents','Receipts')+'</td></tr></tbody></table>')+'<div class="stack">'+card('Recent updates',log+receipts.map(r=>line(money(r.amount)+' matched',date(r.date))).join('')+line('Agreement signed',date(signed)))+help+'</div></div>';
- $('view').innerHTML=({overview,purchases:grid(card('My vehicle','<h3>'+esc(vehicle)+'</h3><p>'+route+'</p>'+badge(status,'blue')+'<p>See your signed vehicle documents for identification and inspection details.</p><div class="buttons">'+link('documents','View receipts')+link('tracking','Track shipment')+'</div>'),bills),tracking:grid(cargo,clearing),documents:grid(docs+proofPanel(data.proof),bills),support:grid(help,card('Wire security','Never send funds for a staging order. Only reconciled amounts appear as paid.'))})[page];bindProof();
+ $('view').innerHTML=({overview,purchases:grid(card('My vehicle','<h3>'+esc(vehicle)+'</h3><p>'+route+'</p>'+badge(status,'blue')+'<p>See your signed vehicle documents for identification and inspection details.</p><div class="buttons">'+link('documents','View receipts')+link('tracking','Track shipment')+'</div>'),bills),tracking:grid(cargo,clearing),documents:grid(docs+proofPanel(data.proof),bills+card('Clearing documents',clearanceRows())),support:grid(help,card('Wire security','Never send funds for a staging order. Only reconciled amounts appear as paid.'))})[page];bindProof();
+ if(page==='tracking'||page==='documents')for(const b of $('view').querySelectorAll('[data-clearance]'))b.onclick=()=>openShipment(b.dataset.clearance,b.nextElementSibling,b);
+ if(page==='tracking')openShipment('yard',$('evidence'));
  if(page==='tracking')for(const b of $('view').querySelectorAll('[data-photo]'))b.onclick=()=>{
  for(const x of $('view').querySelectorAll('[data-photo]'))x.setAttribute('aria-pressed',String(x===b));
- $('evidence').textContent='No verified '+b.textContent.toLowerCase()+' photos available here.'
+ openShipment(photoSlots[Number(b.dataset.photo)],$('evidence'))
  };
 }
 </script></body></html>
