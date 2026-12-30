@@ -15,7 +15,7 @@ for(const file of ["ownership.html","build-vw-gti-2017.html","vehicle-listing-hy
  }
  writeFileSync(out+file,html)
 }
-for(const file of ['assets/lakache-auto-logo-red-white.svg','assets/lakache-header.css','mobile.css','mobile.js','lakache-design-system.css','video-timeline.css','build-compare.css','build-compare.js','gallery.js','vehicle-gallery.js','vehicle-gallery.css'])copyFileSync(file,out+file)
+for(const file of ['assets/henry-udefi.webp','assets/lakache-auto-logo-red-white.svg','assets/lakache-header.css','mobile.css','mobile.js','lakache-design-system.css','video-timeline.css','build-compare.css','build-compare.js','gallery.js','vehicle-gallery.js','vehicle-gallery.css'])copyFileSync(file,out+file)
 copyFileSync('public-inventory.js',out+'public-inventory.js')
 for(const f of ['garage.html','garage.js'])copyFileSync(f,out+f)
 writeFileSync(out+'_headers',"/*\n  X-Robots-Tag: noindex, nofollow\n  Content-Security-Policy: connect-src 'self' https://cryrefqhcesatxvknqny.supabase.co/rest/v1/cms_public_inventory https://wxaktlpviyzwxhfqsexq.supabase.co; form-action 'none'; frame-src 'none'; object-src 'none'\n/garage*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://wxaktlpviyzwxhfqsexq.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\n")
