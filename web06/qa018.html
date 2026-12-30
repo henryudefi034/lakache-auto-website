@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QA-018 · Lakache staging</title>
+<style>body{background:#f5f5f4;color:#20242a;font:16px/1.5 system-ui;margin:6vw auto;padding:16px;max-width:620px}main{background:white;padding:24px;border-top:5px solid #ce2819}input,button{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;margin:10px 0}button{background:#ba2518;color:white;border:none;border-radius:6px}pre{font:14px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<main><b>LAKACHE AUTO · STAGING ONLY</b><h1>QA-018 · Change password</h1>
+<p>Only the isolated QA-014 test alias can change its password here. Use a unique test password and keep it private. This checks a fresh sign-in, missing current password and weak password handling, then changes your test password and signs out.</p>
+<form id="test" method="post"><label>Test email<input required type="email" autocomplete="username" id="email"></label>
+<label>Current test password<input required type="password" autocomplete="current-password" id="old"></label>
+<label>New test password (at least 16 characters)<input required minlength="16" type="password" autocomplete="new-password" id="next"></label>
+<label>Confirm new password<input required type="password" autocomplete="new-password" id="again"></label>
+<button disabled>Change test password and sign out</button></form><pre role="status"></pre></main>
+<script>
+(()=>{
+const base='https://wxaktlpviyzwxhfqsexq.supabase.co',apikey='sb_publishable_-niNCgJ6c23YBu2HIpFW-w_EWDH4j-w';
+if(location.hostname!=='preview-contact-center.lakache-crm-preview.pages.dev')return;
+
+const $=id=>document.getElementById(id),form=$('test'),btn=form.querySelector('button'),out=document.querySelector('pre');
+const say=line=>out.textContent+=line+'\n';
+form.onsubmit=async e=>{
+ e.preventDefault();
+ if(btn.disabled)return;
+ out.textContent='';
+ const email=$('email').value.trim(),current_password=$('old').value,password=$('next').value;
+ if(!email.includes('+')||password!==$('again').value||password===current_password){say('Use the QA alias and confirm a different password.');return}
+ btn.disabled=true;form.reset();
+ let access='',changed=false;
+ async function call(path,body){
+ const headers={apikey,'Content-Type':'application/json'};
+ if(access)headers.Authorization='Bearer '+access;
+ const response=await fetch(base+'/auth/v1/'+path,{method:path==='user'?'PUT':'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
+ const data=await response.json().catch(()=>({}));
+ return {ok:response.ok,status:response.status,data};
+ }
+ try{
+ const login=await call('token?grant_type=password',{email,password:current_password});
+ if(!login.ok||!login.data.access_token){say('Sign-in not completed. Stop and check the test account.');return}
+ access=login.data.access_token;
+ const u=login.data.user;
+ if(!u||Date.parse(u.invited_at)!==Date.parse('2026-12-29T11:01:34.383Z')||u.factors?.length||!Number.isFinite(Date.parse(u.last_sign_in_at))||Math.abs(Date.now()-Date.parse(u.last_sign_in_at))>120000){say('This session does not qualify. No change requested.');return}
+ say('Fresh QA sign-in confirmed.');
+ const missing=await call('user',{password});
+ if(missing.ok){changed=true;say('Unexpected change without current password. Stop.');return}
+ if(![400,422].includes(missing.status)||!(/current.password/i.test(missing.data.msg||'')||/current.password/i.test(missing.data.error_code||''))){say('Current password check inconclusive. HTTP '+missing.status);return}
+ say('Missing current password rejected.');
+ const weak=await call('user',{current_password,password:crypto.randomUUID().slice(0,3)});
+ if(weak.ok){say('Unexpected weak password acceptance. Use test account recovery.');return}
+ if(weak.data.error_code!=='weak_password'){say('Weak password check inconclusive. HTTP '+weak.status);return}
+ say('Weak password rejected.');
+ const update=await call('user',{current_password,password});
+ changed=update.ok;say(changed?'Password changed.':'Change rejected. HTTP '+update.status);
+ }catch{say('Interrupted. Verify the test account before retrying.')}
+ finally{
+ if(access){try{const end=await call('logout?scope=local',{});say(end.ok?'Session signed out.':'Sign-out unconfirmed.')}catch{say('Sign-out unconfirmed.')}access=''}
+ btn.disabled=changed;
+ }
+};
+btn.disabled=false;
+})();
+</script></html>
